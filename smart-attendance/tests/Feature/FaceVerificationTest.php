@@ -407,6 +407,27 @@ class FaceVerificationTest extends TestCase
         $this->actingAs($user)->get("/admin/days/{$day->id}/photos")->assertForbidden();
     }
 
+    public function test_check_photos_list_puts_failed_face_checks_first_and_has_a_home_tile(): void
+    {
+        $ok = $this->employee();
+        $ok->forceFill(['name' => 'Aaron OK'])->save();
+        $bad = $this->employee();
+        $bad->forceFill(['name' => 'Zed Mismatch'])->save();
+        $this->scan($ok, ['selfie' => $this->selfie(640)]);
+        $this->scan($bad, ['selfie' => $this->selfie(641)]);
+        $hr = $this->employee(role: 'HR Admin');
+
+        $this->actingAs($hr)->get('/dashboard')->assertSee('Check photos');
+        $this->actingAs($hr)->get('/admin/photos')->assertOk()
+            ->assertSeeInOrder(['Zed Mismatch', 'Did not match', 'Aaron OK', 'OK'])
+            ->assertSee(route('admin.days.photos', AttendanceDay::where('user_id', $bad->id)->firstOrFail()));
+        $this->actingAs($hr)->get('/admin/photos?date=2026-12-01')->assertOk()->assertSee('No scans with a photo on this day.');
+        $this->actingAs($hr)->get('/admin/photos?date=yesterday')->assertSessionHasErrors('date');
+
+        $this->actingAs($this->employee(role: 'Management'))->get('/admin/photos')->assertForbidden();
+        $this->actingAs($this->employee(role: 'Management'))->get('/dashboard')->assertDontSee('Check photos');
+    }
+
     public function test_photo_route_needs_signature_and_permission_and_logs_every_view(): void
     {
         $this->scan($this->employee(), ['selfie' => $this->selfie(640)]);

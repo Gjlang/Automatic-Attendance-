@@ -64,6 +64,31 @@ class FaceAdminController extends Controller
         ]);
     }
 
+    /** Everyone who scanned on a date, failed face checks first, each linking to compare(). */
+    public function index(Request $request)
+    {
+        abort_unless($request->user()->can('view-attendance-photos'), 403);
+        $date = $request->validate(['date' => ['nullable', 'date_format:Y-m-d']])['date'] ?? today()->toDateString();
+
+        $checks = FaceVerification::with('attempt')
+            ->whereHas('attempt', fn ($q) => $q->whereDate('server_time', $date))
+            ->get()->groupBy(fn ($c) => $c->attempt->user_id);
+
+        $rows = AttendanceDay::with(['user', 'checkIn', 'checkOut'])->whereDate('work_date', $date)
+            ->whereIn('user_id', $checks->keys())->get()
+            ->map(fn (AttendanceDay $day) => [
+                'day' => $day,
+                'photos' => $checks[$day->user_id]->count(),
+                'mismatch' => $checks[$day->user_id]->contains('match_result', 'rejected_face_mismatch'),
+                'lowest' => $checks[$day->user_id]->whereNotNull('match_score')->min('match_score'),
+            ])
+            ->sortBy([['mismatch', 'desc'], [fn ($a, $b) => strcmp($a['day']->user->name, $b['day']->user->name)]])
+            ->values();
+
+        return view('admin.attendance.photo-list', ['rows' => $rows, 'date' => $date,
+            'threshold' => (float) Setting::get('face_match_threshold')]);
+    }
+
     /** Every selfie of one employee-day next to the registered photo it was compared with, so HR can see who scanned. */
     public function compare(Request $request, AttendanceDay $day)
     {

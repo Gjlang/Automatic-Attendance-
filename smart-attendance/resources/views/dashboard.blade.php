@@ -32,6 +32,12 @@
                         <div class="text-sm text-gray-500 mt-1">Rejected, pending and flagged scans.</div>
                     </a>
                 @endcan
+                @can('view-attendance-photos')
+                    <a href="{{ route('admin.photos.index') }}" class="block bg-white rounded-xl p-6 shadow hover:bg-gray-50">
+                        <div class="font-semibold">Check photos</div>
+                        <div class="text-sm text-gray-500 mt-1">Compare each scan selfie with the registered face.</div>
+                    </a>
+                @endcan
                 @can('manage-employees')
                     <a href="{{ route('admin.employees.index') }}" class="block bg-white rounded-xl p-6 shadow hover:bg-gray-50">
                         <div class="font-semibold">Employees</div>
