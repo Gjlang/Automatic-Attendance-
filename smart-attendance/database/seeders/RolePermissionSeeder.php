@@ -34,15 +34,9 @@ class RolePermissionSeeder extends Seeder
             Permission::findOrCreate($name, 'web');
         }
 
-        // HR never gets view-face-data. view-attendance-photos only via the config toggle (attendance.hr_can_view_photos).
-        $hr = ['use-attendance', 'view-all-attendance', 'correct-attendance', 'review-attendance', 'export-logs', 'manage-employees', 'view-reports', 'view-verification-details'];
-        if (config('attendance.hr_can_view_photos')) {
-            $hr[] = 'view-attendance-photos';
-        }
-
         $map = [
             'Super Admin' => $permissions,
-            'HR Admin' => $hr,
+            'HR Admin' => $permissions, // same visibility as Super Admin
             'Management' => ['use-attendance', 'view-all-attendance', 'view-reports'],
             'Employee' => ['use-attendance'],
         ];

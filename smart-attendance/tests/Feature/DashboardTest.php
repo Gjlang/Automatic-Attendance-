@@ -13,13 +13,16 @@ use App\Models\Holiday;
 use App\Models\Leave;
 use App\Models\User;
 use App\Models\WorkSchedule;
+use App\Services\AttendanceService;
 use App\Services\DashboardService;
 use Carbon\Carbon;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Tests\Fixtures\DemoAttendanceSeeder;
 use Tests\TestCase;
 
 /** 2026-12-02 is a Wednesday. Default schedule 09:00-18:00 Mon-Fri. */
@@ -260,8 +263,8 @@ class DashboardTest extends TestCase
         Storage::disk(config('attendance.face.disk'))->put('face/selfies/x.jpg', 'jpeg');
         $check = FaceVerification::create(['attempt_id' => $attempt->id, 'selfie_path' => 'face/selfies/x.jpg', 'match_result' => 'face_verified', 'created_at' => now()]);
 
-        // HR has no photo permission by default: no link.
-        $this->actingAs($this->viewer())->get("/admin/employees/{$user->id}/attendance")->assertOk()->assertDontSee('/admin/face-photos/');
+        // Management has no photo permission: no link.
+        $this->actingAs($this->viewer('Management'))->get("/admin/employees/{$user->id}/attendance")->assertOk()->assertDontSee('/admin/face-photos/');
 
         $super = $this->viewer('Super Admin');
         $response = $this->actingAs($super)->get("/admin/employees/{$user->id}/attendance")->assertOk();
@@ -292,7 +295,7 @@ class DashboardTest extends TestCase
         };
 
         $small = $count(3);
-        \Illuminate\Support\Facades\Cache::flush();
+        Cache::flush();
         $large = $count(20);
 
         $this->assertSame($small, $large, "Query count grew from {$small} to {$large}: N+1 on the dashboard table.");
@@ -385,8 +388,8 @@ class DashboardTest extends TestCase
 
         $this->assertSame('retake', $record->fresh()->review_decision);
         $this->assertSame('rejected', $record->fresh()->status); // unchanged
-        $this->assertSame(\App\Services\AttendanceService::class, get_class(app(\App\Services\AttendanceService::class)));
-        $this->assertSame($record->id, app(\App\Services\AttendanceService::class)->pendingRetake($p['pending'])?->id);
+        $this->assertSame(AttendanceService::class, get_class(app(AttendanceService::class)));
+        $this->assertSame($record->id, app(AttendanceService::class)->pendingRetake($p['pending'])?->id);
         $this->assertTrue(AuditLog::where('action', 'attendance.review_retake')->exists());
     }
 
@@ -402,7 +405,7 @@ class DashboardTest extends TestCase
 
     public function test_demo_data_in_every_status_renders_on_every_page_for_every_role(): void
     {
-        $this->seed(\Database\Seeders\DemoAttendanceSeeder::class);
+        $this->seed(DemoAttendanceSeeder::class);
         $employees = User::role('Employee')->get();
         $statuses = ['present', 'late', 'absent', 'not_checked_in', 'checked_out', 'pending', 'on_leave', 'holiday', 'missing_checkout', 'off'];
 

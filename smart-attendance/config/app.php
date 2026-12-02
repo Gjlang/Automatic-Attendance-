@@ -65,7 +65,7 @@ return [
     |
     */
 
-    'timezone' => env('APP_TIMEZONE', 'UTC'),
+    'timezone' => env('APP_TIMEZONE', 'Asia/Kuala_Lumpur'),
 
     // Proxies whose X-Forwarded-* headers are trusted (comma separated IPs). "*" only for local tunnels.
     'trusted_proxies' => env('TRUSTED_PROXIES'),

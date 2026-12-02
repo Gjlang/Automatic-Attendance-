@@ -3,26 +3,30 @@
 namespace App\Providers;
 
 use App\Models\SecurityLog;
-use App\Notifications\SystemAlert;
-use Illuminate\Queue\Events\JobFailed;
-use Illuminate\Support\Facades\Notification;
-use Illuminate\Support\Facades\Queue;
 use App\Models\User;
+use App\Notifications\SystemAlert;
+use App\Services\Face\FaceVerifier;
+use App\Services\Face\FakeFaceVerifier;
+use App\Services\Face\HttpFaceVerifier;
+use App\Services\Face\ManagedFaceVerifier;
+use App\Services\Liveness\FakeLivenessVerifier;
+use App\Services\Liveness\HttpLivenessVerifier;
+use App\Services\Liveness\LivenessVerifier;
+use App\Services\Liveness\ManagedLivenessVerifier;
+use App\Services\Location\GpsLocationVerifier;
+use App\Services\Location\LocationVerifier;
 use Illuminate\Auth\Events\Failed;
 use Illuminate\Auth\Events\Lockout;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Auth\Events\Logout;
 use Illuminate\Auth\Events\PasswordReset;
-use Illuminate\Support\Facades\Event;
-use App\Services\Face\FaceVerifier;
-use App\Services\Face\FakeFaceVerifier;
-use App\Services\Face\HttpFaceVerifier;
-use App\Services\Face\ManagedFaceVerifier;
-use App\Services\Location\GpsLocationVerifier;
-use App\Services\Location\LocationVerifier;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Http\Request;
+use Illuminate\Queue\Events\JobFailed;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
@@ -42,16 +46,17 @@ class AppServiceProvider extends ServiceProvider
         });
 
         $this->app->bind(FaceVerifier::class, fn () => match (config('attendance.face.driver')) {
+            'browser' => new \App\Services\Face\BrowserFaceVerifier,
             'fake' => new FakeFaceVerifier,
             'http' => new HttpFaceVerifier,
             'managed' => new ManagedFaceVerifier,
             default => throw new \InvalidArgumentException('Unknown face driver: '.config('attendance.face.driver')),
         });
 
-        $this->app->bind(\App\Services\Liveness\LivenessVerifier::class, fn () => match (config('attendance.liveness.driver')) {
-            'fake' => new \App\Services\Liveness\FakeLivenessVerifier,
-            'http' => new \App\Services\Liveness\HttpLivenessVerifier,
-            'managed' => new \App\Services\Liveness\ManagedLivenessVerifier,
+        $this->app->bind(LivenessVerifier::class, fn () => match (config('attendance.liveness.driver')) {
+            'fake' => new FakeLivenessVerifier,
+            'http' => new HttpLivenessVerifier,
+            'managed' => new ManagedLivenessVerifier,
             default => throw new \InvalidArgumentException('Unknown liveness driver: '.config('attendance.liveness.driver')),
         });
     }

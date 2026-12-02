@@ -291,10 +291,11 @@ class AttendanceFlowTest extends TestCase
         $this->get('/attendance')->assertRedirect('/login');
     }
 
-    public function test_only_super_admin_can_open_settings_and_qr(): void
+    public function test_only_super_admin_and_hr_can_open_settings_and_qr(): void
     {
-        $this->actingAs($this->employee('HR Admin'))->get('/admin/settings')->assertForbidden();
-        $this->actingAs($this->employee('HR Admin'))->get('/admin/qr')->assertForbidden();
+        $this->actingAs($this->employee('Employee'))->get('/admin/settings')->assertForbidden();
+        $this->actingAs($this->employee('Management'))->get('/admin/qr')->assertForbidden();
+        $this->actingAs($this->employee('HR Admin'))->get('/admin/settings')->assertOk();
         $this->actingAs($this->employee('Super Admin'))->get('/admin/settings')->assertOk();
         $this->actingAs($this->employee('Super Admin'))->get('/admin/qr')->assertOk();
     }
@@ -332,6 +333,7 @@ class AttendanceFlowTest extends TestCase
             'status' => 'active',
             'role' => 'Employee',
             'password' => 'a-long-password-123',
+            'face_photo' => $this->selfie(),
         ])->assertRedirect('/admin/employees');
 
         $this->assertTrue(AuditLog::where('action', 'employee.created')->where('actor_id', $hr->id)->exists());

@@ -360,7 +360,7 @@ class LivenessTest extends TestCase
 
     public function test_liveness_lab_is_super_admin_only_and_logs_results(): void
     {
-        $this->actingAs($this->employee('HR Admin'))->get('/admin/liveness-lab')->assertForbidden();
+        $this->actingAs($this->employee('Management'))->get('/admin/liveness-lab')->assertForbidden();
 
         $admin = $this->employee('Super Admin');
         $this->actingAs($admin)->post('/admin/liveness-lab', [

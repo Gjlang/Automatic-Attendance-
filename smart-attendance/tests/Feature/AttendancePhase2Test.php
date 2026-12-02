@@ -4,6 +4,8 @@ namespace Tests\Feature;
 
 use App\Models\AttendanceBreak;
 use App\Models\AttendanceDay;
+use App\Models\Holiday;
+use App\Models\Leave;
 use App\Models\Setting;
 use App\Models\User;
 use App\Models\WorkSchedule;
@@ -141,8 +143,8 @@ class AttendancePhase2Test extends TestCase
     public function test_month_shows_leave_and_holiday_even_before_close_day_ran(): void
     {
         $me = $this->employee();
-        \App\Models\Leave::create(['user_id' => $me->id, 'type' => 'annual', 'start_date' => '2026-12-14', 'end_date' => '2026-12-15', 'status' => 'approved']);
-        \App\Models\Holiday::create(['date' => '2026-12-25', 'name' => 'Christmas']);
+        Leave::create(['user_id' => $me->id, 'type' => 'annual', 'start_date' => '2026-12-14', 'end_date' => '2026-12-15', 'status' => 'approved']);
+        Holiday::create(['date' => '2026-12-25', 'name' => 'Christmas']);
 
         Carbon::setTestNow('2026-12-02 10:00:00');
         $this->actingAs($me)->get('/my-attendance')
@@ -187,7 +189,7 @@ class AttendancePhase2Test extends TestCase
             ->assertSee('Cara guna')
             ->assertSee('This QR code is permanent');
 
-        $this->actingAs($this->employee('HR Admin'))->get('/admin/qr/print')->assertForbidden();
+        $this->actingAs($this->employee('Management'))->get('/admin/qr/print')->assertForbidden();
     }
 
     public function test_manifest_uses_the_app_name(): void

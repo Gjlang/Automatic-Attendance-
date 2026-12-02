@@ -1,6 +1,6 @@
 <?php
 
-namespace Database\Seeders;
+namespace Tests\Fixtures;
 
 use App\Models\AttendanceAttempt;
 use App\Models\AttendanceDay;
@@ -15,7 +15,7 @@ use Illuminate\Support\Carbon;
 
 /**
  * Local demo data for the dashboard: employees in every status today, plus the last 3 weeks of history.
- * Never runs outside local/testing (called from DatabaseSeeder only there).
+ * Test fixture only (DashboardTest). Never seeded into the real database.
  */
 class DemoAttendanceSeeder extends Seeder
 {

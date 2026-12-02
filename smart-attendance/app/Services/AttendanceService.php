@@ -40,6 +40,8 @@ use Illuminate\Support\Str;
  */
 class AttendanceService
 {
+    private const MAX_FACE_MISMATCHES = 2;
+
     public function __construct(
         protected LocationVerifier $locationVerifier,
         protected GpsFlagDetector $gpsFlags,
@@ -203,6 +205,16 @@ class AttendanceService
         session()->forget('attendance_nonce');
 
         $type = $state['mode'] === 'checkin' ? 'in' : 'out';
+
+        // Two face mismatches today: no more tries, so nobody can keep retrying until a picture passes.
+        // HR decides in Review (approve, or ask for a retake, which unlocks one new scan).
+        $mismatches = AttendanceAttempt::where('user_id', $user->id)->where('type', $type)
+            ->whereDate('server_time', today())->where('face_result', 'rejected_face_mismatch')->count();
+        if ($mismatches >= self::MAX_FACE_MISMATCHES && ! $this->pendingRetake($user)) {
+            return $this->result(false, 'rejected', 'Your face did not match '.$mismatches.' times today, so scanning is locked. '
+                .'Please see HR: they can approve your attendance or let you scan again.');
+        }
+
         $location = $this->checkLocation($user, $request, $type);
         $face = in_array($location['result'], ['location_permission_denied', 'retry_low_accuracy'], true)
             ? $this->faceNotRun()

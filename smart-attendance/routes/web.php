@@ -10,8 +10,8 @@ use App\Http\Controllers\Admin\FaceAdminController;
 use App\Http\Controllers\Admin\GpsCalibrationController;
 use App\Http\Controllers\Admin\HolidayController;
 use App\Http\Controllers\Admin\LeaveController;
-use App\Http\Controllers\Admin\LogController;
 use App\Http\Controllers\Admin\LivenessLabController;
+use App\Http\Controllers\Admin\LogController;
 use App\Http\Controllers\Admin\PrivacyAdminController;
 use App\Http\Controllers\Admin\QrController;
 use App\Http\Controllers\Admin\ReportController;
@@ -20,11 +20,9 @@ use App\Http\Controllers\Admin\ScheduleController;
 use App\Http\Controllers\Admin\SettingController;
 use App\Http\Controllers\AttendanceController;
 use App\Http\Controllers\CorrectionController;
-use App\Http\Controllers\FaceController;
 use App\Http\Controllers\HealthController;
 use App\Http\Controllers\PrivacyController;
 use App\Http\Controllers\ProfileController;
-use App\Http\Controllers\TwoFactorController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', fn () => redirect()->route('dashboard'));
@@ -50,12 +48,6 @@ Route::get('/manifest.webmanifest', fn () => response()->json([
 Route::middleware('auth')->group(function () {
     Route::get('/dashboard', fn () => view('dashboard'))->name('dashboard');
 
-    // Two-factor authentication (required for admin roles, see AccountSecurity middleware).
-    Route::get('/two-factor/setup', [TwoFactorController::class, 'setup'])->name('two-factor.setup');
-    Route::post('/two-factor/setup', [TwoFactorController::class, 'confirm'])->middleware('throttle:10,1')->name('two-factor.confirm');
-    Route::get('/two-factor/challenge', [TwoFactorController::class, 'challenge'])->name('two-factor.challenge');
-    Route::post('/two-factor/challenge', [TwoFactorController::class, 'verify'])->middleware('throttle:5,1')->name('two-factor.verify');
-
     // The permanent office QR points here.
     Route::get('/attendance', [AttendanceController::class, 'show'])->name('attendance.show');
     Route::post('/attendance', [AttendanceController::class, 'store'])
@@ -73,12 +65,6 @@ Route::middleware('auth')->group(function () {
     Route::post('/corrections', [CorrectionController::class, 'store'])->middleware('throttle:10,1')->name('corrections.store');
     Route::get('/attendance/attempts/{attempt}/status', [AttendanceController::class, 'attemptStatus'])
         ->middleware('throttle:60,1')->name('attendance.attempt-status');
-
-    // One-time privacy notice and face registration.
-    Route::get('/face/consent', [FaceController::class, 'consent'])->name('face.consent');
-    Route::post('/face/consent', [FaceController::class, 'acceptConsent'])->name('face.consent.accept');
-    Route::get('/face/register', [FaceController::class, 'create'])->name('face.register');
-    Route::post('/face/register', [FaceController::class, 'store'])->middleware('throttle:10,1')->name('face.register.store');
 
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');

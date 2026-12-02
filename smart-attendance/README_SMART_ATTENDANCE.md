@@ -38,8 +38,9 @@ Needs PHP 8.3+, Composer, Node 20+.
     php artisan test
     php artisan serve
 
-Demo accounts (local only, password `password`): superadmin@example.com, hr@example.com,
-manager@example.com, employee@example.com. Change or delete them before real use.
+Seeded accounts: annie@bluedale.com.my and lyndon@bluedale.com.my (Super Admin), chang@bluedale.com.my (HR Admin).
+The first password is `INITIAL_ADMIN_PASSWORD` from .env, or a random one printed by the seeder; it must be changed
+at first login. Employees are added one by one in Admin > Employees, together with their face photo.
 
 ## Phase 1 additions
 
@@ -260,15 +261,9 @@ Use the phones employees really use (at least one iPhone and one Android). Wi-Fi
        or plan an NFC/Bluetooth fallback (Phase 9).
 7. [ ] Apply the chosen values with a reason, then do a real check-in and check-out at the desk area.
 
-### Toggle: HR access to attendance photos
+### HR access
 
-HR Admin does not get `view-attendance-photos` by default. To give it:
-
-    # .env
-    ATTENDANCE_HR_CAN_VIEW_PHOTOS=true
-
-    php artisan config:clear
-    php artisan db:seed --class=RolePermissionSeeder
+HR Admin has the same permissions as Super Admin (sees everything). Only a Super Admin can edit a Super Admin account.
 
 HR never gets `view-face-data`, whatever the toggle says.
 
@@ -285,3 +280,29 @@ HR never gets `view-face-data`, whatever the toggle says.
 This code was written without being able to install Laravel or run the tests in the build environment
 (package registry blocked). PHP syntax was checked, but run `php artisan test` first and send any failure
 to Claude Code or Claude to fix before continuing with Phase 3.
+
+## Deploy on cPanel (shared hosting)
+
+No Docker or Python needed: face recognition runs in the employee's browser (`FACE_DRIVER=browser`, models in
+`public/models/face`, ~7 MB, cached after the first load) and the server compares the face codes.
+
+1. **PHP**: cPanel > Select PHP Version: 8.2 or newer, with the `gd`, `pdo_sqlite`, `mbstring`, `openssl`, `fileinfo` extensions.
+2. **Upload** the project (with `vendor/` and `public/build/`: run `composer install --no-dev` and `npm run build` locally first)
+   to a folder outside `public_html`, e.g. `/home/USER/smart-attendance`.
+3. **Domain**: point the domain / subdomain document root to `/home/USER/smart-attendance/public`. Never to the project
+   folder itself (that would expose `.env` and the database).
+4. **Settings**: copy `.env.production` to the server as `.env`, fill in the TODO lines (domain, mail account).
+5. **HTTPS**: cPanel > SSL/TLS Status > run AutoSSL. The camera and GPS only work on https.
+6. **Terminal** (cPanel > Terminal, in the project folder):
+
+       php artisan migrate --force
+       php artisan db:seed --force          # creates the admin accounts, prints the first password
+       php artisan storage:link
+       php artisan config:cache && php artisan route:cache && php artisan view:cache
+       php artisan attendance:security-check
+
+7. **Cron** (cPanel > Cron Jobs), every minute. It also works the queue, since shared hosting has no queue worker:
+
+       * * * * * cd /home/USER/smart-attendance && php artisan schedule:run >> /dev/null 2>&1
+
+8. **Backups**: copy `database/database.sqlite` and `storage/app/private` somewhere else daily (cPanel Backup or `scripts/backup.sh`).

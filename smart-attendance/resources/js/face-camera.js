@@ -27,16 +27,22 @@ export function stopCamera(stream) {
     stream?.getTracks().forEach((t) => t.stop());
 }
 
-/** Average brightness 0-255 of the current frame (small sample, fast). */
-export function brightness(video) {
+/** 32x24 grayscale sample of the current frame (small, fast). */
+function sample(video) {
     const c = document.createElement('canvas');
     c.width = 32; c.height = 24;
     const ctx = c.getContext('2d', { willReadFrequently: true });
     ctx.drawImage(video, 0, 0, c.width, c.height);
     const d = ctx.getImageData(0, 0, c.width, c.height).data;
-    let sum = 0;
-    for (let i = 0; i < d.length; i += 4) sum += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
-    return sum / (d.length / 4);
+    const gray = [];
+    for (let i = 0; i < d.length; i += 4) gray.push(0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]);
+    return gray;
+}
+
+/** Average brightness 0-255 of the current frame. */
+export function brightness(video) {
+    const g = sample(video);
+    return g.reduce((a, b) => a + b, 0) / g.length;
 }
 
 /**
@@ -59,16 +65,26 @@ export async function checkFrame(video) {
     }
 }
 
-/** Waits (max timeoutMs) until checkFrame() is ok for 2 checks in a row, reporting hints on the way. */
+/**
+ * Waits (max timeoutMs) until checkFrame() is ok and the picture is steady for 3 checks in a row, reporting hints.
+ * Steady = the frame barely changed since the last check, so the phone / face is not moving (no motion blur).
+ */
 export async function waitUntilReady(video, onHint, timeoutMs = 8000) {
     const end = Date.now() + timeoutMs;
     let good = 0;
+    let last = null;
     await new Promise((r) => setTimeout(r, 700)); // let exposure settle
     while (Date.now() < end) {
-        const { ok, hint } = await checkFrame(video);
+        let { ok, hint } = await checkFrame(video);
+        const now = sample(video);
+        // shortcut: 8 grey levels average change is a guess for "held still"; raise it if phones never get past "Hold still".
+        if (ok && last && now.reduce((s, v, i) => s + Math.abs(v - last[i]), 0) / now.length > 8) {
+            ok = false; hint = 'still';
+        }
+        last = now;
         onHint(hint);
         good = ok ? good + 1 : 0;
-        if (good >= 2) return true;
+        if (good >= 3) return true;
         await new Promise((r) => setTimeout(r, 300));
     }
     return false;
@@ -93,4 +109,64 @@ export const HINTS = {
     several: 'Only you should be in the picture.',
     closer: 'Move a little closer.',
     back: 'Move the phone a little further away.',
+    still: 'Hold the phone still...',
 };
+
+// ---------- Face code (runs on the phone; the server compares and decides) ----------
+// Models (~7 MB) are served from /models/face and cached by the browser after the first download.
+let faceApi = null;
+
+function loadFaceApi() {
+    faceApi ??= (async () => {
+        const api = await import('@vladmandic/face-api');
+        await Promise.all([
+            api.nets.tinyFaceDetector.loadFromUri('/models/face'),
+            api.nets.faceLandmark68Net.loadFromUri('/models/face'),
+            api.nets.faceRecognitionNet.loadFromUri('/models/face'),
+        ]);
+        return api;
+    })().catch((e) => { faceApi = null; throw e; });
+    return faceApi;
+}
+
+/** Starts the model download early (while GPS and the camera warm up). */
+export function preloadFaceModels() {
+    loadFaceApi().catch(() => {});
+}
+
+/**
+ * Face code of an image File: { count, score, descriptor } where descriptor is 128 numbers, or null unless
+ * exactly one face was found. Models that fail to load give count 0: the server then treats the selfie as unclear.
+ */
+export async function describeFace(file) {
+    try {
+        const api = await loadFaceApi();
+        const bitmap = await createImageBitmap(file);
+        const c = document.createElement('canvas');
+        c.width = bitmap.width; c.height = bitmap.height;
+        c.getContext('2d').drawImage(bitmap, 0, 0);
+        const faces = await api.detectAllFaces(c, new api.TinyFaceDetectorOptions({ inputSize: 416, scoreThreshold: 0.5 }))
+            .withFaceLandmarks().withFaceDescriptors();
+        if (faces.length !== 1) return { count: faces.length, score: 0, descriptor: null };
+        return { count: 1, score: faces[0].detection.score, descriptor: Array.from(faces[0].descriptor) };
+    } catch (e) {
+        console.error('Face check could not run', e);
+        return { count: 0, score: 0, descriptor: null };
+    }
+}
+
+/** Puts a describeFace() result into the hidden form fields face_descriptor / face_count / face_score. */
+export function setFaceFields(form, result) {
+    for (const [name, value] of Object.entries({
+        face_descriptor: result.descriptor ? JSON.stringify(result.descriptor.map((v) => Math.round(v * 1e6) / 1e6)) : '',
+        face_count: String(result.count),
+        face_score: String(Math.round(result.score * 1000) / 1000),
+    })) {
+        let input = form.querySelector(`input[name="${name}"]`);
+        if (!input) {
+            input = Object.assign(document.createElement('input'), { type: 'hidden', name });
+            form.appendChild(input);
+        }
+        input.value = value;
+    }
+}

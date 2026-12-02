@@ -22,7 +22,7 @@ class FaceAdminController extends Controller
 
         $service->reset($employee, $request->validate(['reason' => ['required', 'string', 'max:500']])['reason']);
 
-        return back()->with('status', 'Face registration reset. The employee must register again before the next scan.');
+        return back()->with('status', 'Face registration reset. Take a new face photo in this form before the next scan.');
     }
 
     /**

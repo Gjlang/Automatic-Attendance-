@@ -6,6 +6,7 @@ use App\Models\Department;
 use App\Models\User;
 use App\Models\WorkSchedule;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Str;
 
 class DatabaseSeeder extends Seeder
 {
@@ -21,34 +22,27 @@ class DatabaseSeeder extends Seeder
             ['start_time' => '09:00', 'end_time' => '18:00', 'grace_minutes' => 10, 'working_days' => [1, 2, 3, 4, 5], 'is_default' => true]
         );
 
-        // Demo accounts only for local development. On production use: php artisan attendance:make-admin
-        if (! app()->environment('local', 'testing')) {
-            return;
-        }
-
-        $demo = [
-            ['Super Admin', 'superadmin@example.com', 'EMP000', 'Super Admin'],
-            ['HR Admin', 'hr@example.com', 'EMP001', 'HR Admin'],
-            ['Manager', 'manager@example.com', 'EMP002', 'Management'],
-            ['Demo Employee', 'employee@example.com', 'EMP003', 'Employee'],
+        // Real admin accounts. Employees are added one by one by HR / Super Admin in Admin > Employees (with their face).
+        // First run: the password is INITIAL_ADMIN_PASSWORD from .env, or a random one printed below.
+        // Each person must change it at first login. Re-running the seeder never resets an existing password.
+        $password = env('INITIAL_ADMIN_PASSWORD') ?: Str::password(14, symbols: false);
+        $admins = [
+            ['Annie', 'annie@bluedale.com.my', 'BD001', 'Super Admin'],
+            ['Lyndon', 'lyndon@bluedale.com.my', 'BD002', 'Super Admin'],
+            ['Chang', 'chang@bluedale.com.my', 'BD003', 'HR Admin'],
         ];
 
-        foreach ($demo as [$name, $email, $employeeId, $role]) {
+        foreach ($admins as [$name, $email, $employeeId, $role]) {
             $user = User::firstOrNew(['email' => $email]);
-            $user->fill([
-                'name' => $name,
-                'password' => 'password',
-                'employee_id' => $employeeId,
-                'department_id' => $department->id,
-                'work_schedule_id' => $schedule->id,
-                'status' => 'active',
-            ]);
-            $user->email_verified_at ??= now();
-            $user->must_change_password = true; // known demo password: must be changed at first login
-            $user->save();
+            if (! $user->exists) {
+                $user->fill(['name' => $name, 'employee_id' => $employeeId, 'password' => $password, 'status' => 'active',
+                    'department_id' => $department->id, 'work_schedule_id' => $schedule->id]);
+                $user->email_verified_at = now();
+                $user->must_change_password = true;
+                $user->save();
+                $this->command?->info("Created {$email} ({$role}) with password: {$password}");
+            }
             $user->syncRoles([$role]);
         }
-
-        $this->call(DemoAttendanceSeeder::class);
     }
 }

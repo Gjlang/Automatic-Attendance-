@@ -17,11 +17,12 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use LogicException;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\Concerns\InteractsWithFace;
 use Tests\TestCase;
 
 class AdminFoundationTest extends TestCase
 {
-    use RefreshDatabase;
+    use InteractsWithFace, RefreshDatabase;
 
     private WorkSchedule $schedule;
 
@@ -50,15 +51,14 @@ class AdminFoundationTest extends TestCase
             '/admin/schedules' => ['Super Admin', 'HR Admin'],
             '/admin/holidays' => ['Super Admin', 'HR Admin'],
             '/admin/leaves' => ['Super Admin', 'HR Admin'],
-            // Phase 7: audit/access/security/export logs need export-sensitive-logs (Super Admin only).
             '/admin/logs' => ['Super Admin', 'HR Admin'],
-            '/admin/logs/audit' => ['Super Admin'],
+            '/admin/logs/audit' => ['Super Admin', 'HR Admin'],
             '/admin/logs/attendance' => ['Super Admin', 'HR Admin'],
             '/admin/reports' => ['Super Admin', 'HR Admin', 'Management'],
             '/admin/exports' => ['Super Admin', 'HR Admin', 'Management'],
             '/admin/corrections' => ['Super Admin', 'HR Admin'],
-            '/admin/settings' => ['Super Admin'],
-            '/admin/qr' => ['Super Admin'],
+            '/admin/settings' => ['Super Admin', 'HR Admin'],
+            '/admin/qr' => ['Super Admin', 'HR Admin'],
         ];
 
         $cases = [];
@@ -117,23 +117,12 @@ class AdminFoundationTest extends TestCase
         $this->assertFalse($employee->fresh()->hasRole('Super Admin'));
     }
 
-    public function test_hr_has_no_face_data_and_no_photos_by_default(): void
+    public function test_hr_has_the_same_permissions_as_super_admin(): void
     {
-        $hr = $this->user('HR Admin');
-
-        $this->assertFalse($hr->can('view-face-data'));
-        $this->assertFalse($hr->can('view-attendance-photos'));
-        $this->assertTrue($this->user('Super Admin')->can('view-face-data'));
-    }
-
-    public function test_photo_toggle_gives_hr_view_attendance_photos_but_never_face_data(): void
-    {
-        config(['attendance.hr_can_view_photos' => true]);
-        $this->seed(RolePermissionSeeder::class);
-        $hr = $this->user('HR Admin');
-
-        $this->assertTrue($hr->can('view-attendance-photos'));
-        $this->assertFalse($hr->can('view-face-data'));
+        $this->assertEqualsCanonicalizing(
+            $this->user('Super Admin')->getAllPermissions()->pluck('name')->all(),
+            $this->user('HR Admin')->getAllPermissions()->pluck('name')->all(),
+        );
     }
 
     // ---------- employees ----------
@@ -197,12 +186,13 @@ class AdminFoundationTest extends TestCase
 
     public function test_admin_roles_need_a_12_character_password(): void
     {
+        $this->setUpFace();
         $super = $this->user('Super Admin');
         $base = ['name' => 'A', 'status' => 'active', 'password' => 'short-pass1'];
 
         $this->actingAs($super)->post('/admin/employees', $base + ['email' => 'a@x.test', 'employee_id' => 'A1', 'role' => 'HR Admin'])
             ->assertSessionHasErrors('password');
-        $this->actingAs($super)->post('/admin/employees', $base + ['email' => 'b@x.test', 'employee_id' => 'A2', 'role' => 'Employee'])
+        $this->actingAs($super)->post('/admin/employees', $base + ['email' => 'b@x.test', 'employee_id' => 'A2', 'role' => 'Employee', 'face_photo' => $this->selfie()])
             ->assertSessionHasNoErrors();
     }
 
@@ -263,7 +253,7 @@ class AdminFoundationTest extends TestCase
         $this->actingAs($super)->put('/admin/settings', $form + ['reason' => 'On-site test'])->assertSessionHasNoErrors();
 
         $log = AuditLog::where('action', 'settings.updated')->firstOrFail();
-        $this->assertEquals(5, $log->old_values['gps_radius_m']);
+        $this->assertEquals(config('attendance.defaults.gps_radius_m'), $log->old_values['gps_radius_m']);
         $this->assertEquals(8, $log->new_values['gps_radius_m']);
         $this->assertSame('On-site test', $log->reason);
     }

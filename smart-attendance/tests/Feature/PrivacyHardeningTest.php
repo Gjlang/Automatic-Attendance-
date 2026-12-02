@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\Logging\RedactSensitiveData;
+use App\Models\AccessLog;
 use App\Models\AttendanceAttempt;
 use App\Models\AttendanceDay;
 use App\Models\AttendanceRecord;
@@ -17,7 +19,6 @@ use App\Models\WorkSchedule;
 use App\Notifications\SystemAlert;
 use App\Services\ImageSanitizer;
 use App\Services\RetentionService;
-use App\Services\TwoFactorService;
 use Carbon\Carbon;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -26,6 +27,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -190,7 +192,7 @@ class PrivacyHardeningTest extends TestCase
         $this->profile($user);
         $super = $this->user('Super Admin');
 
-        $this->actingAs($this->user('HR Admin'))->post('/admin/privacy/biometrics/erase', ['user_id' => $user->id, 'reason' => 'asked', 'confirm' => 1])->assertForbidden();
+        $this->actingAs($this->user('Management'))->post('/admin/privacy/biometrics/erase', ['user_id' => $user->id, 'reason' => 'asked', 'confirm' => 1])->assertForbidden();
         $this->actingAs($super)->post('/admin/privacy/biometrics/erase', ['user_id' => $user->id, 'reason' => 'Employee withdrew consent'])->assertSessionHasErrors('confirm');
 
         app(RetentionService::class)->setLegalHold($user, true, 'dispute');
@@ -203,68 +205,6 @@ class PrivacyHardeningTest extends TestCase
             ->assertSessionHasNoErrors();
         $this->assertNull($user->fresh()->activeFaceProfile());
         $this->assertTrue(AuditLog::where('action', 'face.biometrics_deleted')->where('reason', 'Employee withdrew consent')->exists());
-    }
-
-    // ---------- 2FA ----------
-
-    public function test_totp_matches_the_rfc_6238_test_vectors(): void
-    {
-        $secret = 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ'; // "12345678901234567890"
-        $tfa = app(TwoFactorService::class);
-
-        $this->assertSame('287082', $tfa->code($secret, 59));
-        $this->assertSame('081804', $tfa->code($secret, 1111111109));
-        $this->assertSame('050471', $tfa->code($secret, 1111111111));
-    }
-
-    public function test_admin_roles_must_set_up_and_pass_2fa_employees_do_not(): void
-    {
-        config(['attendance.security.two_factor_required' => true]);
-        $tfa = app(TwoFactorService::class);
-        $hr = $this->user('HR Admin');
-
-        $this->actingAs($this->user())->get('/dashboard')->assertOk(); // employee: no 2FA
-        $this->actingAs($hr)->get('/admin/attendance')->assertRedirect('/two-factor/setup');
-
-        $this->actingAs($hr)->get('/two-factor/setup')->assertOk()->assertSee('<svg', false);
-        $secret = session('2fa_setup_secret');
-        $this->actingAs($hr)->post('/two-factor/setup', ['code' => '000000'])->assertSessionHasErrors('code');
-        $this->actingAs($hr)->post('/two-factor/setup', ['code' => $tfa->code($secret)])->assertOk()->assertSee('Save your recovery codes');
-
-        $hr->refresh();
-        $this->assertNotNull($hr->two_factor_confirmed_at);
-        $this->assertCount(8, $hr->two_factor_recovery_codes);
-        $this->assertNotSame($secret, $hr->getRawOriginal('two_factor_secret')); // encrypted at rest
-        $this->actingAs($hr)->get('/admin/attendance')->assertOk();
-        $this->assertTrue(SecurityLog::where('event', '2fa_enabled')->exists());
-
-        // New session: challenge first.
-        $this->flushSession();
-        $this->actingAs($hr)->get('/admin/attendance')->assertRedirect('/two-factor/challenge');
-        $this->actingAs($hr)->post('/two-factor/challenge', ['code' => '123456'])->assertSessionHasErrors('code');
-        Carbon::setTestNow(now()->addSeconds(31)); // next step (the setup code cannot be replayed)
-        $this->actingAs($hr)->post('/two-factor/challenge', ['code' => $tfa->code($hr->two_factor_secret)])->assertRedirect();
-        $this->actingAs($hr)->get('/admin/attendance')->assertOk();
-    }
-
-    public function test_recovery_code_works_once_and_a_totp_code_cannot_be_replayed(): void
-    {
-        config(['attendance.security.two_factor_required' => true]);
-        $tfa = app(TwoFactorService::class);
-        $super = $this->user('Super Admin');
-        $super->forceFill(['two_factor_secret' => $secret = $tfa->newSecret(), 'two_factor_confirmed_at' => now()])->save();
-        $codes = $tfa->newRecoveryCodes($super);
-
-        $this->actingAs($super)->post('/two-factor/challenge', ['recovery_code' => strtolower($codes[0])])->assertRedirect();
-        $this->assertCount(7, $super->fresh()->two_factor_recovery_codes);
-        $this->assertTrue(SecurityLog::where('event', '2fa_recovery_code_used')->exists());
-
-        $this->flushSession();
-        $this->actingAs($super)->post('/two-factor/challenge', ['recovery_code' => $codes[0]])->assertSessionHasErrors('code');
-
-        $code = $tfa->code($secret);
-        $this->assertTrue($tfa->verify($super, $secret, $code));
-        $this->assertFalse($tfa->verify($super, $secret, $code)); // same step again
     }
 
     // ---------- session timeout, forced change, password history ----------
@@ -316,8 +256,8 @@ class PrivacyHardeningTest extends TestCase
     public const EXPECTED = [
         'Super Admin' => ['use-attendance', 'view-all-attendance', 'correct-attendance', 'review-attendance', 'view-attendance-photos',
             'view-face-data', 'export-logs', 'manage-settings', 'manage-employees', 'view-reports', 'view-verification-details', 'export-sensitive-logs'],
-        'HR Admin' => ['use-attendance', 'view-all-attendance', 'correct-attendance', 'review-attendance', 'export-logs', 'manage-employees',
-            'view-reports', 'view-verification-details'],
+        'HR Admin' => ['use-attendance', 'view-all-attendance', 'correct-attendance', 'review-attendance', 'view-attendance-photos',
+            'view-face-data', 'export-logs', 'manage-settings', 'manage-employees', 'view-reports', 'view-verification-details', 'export-sensitive-logs'],
         'Management' => ['use-attendance', 'view-all-attendance', 'view-reports'],
         'Employee' => ['use-attendance'],
     ];
@@ -341,14 +281,14 @@ class PrivacyHardeningTest extends TestCase
         $this->assertSame($expected, $this->user($role)->can($permission));
     }
 
-    public function test_access_matrix_page_shows_every_cell_and_is_super_admin_only(): void
+    public function test_access_matrix_page_shows_every_cell_and_is_admin_only(): void
     {
         $html = $this->actingAs($this->user('Super Admin'))->get('/admin/access-matrix')->assertOk()->getContent();
 
         foreach (self::cells() as [$role, $permission, $expected]) {
             $this->assertStringContainsString("data-cell=\"{$role}|{$permission}|".($expected ? 'yes' : 'no').'"', $html);
         }
-        foreach (['HR Admin', 'Management', 'Employee'] as $role) {
+        foreach (['Management', 'Employee'] as $role) {
             $this->actingAs($this->user($role))->get('/admin/access-matrix')->assertForbidden();
         }
     }
@@ -359,7 +299,7 @@ class PrivacyHardeningTest extends TestCase
     {
         $file = storage_path('logs/redaction-test.log');
         @unlink($file);
-        config(['logging.channels.redaction' => ['driver' => 'single', 'path' => $file, 'tap' => [\App\Logging\RedactSensitiveData::class]]]);
+        config(['logging.channels.redaction' => ['driver' => 'single', 'path' => $file, 'tap' => [RedactSensitiveData::class]]]);
 
         Log::channel('redaction')->error('Scan failed at 3.1390123, 101.6869456 with [0.1234, 0.2345, 0.3456, 0.4567, 0.5678, 0.6789, 0.7891, 0.8912, 0.9123]', [
             'password' => 'hunter2-secret', 'nonce' => 'NONCE-VALUE-123', 'device_token' => 'tok-abc',
@@ -380,7 +320,7 @@ class PrivacyHardeningTest extends TestCase
     public function test_app_log_channels_use_the_redaction_tap(): void
     {
         foreach (['single', 'daily', 'stderr'] as $channel) {
-            $this->assertContains(\App\Logging\RedactSensitiveData::class, config("logging.channels.{$channel}.tap"));
+            $this->assertContains(RedactSensitiveData::class, config("logging.channels.{$channel}.tap"));
         }
     }
 
@@ -396,14 +336,14 @@ class PrivacyHardeningTest extends TestCase
 
         $response = $this->actingAs($user)->get('/privacy/my-data')->assertOk();
         $this->assertStringContainsString('my-data', (string) $response->headers->get('content-disposition'));
-        $this->assertTrue(\App\Models\AccessLog::where('resource_type', 'own_data')->where('resource_id', $user->id)->exists());
+        $this->assertTrue(AccessLog::where('resource_type', 'own_data')->where('resource_id', $user->id)->exists());
 
         $this->actingAs($user)->post('/privacy/requests', ['type' => 'access', 'details' => 'Please send me all my GPS data.'])->assertSessionHasNoErrors();
         $req = PrivacyRequest::firstOrFail();
         $this->assertSame('2026-12-23', $req->due_date->toDateString());
 
         $super = $this->user('Super Admin');
-        $this->actingAs($this->user('HR Admin'))->get('/admin/privacy')->assertForbidden();
+        $this->actingAs($this->user('Management'))->get('/admin/privacy')->assertForbidden();
         $this->actingAs($super)->get('/admin/privacy')->assertOk()->assertSee('Please send me all my GPS data.');
         $this->actingAs($super)->post("/admin/privacy/requests/{$req->id}/respond", ['status' => 'completed', 'response' => 'Sent by email on 3 Dec.']);
         $this->assertSame('completed', $req->fresh()->status);
@@ -436,7 +376,7 @@ class PrivacyHardeningTest extends TestCase
     {
         config(['attendance.security.max_image_pixels' => 100]);
 
-        $this->expectException(\Illuminate\Validation\ValidationException::class);
+        $this->expectException(ValidationException::class);
         app(ImageSanitizer::class)->store(UploadedFile::fake()->image('big.jpg', 20, 20), 'face/selfies');
     }
 

@@ -11,9 +11,12 @@ use App\Models\User;
 use App\Models\WorkSchedule;
 use App\Services\ActivityLogger;
 use App\Services\EmployeeService;
+use App\Services\Face\FaceRegistrationService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Spatie\Permission\Models\Role;
 
 class EmployeeController extends Controller
@@ -50,10 +53,16 @@ class EmployeeController extends Controller
 
         $data = $request->validate($this->rules($request));
 
-        $user = new User(collect($data)->except(['role', 'reason'])->all());
-        $user->email_verified_at = now();
-        $user->save();
-        $user->syncRoles([$data['role']]);
+        // One transaction: a face photo that cannot be used also undoes the new account.
+        $user = DB::transaction(function () use ($data, $request) {
+            $user = new User(collect($data)->except(['role', 'reason', 'face_photo', 'face_descriptor', 'face_count', 'face_score'])->all());
+            $user->email_verified_at = now();
+            $user->save();
+            $user->syncRoles([$data['role']]);
+            $this->registerFace($user, $request);
+
+            return $user;
+        });
 
         SecurityLog::record('account_created', $user, details: ['role' => $data['role'], 'by' => $request->user()->id]);
         ActivityLogger::audit('employee.created', $user, null, [
@@ -81,12 +90,15 @@ class EmployeeController extends Controller
         $old = $employee->only(['name', 'email', 'employee_id', 'department_id', 'work_schedule_id', 'position', 'status']);
         $old['role'] = $employee->roles->pluck('name')->first();
 
-        $fill = collect($data)->except(['role', 'password', 'reason'])->all();
+        $fill = collect($data)->except(['role', 'password', 'reason', 'face_photo', 'face_descriptor', 'face_count', 'face_score'])->all();
         if (! empty($data['password'])) {
             $fill['password'] = $data['password'];
         }
-        $employee->fill($fill)->save();
-        $employee->syncRoles([$data['role']]);
+        DB::transaction(function () use ($employee, $fill, $data, $request) {
+            $employee->fill($fill)->save();
+            $employee->syncRoles([$data['role']]);
+            $this->registerFace($employee, $request);
+        });
 
         $new = $employee->only(array_keys($old));
         $new['role'] = $data['role'];
@@ -116,6 +128,12 @@ class EmployeeController extends Controller
             'status' => ['required', 'in:active,inactive'],
             'role' => ['required', Rule::in($roles)],
             'password' => [$employee ? 'nullable' : 'required', User::passwordRule($request->input('role'), $employee)],
+            // Taken by HR / Super Admin with the employee in front of the camera. Required for new accounts, optional on edit (replaces).
+            'face_photo' => [$employee ? 'nullable' : 'required', 'image', 'mimes:jpeg,png,webp', 'max:'.config('attendance.face.max_upload_kb')],
+            // Face code from the phone (browser face driver); its shape is checked again in BrowserFaceVerifier.
+            'face_descriptor' => ['nullable', 'string', 'max:6000'],
+            'face_count' => ['nullable', 'integer', 'between:0,20'],
+            'face_score' => ['nullable', 'numeric', 'between:0,1'],
             // Deactivating or reactivating someone needs a reason for the audit log.
             'reason' => [Rule::requiredIf(fn () => $employee && $request->input('status') !== $employee->status), 'nullable', 'string', 'max:500'],
         ];
@@ -179,6 +197,31 @@ class EmployeeController extends Controller
         $service->assignSchedule($employee, (int) $data['work_schedule_id'], $data['effective_from'], $data['effective_to'] ?? null, $data['reason']);
 
         return back()->with('status', 'Schedule period added.');
+    }
+
+    /**
+     * Registers the face photo from the form, replacing the current one if there is one.
+     * The employee is present when HR takes the photo, so consent is recorded at the same time.
+     */
+    protected function registerFace(User $user, Request $request): void
+    {
+        if (! $request->hasFile('face_photo')) {
+            return;
+        }
+
+        $faces = app(FaceRegistrationService::class);
+        if (! $user->hasCurrentConsent()) {
+            $faces->acceptConsent($user);
+        }
+        if ($user->activeFaceProfile()) {
+            $faces->reset($user, 'Face photo replaced by '.$request->user()->name);
+        }
+
+        try {
+            $faces->register($user, [$request->file('face_photo')]);
+        } catch (ValidationException $e) {
+            throw ValidationException::withMessages(['face_photo' => collect($e->errors())->flatten()->first()]);
+        }
     }
 
     protected function allow(Request $request): void

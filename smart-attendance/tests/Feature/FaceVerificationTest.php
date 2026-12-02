@@ -13,12 +13,13 @@ use App\Models\FaceVerification;
 use App\Models\Setting;
 use App\Models\User;
 use App\Models\WorkSchedule;
-use App\Services\Face\FakeFaceVerifier;
 use App\Services\Face\FaceServiceUnavailable;
+use App\Services\Face\FakeFaceVerifier;
 use App\Services\Face\HttpFaceVerifier;
 use Carbon\Carbon;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request as HttpRequest;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -269,7 +270,7 @@ class FaceVerificationTest extends TestCase
     {
         Queue::fake();
         config(['attendance.face.driver' => 'http', 'attendance.face.http.url' => 'http://face.internal']);
-        Http::fake(fn () => throw new \Illuminate\Http\Client\ConnectionException('down'));
+        Http::fake(fn () => throw new ConnectionException('down'));
 
         $this->scan($this->employee(), ['selfie' => $this->selfie()]);
 
@@ -277,83 +278,85 @@ class FaceVerificationTest extends TestCase
         $this->assertSame('pending_verification', AttendanceRecord::firstOrFail()->status);
     }
 
-    // ---------- consent and registration ----------
-
-    public function test_attendance_redirects_to_consent_then_registration(): void
-    {
-        $user = $this->employee(registered: false);
-
-        $this->actingAs($user)->get('/attendance')->assertRedirect('/face/consent');
-        $this->actingAs($user)->get('/face/register')->assertRedirect('/face/consent');
-        $this->actingAs($user)->post('/attendance', ['nonce' => 'x'])->assertRedirect('/face/consent');
-        $this->assertSame(0, AttendanceAttempt::count());
-
-        $this->actingAs($user)->post('/face/consent')->assertSessionHasErrors('read_notice');
-        $this->actingAs($user)->post('/face/consent', ['read_notice' => 1])->assertRedirect('/face/register');
-        $this->assertSame(config('attendance.face.consent_version'), $user->fresh()->consent_version);
-        $this->assertTrue(AuditLog::where('action', 'face.consent_accepted')->exists());
-
-        $this->actingAs($user->fresh())->get('/attendance')->assertRedirect('/face/register');
-    }
-
-    public function test_registration_is_blocked_without_consent(): void
-    {
-        $user = $this->employee(registered: false);
-
-        $this->actingAs($user)->post('/face/register', ['frames' => [$this->selfie()]])->assertSessionHasErrors('frames');
-
-        $this->assertSame(0, FaceProfile::count());
-    }
-
-    public function test_registration_keeps_the_best_frame_and_encrypts_the_embedding(): void
-    {
-        $user = $this->employee(registered: false);
-        $user->forceFill(['consent_accepted_at' => now(), 'consent_version' => config('attendance.face.consent_version')])->save();
-
-        $this->actingAs($user)->post('/face/register', [
-            'frames' => [$this->selfie(640, 13), $this->selfie(640), $this->selfie(640, 11)], // blurry, good, no face
-        ])->assertRedirect('/attendance');
-
-        $profile = FaceProfile::firstOrFail();
-        $this->assertSame(0.95, $profile->quality);
-        $this->assertNotNull($user->fresh()->face_registered_at);
-        Storage::disk(config('attendance.face.disk'))->assertExists($profile->registration_photo_path);
-
-        // Raw column holds ciphertext, not the vector.
-        $raw = DB::table('face_profiles')->value('embedding_encrypted');
-        $this->assertStringNotContainsString('[1', $raw);
-        $this->assertStringNotContainsString('0,0', $raw);
-        $this->assertEquals(1, $profile->embedding_encrypted[0]); // decrypted in the app
-        $this->assertArrayNotHasKey('embedding_encrypted', $profile->toArray());
-
-        // Audit log never contains the embedding.
-        $this->assertStringNotContainsString('embedding', json_encode(AuditLog::where('action', 'face.registered')->firstOrFail()->new_values));
-    }
-
-    public function test_registration_needs_one_clear_face(): void
-    {
-        $user = $this->employee(registered: false);
-        $user->forceFill(['consent_accepted_at' => now(), 'consent_version' => config('attendance.face.consent_version')])->save();
-
-        $this->actingAs($user)->post('/face/register', ['frames' => [$this->selfie(640, 12)]])
-            ->assertSessionHasErrors(['frames' => 'More than one face was seen. Make sure only you are in the picture.']);
-        $this->assertSame(0, FaceProfile::count());
-    }
-
-    public function test_employee_cannot_register_twice(): void
+    public function test_two_face_mismatches_lock_scanning_for_the_day(): void
     {
         $user = $this->employee();
 
-        $this->actingAs($user)->post('/face/register', ['frames' => [$this->selfie(700)]])->assertSessionHasErrors('frames');
-        $this->assertSame(1, FaceProfile::count());
+        $this->scan($user, ['selfie' => $this->selfie(641)]);
+        $this->scan($user, ['selfie' => $this->selfie(642)]);
+        $this->assertSame(2, AttendanceAttempt::count());
+
+        // Third try, even with the right face: refused before any check runs.
+        $this->scan($user, ['selfie' => $this->selfie(640)])
+            ->assertSessionHas('attendance_flash.kind', 'rejected')
+            ->assertSessionHas('attendance_flash.message', fn ($m) => str_contains($m, 'scanning is locked'));
+        $this->assertSame(2, AttendanceAttempt::count());
     }
 
-    public function test_new_consent_version_asks_again(): void
+    // ---------- consent and registration ----------
+
+    public function test_attendance_is_blocked_until_hr_registers_the_face(): void
     {
         $user = $this->employee(registered: false);
-        $user->forceFill(['consent_accepted_at' => now(), 'consent_version' => 'old'])->save();
 
-        $this->actingAs($user)->get('/face/register')->assertRedirect('/face/consent');
+        $this->actingAs($user)->get('/attendance')->assertForbidden()->assertSee('face photo is not registered');
+        $this->actingAs($user)->post('/attendance', ['nonce' => 'x'])->assertForbidden();
+        $this->assertSame(0, AttendanceAttempt::count());
+    }
+
+    private function newEmployeePayload(array $extra = []): array
+    {
+        return ['name' => 'New Person', 'email' => 'new@bluedale.test', 'employee_id' => 'E200', 'status' => 'active',
+            'role' => 'Employee', 'password' => 'a-long-password-123'] + $extra;
+    }
+
+    public function test_hr_registers_the_face_when_creating_the_employee(): void
+    {
+        $hr = $this->employee(role: 'HR Admin');
+
+        $this->actingAs($hr)->post('/admin/employees', $this->newEmployeePayload())->assertSessionHasErrors('face_photo');
+        $this->actingAs($hr)->post('/admin/employees', $this->newEmployeePayload(['face_photo' => $this->selfie(640)]))
+            ->assertRedirect('/admin/employees');
+
+        $user = User::where('email', 'new@bluedale.test')->firstOrFail();
+        $profile = FaceProfile::where('user_id', $user->id)->firstOrFail();
+        $this->assertSame($hr->id, $profile->registered_by);
+        $this->assertTrue($user->hasCurrentConsent());
+        $this->assertNotNull($user->face_registered_at);
+        Storage::disk(config('attendance.face.disk'))->assertExists($profile->registration_photo_path);
+
+        // Raw column holds ciphertext, not the vector; the audit log never contains it.
+        $raw = DB::table('face_profiles')->where('id', $profile->id)->value('embedding_encrypted');
+        $this->assertStringNotContainsString('0,0', $raw);
+        $this->assertArrayNotHasKey('embedding_encrypted', $profile->toArray());
+        $this->assertStringNotContainsString('embedding', json_encode(AuditLog::where('action', 'face.registered')->firstOrFail()->new_values));
+
+        $this->actingAs($user)->get('/attendance')->assertOk();
+    }
+
+    public function test_an_unusable_face_photo_does_not_create_the_account(): void
+    {
+        $hr = $this->employee(role: 'HR Admin');
+
+        $this->actingAs($hr)->post('/admin/employees', $this->newEmployeePayload(['face_photo' => $this->selfie(640, 12)]))
+            ->assertSessionHasErrors(['face_photo' => 'More than one face was seen. Make sure only you are in the picture.']);
+
+        $this->assertFalse(User::where('email', 'new@bluedale.test')->exists());
+    }
+
+    public function test_a_new_face_photo_on_edit_replaces_the_old_profile(): void
+    {
+        $hr = $this->employee(role: 'HR Admin');
+        $user = $this->employee();
+        $old = FaceProfile::where('user_id', $user->id)->firstOrFail();
+
+        $this->actingAs($hr)->put("/admin/employees/{$user->id}", [
+            'name' => $user->name, 'email' => $user->email, 'employee_id' => $user->employee_id ?? 'E9', 'status' => 'active',
+            'role' => 'Employee', 'face_photo' => $this->selfie(700),
+        ])->assertSessionHasNoErrors();
+
+        $this->assertNotNull($old->fresh()->replaced_at);
+        $this->assertNotSame($old->id, $user->fresh()->activeFaceProfile()->id);
     }
 
     public function test_hr_reset_needs_a_reason_and_keeps_the_old_profile(): void
@@ -370,7 +373,7 @@ class FaceVerificationTest extends TestCase
         $this->assertNull($user->fresh()->face_registered_at);
         $this->assertNull($user->fresh()->activeFaceProfile());
         $this->assertTrue(AuditLog::where('action', 'face.registration_reset')->where('reason', 'New glasses, keeps failing')->exists());
-        $this->actingAs($user->fresh())->get('/attendance')->assertRedirect('/face/register');
+        $this->actingAs($user->fresh())->get('/attendance')->assertForbidden();
 
         $this->actingAs($this->employee())->post("/admin/employees/{$user->id}/face/reset", ['reason' => 'x'])->assertForbidden();
     }
@@ -385,7 +388,7 @@ class FaceVerificationTest extends TestCase
 
         $super = $this->employee(role: 'Super Admin');
         $this->actingAs($super)->get("/admin/face-photos/{$check->id}")->assertForbidden(); // unsigned
-        $this->actingAs($this->employee(role: 'HR Admin'))->get($signed)->assertForbidden(); // no permission by default
+        $this->actingAs($this->employee(role: 'Management'))->get($signed)->assertForbidden(); // no photo permission
         $this->assertSame(0, AccessLog::where('resource_type', 'attendance_photo')->count());
 
         $this->actingAs($super)->get($signed)->assertOk()->assertHeader('Cache-Control', 'max-age=0, no-store, private');
@@ -406,9 +409,9 @@ class FaceVerificationTest extends TestCase
 
     // ---------- admin tools ----------
 
-    public function test_face_test_tool_is_super_admin_only_and_never_shows_the_embedding(): void
+    public function test_face_test_tool_is_admin_only_and_never_shows_the_embedding(): void
     {
-        $this->actingAs($this->employee(role: 'HR Admin'))->get('/admin/face-test')->assertForbidden();
+        $this->actingAs($this->employee(role: 'Management'))->get('/admin/face-test')->assertForbidden();
 
         $this->actingAs($this->employee(role: 'Super Admin'))->post('/admin/face-test', ['image' => $this->selfie(640)])
             ->assertOk()

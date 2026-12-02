@@ -376,8 +376,9 @@ class GpsGeofenceTest extends TestCase
     public function test_calibration_page_is_for_manage_settings_only(): void
     {
         $this->actingAs(User::factory()->create()->assignRole('Super Admin'))->get('/admin/gps-calibration')->assertOk();
-        $this->actingAs(User::factory()->create()->assignRole('HR Admin'))->get('/admin/gps-calibration')->assertForbidden();
-        $this->actingAs(User::factory()->create()->assignRole('HR Admin'))->post('/admin/gps-calibration/apply', [])->assertForbidden();
+        $this->actingAs(User::factory()->create()->assignRole('HR Admin'))->get('/admin/gps-calibration')->assertOk();
+        $this->actingAs(User::factory()->create()->assignRole('Management'))->get('/admin/gps-calibration')->assertForbidden();
+        $this->actingAs(User::factory()->create()->assignRole('Management'))->post('/admin/gps-calibration/apply', [])->assertForbidden();
     }
 
     public function test_calibration_analysis_recommends_thresholds(): void

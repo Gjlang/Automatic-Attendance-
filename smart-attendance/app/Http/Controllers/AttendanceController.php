@@ -6,8 +6,8 @@ use App\Models\AttendanceAttempt;
 use App\Models\Setting;
 use App\Models\User;
 use App\Services\AttendanceService;
-use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cookie;
 
@@ -31,6 +31,8 @@ class AttendanceController extends Controller
             'livenessRequired' => $service->livenessRequired($state['mode'] === 'checkin' ? 'in' : 'out', $state['day'] ?? null),
             'gpsMaxAccuracy' => Setting::get('gps_max_accuracy_m'), // UI hint only; the server decides
             'gpsMaxAttempts' => Setting::get('gps_max_attempts'),
+            'shift' => $service->currentShift($user),
+            'graceMinutes' => (int) ($user->schedule(today())?->grace_minutes ?? 0),
         ]);
     }
 
@@ -52,6 +54,10 @@ class AttendanceController extends Controller
             'device_time' => ['nullable', 'string', 'max:64'],
             'gps_readings' => ['nullable', 'string', 'max:4000'],
             'gps_error' => ['nullable', 'in:denied,unavailable,timeout'],
+            // Face code from the phone (browser face driver); its shape is checked again in BrowserFaceVerifier.
+            'face_descriptor' => ['nullable', 'string', 'max:6000'],
+            'face_count' => ['nullable', 'integer', 'between:0,20'],
+            'face_score' => ['nullable', 'numeric', 'between:0,1'],
         ]);
 
         // Readings arrive as JSON from the browser. Only lat/lng/accuracy/mocked are kept;
@@ -123,14 +129,14 @@ class AttendanceController extends Controller
         return view('attendance.mine', ['month' => $month->startOfMonth()] + $service->monthSummary($user, $month));
     }
 
-    /** Employees cannot scan until consent is recorded and the face is registered. */
-    protected function needsFaceRegistration(User $user): ?\Illuminate\Http\RedirectResponse
+    /** Employees cannot scan until HR / Super Admin has registered their face (Admin > Employees). */
+    protected function needsFaceRegistration(User $user): ?Response
     {
         if (! app(AttendanceService::class)->faceRequired('in') || $user->activeFaceProfile()) {
             return null;
         }
 
-        return redirect()->route($user->hasCurrentConsent() ? 'face.register' : 'face.consent');
+        return response()->view('attendance.no-face', [], 403);
     }
 
     protected function employee(Request $request): User

@@ -16,7 +16,7 @@
 - [ ] Legal basis for biometric data decided; alternative method offered (consent-wording.md)
 - [ ] Privacy notice approved, Malay version ready, version number set (`FACE_CONSENT_VERSION`)
 - [ ] Retention periods approved and set in Settings (retention-table.md)
-- [ ] HR access to attendance photos decided (`ATTENDANCE_HR_CAN_VIEW_PHOTOS`)
+- [x] HR access to attendance photos: HR Admin has the same access as Super Admin
 - [ ] Face provider: data stays in Malaysia, or the cross-border transfer is assessed
 - [ ] Face model licence allows commercial use
 - [ ] Encrypted backups set up and a restore tested (backup-and-restore.md)

@@ -8,3 +8,7 @@ Schedule::command('attendance:close-day')->dailyAt('04:00')->withoutOverlapping(
 Schedule::command('exports:prune')->hourly();
 Schedule::command('privacy:purge')->dailyAt('02:30')->withoutOverlapping();
 Schedule::command('attendance:check-services')->everyFiveMinutes();
+
+// cPanel / shared hosting has no long-running queue worker: the per-minute cron (schedule:run) works the queue.
+// On a VPS with Supervisor running queue:work this is harmless (the queue is simply empty).
+Schedule::command('queue:work --stop-when-empty --max-time=50')->everyMinute()->withoutOverlapping();

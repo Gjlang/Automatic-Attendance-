@@ -5,10 +5,6 @@ return [
     'device_cookie' => 'device_token',
     'device_cookie_minutes' => 60 * 24 * 365,
 
-    // Toggle: give HR Admin the view-attendance-photos permission. Off by default (spec section 3).
-    // Change in .env, then re-run: php artisan db:seed --class=RolePermissionSeeder
-    'hr_can_view_photos' => (bool) env('ATTENDANCE_HR_CAN_VIEW_PHOTOS', false),
-
     // Location driver behind App\Services\Location\LocationVerifier. Only "gps" exists; NFC/Bluetooth can be added later.
     'location_driver' => env('ATTENDANCE_LOCATION_DRIVER', 'gps'),
 
@@ -26,8 +22,9 @@ return [
 
     // Face verification (Phase 4). Thresholds live in the settings table; this is wiring only.
     'face' => [
-        // fake (tests/dev, deterministic) | http (Python service in /face-service) | managed (stub, see ManagedFaceVerifier)
-        'driver' => env('FACE_DRIVER', 'fake'),
+        // browser (face code made on the phone, compared on the server: works on cPanel, default) | fake (tests only)
+        // | http (Python service in /face-service, needs a VPS) | managed (stub)
+        'driver' => env('FACE_DRIVER', 'browser'),
         'http' => [
             'url' => env('FACE_SERVICE_URL', 'http://127.0.0.1:8001'),
             'secret' => env('FACE_SERVICE_SECRET'),
@@ -72,8 +69,6 @@ return [
     ],
 
     'security' => [
-        // TOTP 2FA for admin_roles. Off only for automated tests (phpunit.xml) or a throwaway local demo.
-        'two_factor_required' => (bool) env('TWO_FACTOR_REQUIRED', true),
         'admin_idle_minutes' => (int) env('ADMIN_IDLE_MINUTES', 30), // admin sessions end after this much inactivity
         'password_history' => 5,                                     // last N passwords cannot be reused
         'max_image_pixels' => 4096 * 4096,                           // refuse to decode larger uploads (decompression bombs)
@@ -96,15 +91,16 @@ return [
         'nonce_ttl_minutes' => 2,
         'breaks_enabled' => false,
 
-        // GPS (used from Phase 3). Placeholders until tested at the real office.
-        'office_latitude' => null,
-        'office_longitude' => null,
-        'gps_radius_m' => 5,
-        'gps_max_accuracy_m' => 10,
+        // GPS. Bluedale main office, Block F2, Dataran Prima, Petaling Jaya: 3.1167 N, 101.5955 E (given by Bluedale).
+        // Speed over precision: 150 m / 150 m accepts a rough indoor fix at once. Tighten in Admin > GPS calibration if needed.
+        'office_latitude' => 3.1167,
+        'office_longitude' => 101.5955,
+        'gps_radius_m' => 150,
+        'gps_max_accuracy_m' => 150,
         'gps_max_attempts' => 3, // tries with poor accuracy before the scan goes to HR as pending_low_accuracy
 
         // Face (Phase 4). Score and quality are 0..1. Placeholders: tune with the real model and the test tool.
-        'face_match_threshold' => 0.5,
+        'face_match_threshold' => 0.45, // browser driver: 1 - distance; 0.45 = face-api distance 0.55
         'face_min_quality' => 0.5,
         'face_max_attempts' => 3, // unclear selfies (no face, several faces, blurry) before HR review
 

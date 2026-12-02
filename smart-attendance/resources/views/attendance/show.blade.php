@@ -32,6 +32,12 @@
                 <div class="text-sm text-gray-500">{{ now()->format('l, d M Y') }}</div>
                 <div id="clock" class="text-5xl font-semibold tracking-tight">{{ now()->format('H:i') }}</div>
                 <div class="text-gray-700">{{ auth()->user()->name }}</div>
+                @if ($shift['start'])
+                    <div class="text-xs text-gray-500">
+                        Working hours {{ $shift['start']->format('H:i') }} - {{ $shift['end']->format('H:i') }}
+                        &middot; late after {{ $shift['start']->copy()->addMinutes($graceMinutes)->format('H:i') }} (Malaysia time)
+                    </div>
+                @endif
 
                 @if ($state['mode'] === 'checkin' && $state['no_checkin_warning'])
                     <div class="rounded-xl bg-amber-50 text-amber-800 text-sm p-3">
@@ -43,14 +49,17 @@
                     <div class="text-gray-500 text-sm">Not checked in yet today.</div>
                 @elseif ($state['mode'] === 'checkout')
                     <div class="text-gray-500 text-sm">
-                        Checked in at <strong>{{ $state['day']->opened_at->format('H:i') }}</strong>
+                        Checked in at <strong class="{{ $state['day']->day_status === 'late' ? 'text-red-600' : '' }}">{{ $state['day']->opened_at->format('H:i') }}</strong>
+                        @if ($state['day']->day_status === 'late') <span class="ml-1 px-2 py-0.5 rounded-full bg-red-600 text-white text-xs font-semibold">LATE</span> @endif
                         @if ($state['day']->expected_end_at)
                             &middot; work ends {{ $state['day']->expected_end_at->format('H:i') }}
                         @endif
                     </div>
                 @else
                     <div class="text-gray-500 text-sm">
-                        In {{ $state['day']->opened_at->format('H:i') }} &middot; Out {{ $state['day']->closed_at->format('H:i') }}
+                        In <span class="{{ $state['day']->day_status === 'late' ? 'text-red-600 font-semibold' : '' }}">{{ $state['day']->opened_at->format('H:i') }}</span>
+                        @if ($state['day']->day_status === 'late') <span class="ml-1 px-2 py-0.5 rounded-full bg-red-600 text-white text-xs font-semibold">LATE</span> @endif
+                        &middot; Out {{ $state['day']->closed_at->format('H:i') }}
                         ({{ intdiv((int) $state['day']->total_minutes, 60) }}h {{ ((int) $state['day']->total_minutes) % 60 }}m)
                     </div>
                 @endif
@@ -69,7 +78,7 @@
                             <template x-if="status === 'locating'">
                                 <div>
                                     <div class="font-medium">Finding your location...</div>
-                                    <div class="text-gray-500" x-show="best !== null">Accuracy <span x-text="Math.round(best)"></span> m</div>
+                                    <div class="text-gray-500" x-show="best !== null">Accuracy <span x-text="Math.round(best)"></span> m (need {{ (int) $gpsMaxAccuracy }} m or better). Please wait...</div>
                                 </div>
                             </template>
                             <template x-if="status === 'ready'">
@@ -78,7 +87,7 @@
                             <template x-if="status === 'poor'">
                                 <div class="text-amber-700">
                                     <div class="font-medium">Weak GPS &middot; accuracy <span x-text="Math.round(best)"></span> m</div>
-                                    <div>Move outside or near a window, then tap <button type="button" class="underline" @click="restart()">Try again</button>.
+                                    <div>Move near a window, check <strong>Precise location</strong> is on for this browser, then tap <button type="button" class="underline" @click="restart()">Try again</button>.
                                         You can still send it; after {{ $gpsMaxAttempts }} weak tries HR reviews it.</div>
                                 </div>
                             </template>
@@ -112,9 +121,13 @@
                                     <video x-ref="video" class="absolute inset-0 w-full h-full object-cover -scale-x-100" playsinline muted></video>
                                     <div class="absolute inset-[12%_15%] rounded-[50%] border-2 border-white/70" aria-hidden="true"></div>
                                 </div>
-                                <div x-show="taken" class="text-green-700 font-medium">Selfie taken</div>
+                                {{-- The selfie stays on screen until the scan is sent. One picture per scan: no retake. --}}
+                                <div class="relative mx-auto w-40 aspect-[3/4] rounded-xl overflow-hidden ring-4 ring-green-500" x-show="preview" x-cloak>
+                                    <img :src="preview" alt="Your selfie" class="absolute inset-0 w-full h-full object-cover -scale-x-100">
+                                </div>
+                                <div x-show="taken" class="text-green-700 font-medium">Selfie taken. Now press the button below.</div>
                                 <div x-text="message" :class="cameraError ? 'text-amber-700' : 'text-gray-600'"></div>
-                                <button type="button" x-show="cameraError || taken" @click="retake()" class="underline text-gray-600">Take it again</button>
+                                <button type="button" x-show="cameraError" @click="retryCamera()" class="underline text-gray-600">Try the camera again</button>
                             </div>
                         @endif
 
@@ -136,14 +149,18 @@
                             </label>
                         @endif
 
-                        <button type="submit" :disabled="!canSubmit || !selfieDone" @click="sending = true"
-                            class="w-full py-4 rounded-xl text-white text-lg font-semibold disabled:opacity-50
-                            {{ $state['mode'] === 'checkin' ? 'bg-indigo-600 hover:bg-indigo-700' : 'bg-emerald-600 hover:bg-emerald-700' }}">
-                            @if ($state['mode'] === 'checkin') Check in
-                            @elseif ($state['mode'] === 'checkout') Check out
-                            @else Update check-out time
-                            @endif
-                        </button>
+                        {{-- Two buttons; only the one that applies right now is enabled. The server decides in/out from the open day. --}}
+                        @php($canIn = $state['mode'] === 'checkin')
+                        <div class="grid grid-cols-2 gap-3">
+                            <button type="submit" @if (! $canIn) disabled @endif :disabled="{{ $canIn ? 'false' : 'true' }} || !canSubmit || !selfieDone" @click="sending = true"
+                                class="py-4 rounded-xl text-white text-lg font-semibold bg-indigo-600 hover:bg-indigo-700 disabled:opacity-40">
+                                Check in
+                            </button>
+                            <button type="submit" @if ($canIn) disabled @endif :disabled="{{ $canIn ? 'true' : 'false' }} || !canSubmit || !selfieDone" @click="sending = true"
+                                class="py-4 rounded-xl text-white text-lg font-semibold bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40">
+                                {{ $state['mode'] === 'done' ? 'Update check-out' : 'Check out' }}
+                            </button>
+                        </div>
                         <div x-show="sending" class="text-sm text-gray-500">Verifying...</div>
                         </div>
                     </form>
@@ -190,24 +207,25 @@
     </div>
 
     <script>
-        // Collects up to 5 GPS readings over about 5 seconds and sends all of them.
-        // The server picks the best one and computes the distance itself.
+        // Fast: the first reading within the accuracy limit is used at once, and a position the phone found in the
+        // last 30 s counts (often instant). Otherwise waits at most 8 s and sends the best it got.
+        // Sends the 10 best readings; the server picks one and computes the distance.
         function gpsCapture(maxAccuracy) {
             return {
                 status: 'locating', readings: [], best: null, error: '', done: false, watch: null, timer: null,
                 init() { this.start(); },
                 start() {
                     if (!navigator.geolocation) { this.fail('unavailable'); return; }
-                    const started = Date.now();
                     this.watch = navigator.geolocation.watchPosition((p) => {
                         this.readings.push({ lat: p.coords.latitude, lng: p.coords.longitude, accuracy: p.coords.accuracy });
-                        this.best = Math.min(...this.readings.map((r) => r.accuracy));
-                        if (this.readings.length >= 5 || Date.now() - started > 5000) this.finish();
+                        this.readings = this.readings.sort((a, b) => a.accuracy - b.accuracy).slice(0, 10); // server takes max 10
+                        this.best = this.readings[0].accuracy;
+                        if (this.best <= maxAccuracy) this.finish(); // good enough: no need to wait
                     }, (err) => {
                         if (this.readings.length) { this.finish(); return; }
                         this.fail(err.code === 1 ? 'denied' : (err.code === 3 ? 'timeout' : 'unavailable'));
-                    }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
-                    this.timer = setTimeout(() => { if (this.readings.length) this.finish(); }, 6000);
+                    }, { enableHighAccuracy: true, timeout: 8000, maximumAge: 30000 });
+                    this.timer = setTimeout(() => { if (this.readings.length) this.finish(); else this.fail('timeout'); }, 8000);
                 },
                 stop() {
                     if (this.watch !== null) { navigator.geolocation.clearWatch(this.watch); this.watch = null; }
@@ -226,9 +244,9 @@
         // for this attempt (tied to the nonce), the employee is asked to blink / turn the head while the burst is taken.
         function selfieCapture(required, challenge, burst) {
             return {
-                taken: false, cameraError: '', message: required ? 'Starting camera...' : '', stream: null, sending: false,
+                taken: false, preview: null, cameraError: '', message: required ? 'Starting camera...' : '', stream: null, sending: false,
                 get selfieDone() { return !required || this.taken || this.cameraError !== ''; },
-                init() { if (required) this.capture(); },
+                init() { if (required) { window.FaceCamera.preloadFaceModels(); this.capture(); } },
                 async capture() {
                     const C = window.FaceCamera;
                     try {
@@ -236,12 +254,14 @@
                     } catch (e) {
                         this.cameraError = e.code || 'unavailable';
                         this.message = e.code === 'denied'
-                            ? 'Camera is blocked. Allow the camera for this site, then tap "Take it again". You can still send: HR will review it.'
+                            ? 'Camera is blocked. Allow the camera for this site, then tap "Try the camera again". You can still send: HR will review it.'
                             : 'Camera not available. You can still send: HR will review it.';
                         return;
                     }
                     this.message = 'Look at the camera.';
-                    await C.waitUntilReady(this.$refs.video, (hint) => { this.message = hint ? C.HINTS[hint] : 'Hold still...'; });
+                    // Only take the picture once it is clear (bright, one face, phone held still). Give up after ~30 s
+                    // and take it anyway: the server checks the quality and asks for a new scan if it is unusable.
+                    await C.waitUntilReady(this.$refs.video, (hint) => { this.message = hint ? C.HINTS[hint] : 'Hold still...'; }, 30000);
                     const frames = [await C.grab(this.$refs.video)];
                     if (burst) {
                         this.message = { blink: 'Blink now', turn_head: 'Turn your head slightly to one side' }[challenge] || 'Hold still...';
@@ -251,12 +271,17 @@
                         }
                     }
                     C.setFiles(this.$refs.selfie, [frames[0]]);
+                    this.preview = URL.createObjectURL(frames[0]);
                     C.setFiles(this.$refs.frames, frames.slice(1));
                     C.stopCamera(this.stream);
+                    // Face code made on the phone; the server compares it with the registered one and decides.
+                    this.message = 'Checking your face...';
+                    C.setFaceFields(this.$el.closest('form'), await C.describeFace(frames[0]));
                     this.taken = true;
                     this.message = '';
                 },
-                retake() { Object.assign(this, { taken: false, cameraError: '', message: 'Starting camera...' }); this.capture(); },
+                // Only for a blocked / missing camera. A selfie that was taken cannot be replaced.
+                retryCamera() { if (this.taken) return; Object.assign(this, { cameraError: '', message: 'Starting camera...' }); this.capture(); },
             };
         }
 
@@ -303,7 +328,7 @@
             const dt = document.getElementById('device_time');
             function tick() {
                 const d = new Date();
-                if (clock) clock.textContent = d.toLocaleTimeString([], {hour: '2-digit', minute: '2-digit', hour12: false});
+                if (clock) clock.textContent = d.toLocaleTimeString('en-GB', {hour: '2-digit', minute: '2-digit', hour12: false, timeZone: @js(config('app.timezone'))});
                 if (dt) dt.value = d.toISOString();
             }
             tick();

@@ -12,7 +12,7 @@
             @endif
             <form method="POST"
                 action="{{ $employee->exists ? route('admin.employees.update', $employee) : route('admin.employees.store') }}"
-                class="bg-white shadow rounded-xl p-6 space-y-4">
+                class="bg-white shadow rounded-xl p-6 space-y-4" enctype="multipart/form-data">
                 @csrf
                 @if ($employee->exists) @method('PUT') @endif
 
@@ -86,6 +86,29 @@
                     <x-input-error :messages="$errors->get('password')" class="mt-1" />
                 </div>
 
+                {{-- Face photo: taken here by HR with the employee present. Check-in selfies are compared with it. --}}
+                <div x-data="facePhoto()" class="space-y-2">
+                    <label class="text-sm font-medium" for="face_photo">
+                        Face photo {{ $employee->exists ? ($faceProfile ? '(registered - take a new one only to replace it)' : '(not registered yet)') : '' }}
+                    </label>
+                    <p class="text-xs text-gray-500">Employee faces the camera, face inside the oval, good light, no mask or sunglasses.</p>
+                    <div class="relative w-40 aspect-[3/4] rounded-xl overflow-hidden bg-gray-900" x-show="on" x-cloak>
+                        <video x-ref="video" class="absolute inset-0 w-full h-full object-cover -scale-x-100" playsinline muted></video>
+                        <div class="absolute inset-[12%_15%] rounded-[50%] border-2 border-white/70" aria-hidden="true"></div>
+                    </div>
+                    <div class="relative w-40 aspect-[3/4] rounded-xl overflow-hidden" x-show="preview && !on" x-cloak>
+                        <img :src="preview" alt="Face photo preview" class="absolute inset-0 w-full h-full object-cover -scale-x-100">
+                    </div>
+                    <button type="button" @click="on ? snap() : start()" class="px-3 py-2 bg-gray-800 text-white rounded-lg text-sm"
+                        x-text="on ? 'Take photo' : (preview ? 'Retake photo' : 'Open camera')">Open camera</button>
+                    <div class="text-sm text-amber-700" x-show="error" x-text="error"></div>
+                    <div class="text-xs text-gray-500">No camera on this computer? Upload a front-facing photo instead:</div>
+                    <input type="file" id="face_photo" name="face_photo" x-ref="file" accept="image/jpeg,image/png,image/webp" class="text-sm"
+                        @change="picked($refs.file.files[0])" {{ $employee->exists ? '' : 'required' }}>
+                    <div class="text-sm" x-show="status" x-text="status" :class="ok ? 'text-green-700' : 'text-red-700'"></div>
+                    <x-input-error :messages="$errors->get('face_photo')" class="mt-1" />
+                </div>
+
                 @if ($employee->exists)
                     <div>
                         <label class="text-sm font-medium">Reason for change (saved in the audit log, required when changing status)</label>
@@ -105,4 +128,40 @@
             @endif
         </div>
     </div>
+    <script>
+        // Same camera, framing and oval as the attendance selfie, so the check-in comparison is like for like.
+        function facePhoto() {
+            return {
+                on: false, preview: null, error: '', stream: null, status: '', ok: false,
+                init() { window.FaceCamera.preloadFaceModels(); },
+                async start() {
+                    this.error = '';
+                    try {
+                        this.stream = await window.FaceCamera.startCamera(this.$refs.video);
+                        this.on = true;
+                    } catch (e) {
+                        this.error = e.code === 'denied' ? 'Camera is blocked for this site. Allow it, or upload a photo below.' : 'No camera available. Upload a photo below.';
+                    }
+                },
+                async snap() {
+                    const file = await window.FaceCamera.grab(this.$refs.video, 'face.jpg');
+                    window.FaceCamera.stopCamera(this.stream);
+                    window.FaceCamera.setFiles(this.$refs.file, [file]);
+                    this.on = false;
+                    await this.picked(file);
+                },
+                // Makes the face code that check-in selfies are compared with. Saving still works without one:
+                // the server then refuses the photo with the reason.
+                async picked(file) {
+                    this.preview = file ? URL.createObjectURL(file) : null;
+                    if (!file) return;
+                    this.status = 'Checking the face...'; this.ok = false;
+                    const r = await window.FaceCamera.describeFace(file);
+                    window.FaceCamera.setFaceFields(this.$el.closest('form'), r);
+                    this.ok = r.count === 1;
+                    this.status = this.ok ? 'Face found. You can save.' : (r.count > 1 ? 'More than one face. Retake with only the employee.' : 'No face found. Retake in better light, facing the camera.');
+                },
+            };
+        }
+    </script>
 </x-app-layout>

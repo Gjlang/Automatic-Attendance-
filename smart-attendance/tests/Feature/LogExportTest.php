@@ -29,6 +29,7 @@ use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
 use LogicException;
 use PhpOffice\PhpSpreadsheet\IOFactory;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -87,7 +88,7 @@ class LogExportTest extends TestCase
     {
         $allowed = [
             'Super Admin' => LogRegistry::keys(),
-            'HR Admin' => ['attendance', 'verification', 'gps', 'corrections'],
+            'HR Admin' => LogRegistry::keys(), // same as Super Admin
             'Management' => [],
             'Employee' => [],
         ];
@@ -115,20 +116,19 @@ class LogExportTest extends TestCase
 
     public function test_logs_index_lists_only_allowed_types(): void
     {
-        $this->actingAs($this->user('HR Admin'))->get('/admin/logs')->assertOk()
-            ->assertSee('GPS log')->assertSee('Correction request log')->assertDontSee('Audit log')->assertSee('Export all logs (4)');
+        $this->actingAs($this->user('HR Admin'))->get('/admin/logs')->assertOk()->assertSee('Audit log')->assertSee('Export all logs (8)');
         $this->actingAs($this->user('Super Admin'))->get('/admin/logs')->assertSee('Export all logs (8)');
         $this->actingAs($this->user('Management'))->get('/admin/logs')->assertForbidden();
     }
 
     // ---------- export all logs ----------
 
-    private function workbook(Export $export): \PhpOffice\PhpSpreadsheet\Spreadsheet
+    private function workbook(Export $export): Spreadsheet
     {
         return IOFactory::load(Storage::disk('local')->path($export->file_path));
     }
 
-    private function allText(\PhpOffice\PhpSpreadsheet\Spreadsheet $book): string
+    private function allText(Spreadsheet $book): string
     {
         $text = '';
         foreach ($book->getAllSheets() as $sheet) {
@@ -161,17 +161,10 @@ class LogExportTest extends TestCase
         $this->actingAs($admin)->get('/admin/exports')->assertSee('Ready')->assertSee('Download');
     }
 
-    public function test_hr_workbook_only_contains_hr_logs(): void
+    public function test_management_cannot_export_logs(): void
     {
-        $hr = $this->user('HR Admin');
-
-        $this->actingAs($hr)->post('/admin/logs/export', ['types' => ['attendance', 'verification', 'gps', 'corrections'], 'format' => 'xlsx']);
-        $this->assertSame(['Info', 'Attendance log', 'Verification attempt log', 'GPS log', 'Correction request log'],
-            $this->workbook(Export::firstOrFail())->getSheetNames());
-
-        // Smuggling a sensitive type into the request is refused as a whole.
-        $this->actingAs($hr)->post('/admin/logs/export', ['types' => ['attendance', 'audit'], 'format' => 'xlsx'])->assertForbidden();
-        $this->assertSame(1, Export::count());
+        $this->actingAs($this->user('Management'))->post('/admin/logs/export', ['types' => ['attendance'], 'format' => 'xlsx'])->assertForbidden();
+        $this->assertSame(0, Export::count());
     }
 
     public function test_exports_contain_no_embedding_token_nonce_or_photo_content(): void

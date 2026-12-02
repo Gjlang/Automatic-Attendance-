@@ -25,7 +25,6 @@ class SecurityCheck extends Command
             ['APP_URL uses https', str_starts_with($url, 'https://')],
             ['Session cookie is secure', (bool) config('session.secure')],
             ['Session cookie is http-only', (bool) config('session.http_only')],
-            ['2FA required for admin roles', (bool) config('attendance.security.two_factor_required')],
             ['Face driver is not "fake"', config('attendance.face.driver') !== 'fake'],
             ['Liveness driver is not "fake"', config('attendance.liveness.driver') !== 'fake'],
             ['Face service secret is long (32+)', ! $faceHttp || strlen((string) config('attendance.face.http.secret')) >= 32],
