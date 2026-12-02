@@ -24,6 +24,16 @@ class AttendanceRecord extends Model
         return $this->belongsTo(User::class);
     }
 
+    public function attempt(): BelongsTo
+    {
+        return $this->belongsTo(AttendanceAttempt::class, 'attempt_id');
+    }
+
+    public function reviewer(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'reviewed_by');
+    }
+
     public function day(): BelongsTo
     {
         return $this->belongsTo(AttendanceDay::class, 'attendance_day_id');

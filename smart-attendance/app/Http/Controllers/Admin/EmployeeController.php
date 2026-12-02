@@ -4,12 +4,16 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Department;
+use App\Models\FaceVerification;
+use App\Models\SecurityLog;
+use App\Models\TrustedDevice;
 use App\Models\User;
 use App\Models\WorkSchedule;
 use App\Services\ActivityLogger;
+use App\Services\EmployeeService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Validation\Rule;
-use Illuminate\Validation\Rules\Password;
 use Spatie\Permission\Models\Role;
 
 class EmployeeController extends Controller
@@ -46,11 +50,12 @@ class EmployeeController extends Controller
 
         $data = $request->validate($this->rules($request));
 
-        $user = new User(collect($data)->except(['role'])->all());
+        $user = new User(collect($data)->except(['role', 'reason'])->all());
         $user->email_verified_at = now();
         $user->save();
         $user->syncRoles([$data['role']]);
 
+        SecurityLog::record('account_created', $user, details: ['role' => $data['role'], 'by' => $request->user()->id]);
         ActivityLogger::audit('employee.created', $user, null, [
             'name' => $user->name, 'email' => $user->email, 'employee_id' => $user->employee_id, 'role' => $data['role'],
         ]);
@@ -76,7 +81,7 @@ class EmployeeController extends Controller
         $old = $employee->only(['name', 'email', 'employee_id', 'department_id', 'work_schedule_id', 'position', 'status']);
         $old['role'] = $employee->roles->pluck('name')->first();
 
-        $fill = collect($data)->except(['role', 'password'])->all();
+        $fill = collect($data)->except(['role', 'password', 'reason'])->all();
         if (! empty($data['password'])) {
             $fill['password'] = $data['password'];
         }
@@ -87,6 +92,9 @@ class EmployeeController extends Controller
         $new['role'] = $data['role'];
 
         ActivityLogger::audit('employee.updated', $employee, $old, $new, $request->input('reason'));
+        if ($old['role'] !== $new['role']) {
+            SecurityLog::record('role_changed', $employee, details: ['from' => $old['role'], 'to' => $new['role'], 'by' => $request->user()->id]);
+        }
 
         return redirect()->route('admin.employees.index')->with('status', 'Employee updated.');
     }
@@ -107,7 +115,9 @@ class EmployeeController extends Controller
             'position' => ['nullable', 'string', 'max:255'],
             'status' => ['required', 'in:active,inactive'],
             'role' => ['required', Rule::in($roles)],
-            'password' => [$employee ? 'nullable' : 'required', Password::min(8)],
+            'password' => [$employee ? 'nullable' : 'required', User::passwordRule($request->input('role'), $employee)],
+            // Deactivating or reactivating someone needs a reason for the audit log.
+            'reason' => [Rule::requiredIf(fn () => $employee && $request->input('status') !== $employee->status), 'nullable', 'string', 'max:500'],
         ];
     }
 
@@ -124,7 +134,51 @@ class EmployeeController extends Controller
             'schedules' => WorkSchedule::orderBy('name')->get(),
             'roles' => $roles,
             'currentRole' => $employee->exists ? $employee->roles->pluck('name')->first() : 'Employee',
+            'lastDay' => $employee->exists
+                ? $employee->attendanceDays()->with(['checkIn', 'checkOut'])->latest('opened_at')->first()
+                : null,
+            'devices' => $employee->exists ? $employee->trustedDevices()->latest('last_seen_at')->get() : collect(),
+            'scheduleHistory' => $employee->exists
+                ? $employee->scheduleHistory()->with('workSchedule')->latest('effective_from')->get()
+                : collect(),
+            'faceProfile' => $employee->exists ? $employee->activeFaceProfile() : null,
+            'faceChecks' => $faceChecks = $employee->exists
+                ? FaceVerification::whereHas('attempt', fn ($q) => $q->where('user_id', $employee->id))->latest('id')->limit(5)->get()
+                : collect(),
+            // Short-lived signed links, only for people allowed to see photos. Each view is access-logged.
+            'photoUrls' => $request->user()->can('view-attendance-photos')
+                ? $faceChecks->filter(fn ($f) => $f->selfie_path)->mapWithKeys(fn ($f) => [$f->id => URL::temporarySignedRoute(
+                    'admin.face-photos.show', now()->addMinutes((int) config('attendance.face.photo_link_minutes')), ['verification' => $f->id])])
+                : collect(),
         ];
+    }
+
+    public function revokeDevice(Request $request, User $employee, TrustedDevice $device, EmployeeService $service)
+    {
+        $this->allow($request);
+        $this->guardSuperAdmin($request, $employee);
+        abort_unless($device->user_id === $employee->id, 404);
+
+        $service->revokeDevice($device, $request->validate(['reason' => ['required', 'string', 'max:500']])['reason']);
+
+        return back()->with('status', 'Device revoked. The employee will be flagged as using a new device next time.');
+    }
+
+    public function assignSchedule(Request $request, User $employee, EmployeeService $service)
+    {
+        $this->allow($request);
+        $this->guardSuperAdmin($request, $employee);
+
+        $data = $request->validate([
+            'work_schedule_id' => ['required', 'exists:work_schedules,id'],
+            'effective_from' => ['required', 'date_format:Y-m-d'],
+            'effective_to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:effective_from'],
+            'reason' => ['required', 'string', 'max:500'],
+        ]);
+
+        $service->assignSchedule($employee, (int) $data['work_schedule_id'], $data['effective_from'], $data['effective_to'] ?? null, $data['reason']);
+
+        return back()->with('status', 'Schedule period added.');
     }
 
     protected function allow(Request $request): void

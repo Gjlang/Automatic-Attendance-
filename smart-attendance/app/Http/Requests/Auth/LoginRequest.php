@@ -44,13 +44,24 @@ class LoginRequest extends FormRequest
 
         if (! Auth::attempt($this->only('email', 'password'), $this->boolean('remember'))) {
             RateLimiter::hit($this->throttleKey());
+            RateLimiter::hit($this->lockoutKey(), config('attendance.security.lockout_minutes') * 60);
 
             throw ValidationException::withMessages([
                 'email' => trans('auth.failed'),
             ]);
         }
 
+        // Deactivated employees keep their history but cannot sign in.
+        if (! Auth::user()->isActive()) {
+            Auth::logout();
+
+            throw ValidationException::withMessages([
+                'email' => 'This account is deactivated. Contact HR.',
+            ]);
+        }
+
         RateLimiter::clear($this->throttleKey());
+        RateLimiter::clear($this->lockoutKey());
     }
 
     /**
@@ -60,13 +71,19 @@ class LoginRequest extends FormRequest
      */
     public function ensureIsNotRateLimited(): void
     {
-        if (! RateLimiter::tooManyAttempts($this->throttleKey(), 5)) {
+        // Per email+IP throttle (5/min), plus an account lockout across all IPs after repeated failures.
+        $key = collect([
+            [$this->lockoutKey(), config('attendance.security.lockout_attempts')],
+            [$this->throttleKey(), 5],
+        ])->first(fn ($limit) => RateLimiter::tooManyAttempts($limit[0], $limit[1]))[0] ?? null;
+
+        if (! $key) {
             return;
         }
 
         event(new Lockout($this));
 
-        $seconds = RateLimiter::availableIn($this->throttleKey());
+        $seconds = RateLimiter::availableIn($key);
 
         throw ValidationException::withMessages([
             'email' => trans('auth.throttle', [
@@ -79,6 +96,11 @@ class LoginRequest extends FormRequest
     /**
      * Get the rate limiting throttle key for the request.
      */
+    public function lockoutKey(): string
+    {
+        return 'login-lockout|'.Str::transliterate(Str::lower($this->string('email')));
+    }
+
     public function throttleKey(): string
     {
         return Str::transliterate(Str::lower($this->string('email')).'|'.$this->ip());

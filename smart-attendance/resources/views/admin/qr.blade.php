@@ -11,7 +11,7 @@
                 <div class="inline-block">{!! $svg !!}</div>
                 <div class="text-xs text-gray-400 mt-4 break-all">{{ $url }}</div>
             </div>
-            <button onclick="window.print()" class="w-full py-3 bg-indigo-600 text-white rounded-xl print:hidden">Print</button>
+            <a href="{{ route('admin.qr.print') }}" class="block text-center w-full py-3 bg-indigo-600 text-white rounded-xl print:hidden">Open A4 print version</a>
             <p class="text-xs text-gray-500 print:hidden">
                 This QR is permanent. It only opens the attendance page, and the employee must still be logged in,
                 registered and (from Phase 3) physically at the office. Make sure APP_URL in .env is the public HTTPS address before printing.

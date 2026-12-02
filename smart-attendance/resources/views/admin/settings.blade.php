@@ -22,10 +22,13 @@
                     <label class="text-sm font-medium">Check-out verification</label>
                     <select name="checkout_verification_mode" class="{{ $field }}">
                         <option value="full" @selected($values['checkout_verification_mode'] === 'full')>Full: GPS + face + liveness (recommended)</option>
-                        <option value="gps_and_face" @selected($values['checkout_verification_mode'] === 'gps_and_face')>GPS + face</option>
+                        <option value="gps_and_face" @selected($values['checkout_verification_mode'] === 'gps_and_face')>GPS + face (liveness only if the morning score was borderline)</option>
                         <option value="gps_only" @selected($values['checkout_verification_mode'] === 'gps_only')>GPS only (allows buddy punching at check-out)</option>
                     </select>
-                    <p class="text-xs text-gray-500 mt-1">Takes effect when GPS and face verification are added in Phases 3-5.</p>
+                    <p class="text-xs text-gray-500 mt-1">
+                        Every mode checks GPS at check-out. Face and liveness are added in Phases 4-5.
+                        "GPS only" means anyone holding the employee's phone at the office can check them out.
+                    </p>
                 </div>
 
                 <div class="grid sm:grid-cols-2 gap-4">
@@ -48,7 +51,12 @@
                 </div>
 
                 <div>
-                    <div class="font-semibold mb-2">Office location (used from Phase 3)</div>
+                    <div class="font-semibold mb-2">Office location (GPS geofence)</div>
+                    <p class="text-xs text-gray-500 mb-2">
+                        Distance is calculated on the server from the phone's best GPS reading. A scan outside the radius
+                        goes to HR review (never "absent"). Use <a href="{{ route('admin.gps-calibration') }}" class="text-indigo-600 underline">GPS calibration</a>
+                        to measure real values at the office.
+                    </p>
                     <div class="grid sm:grid-cols-2 gap-4">
                         <div>
                             <label class="text-sm font-medium">Latitude</label>
@@ -67,11 +75,113 @@
                             <input name="gps_max_accuracy_m" value="{{ $values['gps_max_accuracy_m'] }}" class="{{ $field }}">
                         </div>
                     </div>
-                    <p class="text-xs text-gray-500 mt-1">Test the 5 m target at the real office before relying on it.</p>
+                    <div class="mt-4">
+                        <label class="text-sm font-medium">Tries with weak GPS before sending to HR review</label>
+                        <input type="number" name="gps_max_attempts" value="{{ $values['gps_max_attempts'] }}" class="{{ $field }}">
+                    </div>
+                    <p class="text-xs text-gray-500 mt-1">5 m is a target. Phone GPS indoors is often 10-30 m off: test it at the real office before go-live.</p>
+                </div>
+
+                <div>
+                    <div class="font-semibold mb-2">Face verification</div>
+                    <div class="text-sm rounded-lg p-3 mb-3 {{ $faceHealth['ok'] ? 'bg-green-50 text-green-800' : 'bg-red-50 text-red-800' }}">
+                        Driver <strong>{{ $faceDriver }}</strong>: {{ $faceHealth['message'] }}
+                        @if ($faceHealth['model_version']) (model {{ $faceHealth['model_version'] }}) @endif
+                        @if ($faceDriver === 'fake') <div>The fake driver does no real recognition. Use "http" in production.</div> @endif
+                    </div>
+                    <div class="grid sm:grid-cols-3 gap-4">
+                        <div>
+                            <label class="text-sm font-medium">Match threshold (0-1)</label>
+                            <input name="face_match_threshold" value="{{ $values['face_match_threshold'] }}" class="{{ $field }}">
+                        </div>
+                        <div>
+                            <label class="text-sm font-medium">Minimum quality (0-1)</label>
+                            <input name="face_min_quality" value="{{ $values['face_min_quality'] }}" class="{{ $field }}">
+                        </div>
+                        <div>
+                            <label class="text-sm font-medium">Unclear selfie tries</label>
+                            <input type="number" name="face_max_attempts" value="{{ $values['face_max_attempts'] }}" class="{{ $field }}">
+                        </div>
+                    </div>
+                    <p class="text-xs text-gray-500 mt-1">
+                        Higher threshold = fewer wrong matches but more genuine employees sent to HR review.
+                        A mismatch goes to HR review, never "absent". A face service outage makes scans "pending", never "rejected".
+                        @can('view-face-data') <a href="{{ route('admin.face-test') }}" class="text-indigo-600 underline">Test an image</a> @endcan
+                    </p>
+                </div>
+
+                <div>
+                    <div class="font-semibold mb-2">Liveness (anti-spoofing)</div>
+                    <p class="text-xs text-gray-500 mb-2">
+                        Driver <strong>{{ $livenessDriver }}</strong>. Separate from face matching: it checks that a live person is in
+                        front of the camera, not a photo, a screen or a video. A failure goes to HR review, never "absent".
+                        @can('view-face-data') Measure real scores in the <a href="{{ route('admin.liveness-lab') }}" class="text-indigo-600 underline">liveness test lab</a> first. @endcan
+                    </p>
+                    <div class="grid sm:grid-cols-2 gap-4">
+                        <div>
+                            <label class="text-sm font-medium">Minimum liveness score (0-1)</label>
+                            <input name="liveness_min_score" value="{{ $values['liveness_min_score'] }}" class="{{ $field }}">
+                        </div>
+                        <div>
+                            <label class="text-sm font-medium">Borderline margin</label>
+                            <input name="liveness_borderline_margin" value="{{ $values['liveness_borderline_margin'] }}" class="{{ $field }}">
+                        </div>
+                        <div>
+                            <label class="text-sm font-medium">Active challenge</label>
+                            <select name="liveness_challenge" class="{{ $field }}">
+                                <option value="none" @selected($values['liveness_challenge'] === 'none')>None (passive only, fastest)</option>
+                                <option value="blink" @selected($values['liveness_challenge'] === 'blink')>Blink</option>
+                                <option value="turn_head" @selected($values['liveness_challenge'] === 'turn_head')>Turn head slightly</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="text-sm font-medium">Reject re-used selfies from the last (days)</label>
+                            <input type="number" name="liveness_duplicate_days" value="{{ $values['liveness_duplicate_days'] }}" class="{{ $field }}">
+                        </div>
+                    </div>
+                    <p class="text-xs text-gray-500 mt-1">
+                        "GPS + face" check-out runs liveness again only when the morning liveness score was below minimum + margin.
+                    </p>
+                </div>
+
+                <div>
+                    <div class="font-semibold mb-2">Data retention (days)</div>
+                    <p class="text-xs text-gray-500 mb-2">Applied every night by <code>privacy:purge</code>. Legal holds and records waiting for review are never purged.
+                        Agree these periods with legal / HR (docs/retention-table.md).</p>
+                    <div class="grid sm:grid-cols-2 gap-4">
+                        <div>
+                            <label class="text-sm font-medium">Daily selfies</label>
+                            <input type="number" name="retention_selfie_days" value="{{ $values['retention_selfie_days'] }}" class="{{ $field }}">
+                        </div>
+                        <div>
+                            <label class="text-sm font-medium">GPS readings</label>
+                            <input type="number" name="retention_gps_days" value="{{ $values['retention_gps_days'] }}" class="{{ $field }}">
+                        </div>
+                        <div>
+                            <label class="text-sm font-medium">Verification attempts</label>
+                            <input type="number" name="retention_attempt_days" value="{{ $values['retention_attempt_days'] }}" class="{{ $field }}">
+                        </div>
+                        <div>
+                            <label class="text-sm font-medium">Attendance records</label>
+                            <input type="number" name="retention_attendance_days" value="{{ $values['retention_attendance_days'] }}" class="{{ $field }}">
+                        </div>
+                        <div>
+                            <label class="text-sm font-medium">Audit log</label>
+                            <input type="number" name="retention_audit_days" value="{{ $values['retention_audit_days'] }}" class="{{ $field }}">
+                        </div>
+                        <div>
+                            <label class="text-sm font-medium">Replaced face profiles</label>
+                            <input type="number" name="retention_replaced_biometric_days" value="{{ $values['retention_replaced_biometric_days'] }}" class="{{ $field }}">
+                        </div>
+                        <div>
+                            <label class="text-sm font-medium">Leaver face data (after deactivation)</label>
+                            <input type="number" name="leaver_biometric_days" value="{{ $values['leaver_biometric_days'] }}" class="{{ $field }}">
+                        </div>
+                    </div>
                 </div>
 
                 <label class="flex items-center gap-2 text-sm">
-                    <input type="checkbox" name="breaks_enabled" value="1" @checked($values['breaks_enabled'])> Record lunch/other breaks (not built yet)
+                    <input type="checkbox" name="breaks_enabled" value="1" @checked($values['breaks_enabled'])> Record breaks (adds Start break / End break to the attendance page; break time is subtracted from worked hours)
                 </label>
 
                 <div>

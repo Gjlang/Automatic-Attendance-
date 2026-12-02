@@ -2,7 +2,10 @@
     <x-slot name="header">
         <div class="flex items-center justify-between">
             <h2 class="font-semibold text-xl text-gray-800 leading-tight">Employees</h2>
-            <a href="{{ route('admin.employees.create') }}" class="px-4 py-2 bg-indigo-600 text-white rounded-lg text-sm">Add employee</a>
+            <div class="flex gap-2">
+                <a href="{{ route('admin.employees.import') }}" class="px-4 py-2 bg-white border rounded-lg text-sm">Import CSV</a>
+                <a href="{{ route('admin.employees.create') }}" class="px-4 py-2 bg-indigo-600 text-white rounded-lg text-sm">Add employee</a>
+            </div>
         </div>
     </x-slot>
 

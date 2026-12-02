@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\EmployeeSchedule;
+use App\Models\SecurityLog;
 use App\Models\TrustedDevice;
 use App\Models\User;
 use Illuminate\Support\Carbon;
@@ -43,6 +44,7 @@ class EmployeeService
 
         $device->update(['revoked_at' => now()]);
 
+        SecurityLog::record('device_revoked', $device->user, details: ['device_id' => $device->id, 'by' => auth()->id()]);
         ActivityLogger::audit('device.revoked', $device, ['revoked_at' => null], [
             'revoked_at' => $device->revoked_at->toDateTimeString(), 'user_id' => $device->user_id,
         ], $reason);

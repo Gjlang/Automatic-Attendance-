@@ -7,7 +7,6 @@ use App\Models\Department;
 use App\Models\Holiday;
 use App\Services\ActivityLogger;
 use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
 
 class HolidayController extends Controller
 {
@@ -61,17 +60,21 @@ class HolidayController extends Controller
 
     protected function validated(Request $request, ?Holiday $holiday = null): array
     {
-        $sameScope = fn ($q) => $request->filled('department_id')
-            ? $q->where('department_id', $request->input('department_id'))
-            : $q->whereNull('department_id');
+        // whereDate, not Rule::unique: the date cast stores "Y-m-d 00:00:00" on SQLite.
+        $duplicate = fn (string $attr, mixed $value, \Closure $fail) => Holiday::whereDate('date', $value)
+            ->when($request->filled('department_id'),
+                fn ($q) => $q->where('department_id', $request->input('department_id')),
+                fn ($q) => $q->whereNull('department_id'))
+            ->when($holiday, fn ($q) => $q->whereKeyNot($holiday->id))
+            ->exists() && $fail('There is already a holiday on this date for this department.');
 
         $request->validate(['reason' => ['nullable', 'string', 'max:500']]);
 
         return $request->validate([
-            'date' => ['required', 'date_format:Y-m-d', Rule::unique('holidays', 'date')->ignore($holiday?->id)->where($sameScope)],
+            'date' => ['required', 'date_format:Y-m-d', $duplicate],
             'name' => ['required', 'string', 'max:255'],
             'department_id' => ['nullable', 'exists:departments,id'],
-        ], ['date.unique' => 'There is already a holiday on this date for this department.']);
+        ]);
     }
 
     protected function snapshot(Holiday $holiday): array

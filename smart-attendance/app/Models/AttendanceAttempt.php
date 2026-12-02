@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class AttendanceAttempt extends Model
 {
@@ -17,7 +18,28 @@ class AttendanceAttempt extends Model
             'device_time' => 'datetime',
             'server_time' => 'datetime',
             'flags' => 'array',
+            'gps_flags' => 'array',
+            'distance_m' => 'float',
+            'accuracy_m' => 'float',
+            'location_borderline' => 'boolean',
+            'face_score' => 'float',
+            'liveness_score' => 'float',
         ];
+    }
+
+    public function gpsReadings(): HasMany
+    {
+        return $this->hasMany(GpsReading::class, 'attempt_id');
+    }
+
+    public function faceVerifications(): HasMany
+    {
+        return $this->hasMany(FaceVerification::class, 'attempt_id');
+    }
+
+    public function livenessChecks(): HasMany
+    {
+        return $this->hasMany(LivenessCheck::class, 'attempt_id');
     }
 
     public function user(): BelongsTo

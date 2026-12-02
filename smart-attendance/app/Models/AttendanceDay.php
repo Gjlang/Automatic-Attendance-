@@ -31,6 +31,11 @@ class AttendanceDay extends Model
         return $this->hasMany(AttendanceRecord::class);
     }
 
+    public function breaks(): HasMany
+    {
+        return $this->hasMany(AttendanceBreak::class);
+    }
+
     public function checkIn(): BelongsTo
     {
         return $this->belongsTo(AttendanceRecord::class, 'check_in_record_id');

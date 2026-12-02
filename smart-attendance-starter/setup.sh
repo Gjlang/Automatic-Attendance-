@@ -39,8 +39,13 @@ set_env SESSION_LIFETIME '43200'   # 30 days, so employees stay logged in betwee
 rm -f .env.bak
 
 echo "==> Closing public registration (employees are created by admins only)"
-sed -i.bak "/Route::get('register'/d;/Route::post('register'/d" routes/auth.php
-rm -f routes/auth.php.bak
+# The GET route spans two lines (->name('register') is on the next line), so delete the range.
+sed -i.bak "/Route::get('register'/,/->name('register');/d;/Route::post('register'/d;/RegisteredUserController/d" routes/auth.php
+rm -f routes/auth.php.bak app/Http/Controllers/Auth/RegisteredUserController.php resources/views/auth/register.blade.php tests/Feature/Auth/RegistrationTest.php
+
+echo "==> Making APP_TIMEZONE work (Laravel 12 hard-codes UTC in config/app.php)"
+sed -i.bak "s/'timezone' => 'UTC',/'timezone' => env('APP_TIMEZONE', 'UTC'),/" config/app.php
+rm -f config/app.php.bak
 if grep -q "'register'" routes/auth.php; then
   echo "!! Could not remove the register routes automatically. Delete them from routes/auth.php by hand." >&2
 fi

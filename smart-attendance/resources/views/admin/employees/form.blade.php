@@ -6,7 +6,10 @@
     </x-slot>
 
     <div class="py-6">
-        <div class="max-w-2xl mx-auto sm:px-6 lg:px-8">
+        <div class="max-w-2xl mx-auto sm:px-6 lg:px-8 space-y-6">
+            @if (session('status'))
+                <div class="bg-green-100 text-green-800 rounded-lg p-3 text-sm">{{ session('status') }}</div>
+            @endif
             <form method="POST"
                 action="{{ $employee->exists ? route('admin.employees.update', $employee) : route('admin.employees.store') }}"
                 class="bg-white shadow rounded-xl p-6 space-y-4">
@@ -85,8 +88,9 @@
 
                 @if ($employee->exists)
                     <div>
-                        <label class="text-sm font-medium">Reason for change (saved in the audit log)</label>
+                        <label class="text-sm font-medium">Reason for change (saved in the audit log, required when changing status)</label>
                         <input name="reason" value="{{ old('reason') }}" class="{{ $field }}">
+                        <x-input-error :messages="$errors->get('reason')" class="mt-1" />
                     </div>
                 @endif
 
@@ -95,6 +99,10 @@
                     <button class="px-5 py-2 bg-indigo-600 text-white rounded-lg">Save</button>
                 </div>
             </form>
+
+            @if ($employee->exists)
+                @include('admin.employees.partials.details')
+            @endif
         </div>
     </div>
 </x-app-layout>

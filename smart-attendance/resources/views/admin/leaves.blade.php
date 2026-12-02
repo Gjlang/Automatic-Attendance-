@@ -1,0 +1,97 @@
+<x-app-layout>
+    <x-slot name="header">
+        <h2 class="font-semibold text-xl text-gray-800 leading-tight">Leave records</h2>
+    </x-slot>
+
+    @php
+        $field = 'rounded-lg border-gray-300 text-sm';
+        $badge = ['pending' => 'bg-yellow-100 text-yellow-800', 'approved' => 'bg-green-100 text-green-800',
+                  'rejected' => 'bg-red-100 text-red-800', 'cancelled' => 'bg-gray-200 text-gray-700'];
+    @endphp
+
+    <div class="py-6">
+        <div class="max-w-6xl mx-auto sm:px-6 lg:px-8 space-y-4">
+            @if (session('status'))
+                <div class="bg-green-100 text-green-800 rounded-lg p-3 text-sm">{{ session('status') }}</div>
+            @endif
+            @if ($errors->any())
+                <div class="bg-red-100 text-red-800 rounded-lg p-3 text-sm">{{ $errors->first() }}</div>
+            @endif
+
+            <form method="POST" action="{{ route('admin.leaves.store') }}" class="bg-white shadow rounded-xl p-4 space-y-3">
+                @csrf
+                <div class="font-medium text-sm">Record leave</div>
+                <div class="grid sm:grid-cols-6 gap-2">
+                    <select name="user_id" class="{{ $field }} sm:col-span-2" required aria-label="Employee">
+                        <option value="">Employee...</option>
+                        @foreach ($employees as $e)
+                            <option value="{{ $e->id }}" @selected(old('user_id') == $e->id)>{{ $e->name }} ({{ $e->employee_id }})</option>
+                        @endforeach
+                    </select>
+                    <select name="type" class="{{ $field }}" aria-label="Type">
+                        @foreach (\App\Models\Leave::TYPES as $t)
+                            <option value="{{ $t }}">{{ ucfirst($t) }}</option>
+                        @endforeach
+                    </select>
+                    <input type="date" name="start_date" value="{{ old('start_date') }}" class="{{ $field }}" required aria-label="Start date">
+                    <input type="date" name="end_date" value="{{ old('end_date') }}" class="{{ $field }}" required aria-label="End date">
+                    <select name="status" class="{{ $field }}" aria-label="Status">
+                        <option value="pending">Pending</option>
+                        <option value="approved">Approved</option>
+                    </select>
+                </div>
+                <div class="flex gap-2">
+                    <input name="note" value="{{ old('note') }}" placeholder="Note (optional)" class="{{ $field }} flex-1" aria-label="Note">
+                    <button class="px-4 py-2 bg-indigo-600 text-white rounded-lg text-sm">Save</button>
+                </div>
+            </form>
+
+            <form method="GET" class="flex flex-wrap gap-2">
+                <input type="search" name="q" value="{{ request('q') }}" placeholder="Search name or employee ID" class="{{ $field }} flex-1" aria-label="Search">
+                <select name="status" class="{{ $field }}" aria-label="Filter status">
+                    <option value="">All statuses</option>
+                    @foreach (\App\Models\Leave::STATUSES as $s)
+                        <option value="{{ $s }}" @selected(request('status') === $s)>{{ ucfirst($s) }}</option>
+                    @endforeach
+                </select>
+                <button class="px-4 py-2 bg-gray-800 text-white rounded-lg text-sm">Filter</button>
+            </form>
+
+            <div class="bg-white shadow rounded-xl divide-y">
+                @forelse ($leaves as $leave)
+                    <div class="p-4 space-y-2 text-sm">
+                        <div class="flex flex-wrap items-center gap-3">
+                            <span class="font-medium">{{ $leave->user->name }}</span>
+                            <span class="text-gray-500">{{ ucfirst($leave->type) }}</span>
+                            <span>{{ $leave->start_date->format('d M Y') }} &ndash; {{ $leave->end_date->format('d M Y') }}</span>
+                            <span class="px-2 py-1 rounded-full text-xs {{ $badge[$leave->status] ?? '' }}">{{ $leave->status }}</span>
+                            @if ($leave->approver)
+                                <span class="text-gray-500">by {{ $leave->approver->name }}</span>
+                            @endif
+                        </div>
+                        @if ($leave->note)
+                            <div class="text-gray-600">{{ $leave->note }}</div>
+                        @endif
+                        @php($available = collect($actions)->filter(fn ($t) => in_array($leave->status, $t[0], true))->keys())
+                        @if ($available->isNotEmpty())
+                            <form method="POST" class="flex flex-wrap gap-2" action="{{ route('admin.leaves.transition', [$leave, $available->first()]) }}">
+                                @csrf
+                                <input name="reason" placeholder="Reason (required, saved in the audit log)" class="{{ $field }} flex-1" required aria-label="Reason">
+                                @foreach ($available as $a)
+                                    <button type="submit" formaction="{{ route('admin.leaves.transition', [$leave, $a]) }}"
+                                        class="px-3 py-2 rounded-lg text-white {{ $a === 'approve' ? 'bg-green-600' : ($a === 'reject' ? 'bg-red-600' : 'bg-gray-600') }}">
+                                        {{ ucfirst($a) }}
+                                    </button>
+                                @endforeach
+                            </form>
+                        @endif
+                    </div>
+                @empty
+                    <div class="p-6 text-center text-gray-500 text-sm">No leave records.</div>
+                @endforelse
+            </div>
+
+            {{ $leaves->links() }}
+        </div>
+    </div>
+</x-app-layout>

@@ -41,6 +41,237 @@ Needs PHP 8.3+, Composer, Node 20+.
 Demo accounts (local only, password `password`): superadmin@example.com, hr@example.com,
 manager@example.com, employee@example.com. Change or delete them before real use.
 
+## Phase 1 additions
+
+- Holidays (Admin > Holidays), leave records with approve / reject / cancel (reason required, audited),
+  per-employee schedule history (employee edit page), CSV import with preview (Admin > Employees > Import CSV).
+- Employee edit page: last attendance, trusted devices with "Revoke" (reason required, audited).
+- Employees are deactivated, never deleted. A deactivated account is signed out and cannot log in.
+- Read-only audit log viewer (Admin > Audit log) for users with `export-logs`.
+- Security: login throttle (5/min per email+IP) plus account lockout (10 failures from any IP = 15 minutes),
+  admin roles need 12+ character passwords, secure cookies and HTTPS redirect when `APP_ENV=production`,
+  security headers on every page (CSP is report-only for now).
+
+## Phase 2 additions
+
+- `php artisan attendance:close-day [--date=Y-m-d]` marks absent / holiday / on_leave / pending_review for employees with
+  no check-in, and open days past `max_open_hours` as missing_checkout. Default run covers yesterday and today.
+  Safe to run repeatedly. Scheduled at 23:59 and 04:00, so the scheduler must run:
+  `* * * * * cd /path/to/app && php artisan schedule:run >> /dev/null 2>&1`
+- Day meaning is stored in `attendance_days.day_status` (present, late, absent, on_leave, holiday, missing_checkout,
+  pending_review). `status` keeps the record lifecycle (open, closed, missing_checkout, no_scan).
+- Shifts: a scan belongs to the nearest shift window, so 00:30 on a 22:00-06:00 shift is late for the previous date.
+- A scan after the middle of the shift with no check-in shows "No check-in found today" instead of a silent late check-in.
+- Breaks (Settings > Record breaks, off by default): Start/End break on the attendance page, subtracted from worked time.
+- My attendance (`/my-attendance`): month calendar, in/out list, totals. Own data only.
+- PWA: `/manifest.webmanifest`, `public/sw.js` (caches build assets and icons only, never pages or attendance),
+  install hint on the attendance page. Icons in `public/icons` are placeholders.
+- Rate limit on attendance POSTs: per user (10/min) and per IP (120/min), set by `ATTENDANCE_RATE_PER_USER` / `ATTENDANCE_RATE_PER_IP`.
+- A4 printable QR with English and Malay instructions: Admin > Office QR code > Open A4 print version.
+
+## Phase 3: GPS geofence
+
+- Every check-in, and check-out in every `checkout_verification_mode`, needs location. The attendance page takes up to
+  5 readings in about 5 seconds and sends all of them. The server uses the most accurate one and computes the distance
+  (Haversine) itself. A distance sent by the browser is ignored.
+- Results stored on the attempt (`location_result`, `distance_m`, `accuracy_m`, `location_borderline`, `gps_flags`)
+  and every reading in `gps_readings` (append-only):
+
+  | Situation | Result | What happens |
+  |---|---|---|
+  | Inside radius, accuracy OK | `location_verified` | present_on_time / present_late |
+  | Outside radius, accuracy OK | `rejected_outside_radius` | record `rejected`, HR review, employee can scan again |
+  | Accuracy worse than threshold | retry, then `pending_low_accuracy` on try 3 (`gps_max_attempts`) | record `pending_verification`, HR review |
+  | Location blocked | no record | instructions for iPhone and Android |
+  | Unavailable / timeout | `pending_location_unavailable` | record `pending_verification`, HR review |
+  | Office point not set | `pending_office_not_configured` | record `pending_verification`, HR review |
+
+- Spoofing flags (stored, sent to HR review, never a rejection on their own): accuracy exactly 0, no variation between
+  readings, same exact coordinates in 3+ earlier attempts or by 3+ other users, impossible speed between attempts,
+  mock-location hints. **Browser GPS cannot fully prevent spoofing**; face match and liveness (Phases 4-5) are the real defence.
+- `LocationVerifier` interface (`app/Services/Location`) is the place to add an NFC tag or Bluetooth beacon driver later
+  (`ATTENDANCE_LOCATION_DRIVER`).
+- Admin > GPS calibration (Super Admin): record readings on a phone, see min/avg/max, apply recommended thresholds,
+  or save the average position as the office point. Both actions need a reason and are audited.
+
+## Phase 4: face registration and matching
+
+- First visit to `/attendance`: privacy notice (`resources/views/privacy/face-notice.blade.php`, editable; bump
+  `FACE_CONSENT_VERSION` after changes), then one-time registration (3 frames, best one kept, exactly one face required).
+- Every check-in, and check-out unless `checkout_verification_mode = gps_only`: the front camera auto-captures a selfie
+  (no shutter button) and the server compares it with the registered face. Order: GPS, then face.
+
+  | Face result | What happens |
+  |---|---|
+  | Match | verified (if GPS is verified too) |
+  | Mismatch | `rejected_face_mismatch`, HR review, never absent |
+  | No face / several faces / blurry | "try again", on try 3 (`face_max_attempts`) `pending_face_unclear` |
+  | Camera blocked or missing | `pending_camera_unavailable` |
+  | Face service down or slow | `pending_face_service_unavailable`, queued re-check (`RetryFaceVerification`), page shows "Verifying..." and polls |
+
+- Embeddings: `encrypted:array` cast, hidden from arrays/JSON, never in logs, audit entries or the test tool.
+  Photos: private disk (`storage/app/private/face/...`), random file names, no public URL.
+- Selfies are only viewable through a signed link that expires after 5 minutes, needs `view-attendance-photos`, and
+  writes an access log row on every view (links on the employee edit page).
+- HR (`manage-employees`) can reset a registration with a reason; the old profile is kept as "replaced".
+- Drivers (`FACE_DRIVER`): `fake` (tests/dev: image size decides the result, everyone matches in a browser),
+  `http` (Python service in `face-service/`, see its README), `managed` (documented stub for e.g. AWS Rekognition).
+- The queue must run for re-checks after an outage: `php artisan queue:work` (supervisor in production).
+
+## Phase 5: liveness and anti-spoofing
+
+Face matching alone accepts a photo of the right person. Liveness is a separate check with its own results,
+threshold (`liveness_min_score`) and log table (`liveness_checks`).
+
+**Capture strategy (chosen): passive liveness on a burst, optional active challenge.**
+- The attendance page takes the selfie plus 3 more frames over about 1.5 seconds, with no extra tap. Passive
+  liveness keeps the scan under 10 seconds, which matters twice a day for every employee.
+- Optional active challenge (`liveness_challenge`: none | blink | turn_head). The server picks it when the page is
+  opened and stores it inside the one-time nonce (2 minutes). The submitted burst is judged against the server's copy;
+  a challenge sent by the client is ignored, and a burst recorded for one attempt cannot be replayed on another.
+  Turn it on if the lab shows the passive score alone does not separate photos from faces well enough.
+
+**Order:** GPS, then face match, then liveness. All must pass for a verified scan.
+
+| Liveness result | What happens |
+|---|---|
+| `liveness_passed` | verified (if GPS and face are verified) |
+| `rejected_liveness` | HR review, never absent. Reasons: low score, `challenge_failed`, `duplicate_image`, `identical_frames`, `exif_present`, `inconsistent_frames` |
+| `pending_liveness_service_unavailable` | pending + queued re-check, never rejected |
+
+**Anti-replay (server side, no service needed, `ReplayGuard`):**
+- every upload carries the attempt's one-time nonce;
+- re-used selfie: perceptual hash (64-bit dHash) within 5 bits of one of the employee's selfies from the last
+  `liveness_duplicate_days` days;
+- byte-identical frames in one burst (a still image fed instead of a camera);
+- EXIF metadata present: the page captures from a canvas, which never writes EXIF, so EXIF means a photo file was
+  injected; frames of different sizes are rejected too.
+
+**Check-out:** `full` runs liveness again; `gps_and_face` only when the morning liveness score was below
+minimum + `liveness_borderline_margin`; `gps_only` never.
+
+**Per-check summary** on every attempt: `location_result`, `face_result` / `face_score`,
+`liveness_result` / `liveness_score`, `final_result` (for the Phase 6 dashboard).
+
+**Liveness test lab** (Admin > Liveness test lab, `view-face-data`): capture a burst of a live face, a printed photo,
+a phone screen and a video; every result is logged in `liveness_lab_tests` (no images kept) and summarised per type.
+
+### Measured thresholds (fill in from the lab before go-live)
+
+| Sample | Tests | Min | Avg | Max |
+|---|---|---|---|---|
+| live face | | | | |
+| printed photo | | | | |
+| phone screen photo | | | | |
+| video on screen | | | | |
+
+Chosen `liveness_min_score`: ____ (between the highest spoof score and the lowest live score).
+
+### Known weaknesses
+
+- The reference `/liveness` in `face-service/` uses heuristics (micro-motion between frames, screen moire in the
+  spectrum) unless an anti-spoofing ONNX model is supplied with `LIVENESS_MODEL_PATH` (e.g. MiniFASNet).
+  The heuristics alone are weak: a good-quality video replay or a 3D mask can pass. Use a real model or a managed
+  provider (see `ManagedLivenessVerifier`) for production.
+- A rooted phone or a virtual camera can inject a pre-recorded live video; the nonce-bound challenge makes this
+  harder, not impossible.
+- Lighting and cheap front cameras lower scores for genuine employees: tune with the lab on the phones people use.
+- The duplicate check only compares the same employee's selfies (not across employees).
+
+## Phase 6: admin dashboard
+
+- **Admin > Attendance dashboard** (`view-all-attendance`): today's cards (total, present, late, absent, not checked
+  in, checked out, pending verification, on leave, holiday, attendance %) refreshed every 60 s from
+  `/admin/attendance/overview` (cached 30 s). Leave, holidays and days off are excluded from the percentage.
+  Clicking a card filters the table.
+- Table: one row per employee per day, with search, department, date range (max 31 days), status, verification result and
+  needs-review filters, sortable columns, and pagination that keeps the filters. Location / face / liveness columns
+  show check-in / check-out results.
+- Charts (inline SVG, each with a "Show as table" fallback): attendance rate per day (30 days), late arrivals by department.
+- **Employee profile** `/admin/employees/{id}/attendance`: info, schedule, devices, month summary, 12-week late
+  trend, daily / weekly / monthly history, leave and absences, and (with `view-verification-details`) GPS records, face and
+  liveness scores, and photo links (only with `view-attendance-photos`; every view logged). Every profile view writes an
+  access log row.
+- **Review queue** (`review-attendance`): rejected, pending and flagged scans, oldest first, with evidence and how long
+  each has been waiting. Approve, reject or request a retake, always with a comment. Approve turns the record into
+  its valid status (judged at the original scan time) and fixes the day record; `original_status` and the audit log
+  keep the old values. Rejecting a check-in marks the day absent. A retake shows a notice on the employee's
+  attendance page.
+- **Management** has `view-all-attendance` + `view-reports` only: cards, statuses and hours, never coordinates, scores,
+  photos or the review queue. The new permission `view-verification-details` (Super Admin, HR) gates raw evidence.
+- Performance: indexes for the filters and the review queue; the table is built with a fixed number of queries
+  (a test checks the count does not grow with employees).
+- Local demo data: `DemoAttendanceSeeder` (runs with `migrate:fresh --seed` in local) puts employees in every status today.
+
+## Phase 7: corrections, reports and log export
+
+**Corrections** (`correct-attendance`, Admin > Corrections)
+- Employees: My dashboard > Correction requests: date, check-in and/or check-out time, reason, optional PDF/JPG/PNG
+  (private disk, 4 MB). One pending request per date, up to 31 days back.
+- HR approves or rejects with a mandatory reason. Approval adds new `attendance_records` rows
+  (`source = manual_correction`, linked to the request), marks the old ones superseded (never deleted), recalculates
+  the day and writes `attendance.corrected` (old values, new values, reason) to the audit log. The employee gets an
+  e-mail and an in-app notice.
+- Day page (`/admin/days/{id}`, linked from the employee profile): every record including superseded ones, the full
+  change history (who, when, old, new, why) and a direct correction form (reason required).
+- Authorised absence (reason + evidence note): counts like leave on the dashboard and in reports.
+
+**Reports** (`view-reports`, Admin > Reports): daily, weekly, monthly attendance, late arrivals (minutes late),
+absences, working hours, verification failures (scores only with `view-verification-details`). Filters: date range,
+department, employee, status. Excel, CSV or PDF with title, filters and generation time; totals on screen and in the
+file. Above 2,000 rows the export runs on the queue (Admin > Exports). Reports read `attendance_days`, the same
+rows the dashboard and `attendance:close-day` use, so the numbers reconcile.
+
+**Logs** (`export-logs`, Admin > Logs and export): attendance, verification attempts, GPS, audit, access, login and
+security, export, correction requests. Each is a searchable, filterable, paginated table with CSV / XLSX / PDF
+(PDF up to 1,000 rows) export of the current filters, plus **Export all logs**: one XLSX workbook, one sheet per
+log, built on the queue with chunked queries. Download links are for the requester only and expire after 24 h;
+`exports:prune` (hourly) deletes old files. Every export writes `export_logs`; every download writes `access_logs`.
+
+| Log | HR Admin | Super Admin | Management |
+|---|---|---|---|
+| attendance, verification, GPS, corrections | view + export | view + export | no |
+| audit, access, login/security, export | no | view + export (`export-sensitive-logs`) | no |
+
+Exports never contain face templates or photo files (photo reference IDs only). Passwords, tokens, nonces and
+secrets are masked. The login and security log records logins, failed logins (e-mail only), logouts, password resets,
+lockouts, account creation, role changes and device revocations.
+
+**Append-only**: log models throw on update/delete, no route can change a log (a test scans all routes), and
+`database/sql/revoke_log_updates.sql` shows how to revoke UPDATE/DELETE on log tables for the MySQL app user.
+
+**Queue worker needed** for exports and face re-checks: `php artisan queue:work` (supervisor in production).
+
+## On-site GPS test (do this before go-live)
+
+Use the phones employees really use (at least one iPhone and one Android). Wi-Fi on, Location "precise" on.
+
+1. [ ] Stand exactly at the office entrance. In Admin > GPS calibration record 20 readings and use
+       "Save office point" (reason: "Office point set at entrance").
+2. [ ] Record 20 readings at each of 5 points, writing down the spot name each time:
+       1. entrance, 2. reception / lobby, 3. the desk area furthest from the entrance,
+       4. next to a window, 5. a spot inside with no windows (pantry, stairwell or toilets).
+3. [ ] For each point note the max "Distance from office point" and the max accuracy.
+4. [ ] Pick the radius: the largest distance among the points people must be able to scan from, plus a few metres.
+       Pick max accuracy: the 90th percentile accuracy the page recommends at the worst point you still want to accept.
+5. [ ] Check one spot just outside the building (car park, road). It must come out **above** the radius,
+       otherwise the radius is too large or GPS is too weak indoors.
+6. [ ] If 5 m cannot be met indoors (common: indoor GPS is often 10-30 m off), agree the real radius with management,
+       or plan an NFC/Bluetooth fallback (Phase 9).
+7. [ ] Apply the chosen values with a reason, then do a real check-in and check-out at the desk area.
+
+### Toggle: HR access to attendance photos
+
+HR Admin does not get `view-attendance-photos` by default. To give it:
+
+    # .env
+    ATTENDANCE_HR_CAN_VIEW_PHOTOS=true
+
+    php artisan config:clear
+    php artisan db:seed --class=RolePermissionSeeder
+
+HR never gets `view-face-data`, whatever the toggle says.
+
 ## Assumptions to confirm
 
 - Working hours 09:00-18:00, Mon-Fri, 10 minutes grace (edit in Admin > Work schedules)

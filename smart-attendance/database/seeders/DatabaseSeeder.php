@@ -44,8 +44,11 @@ class DatabaseSeeder extends Seeder
                 'status' => 'active',
             ]);
             $user->email_verified_at ??= now();
+            $user->must_change_password = true; // known demo password: must be changed at first login
             $user->save();
             $user->syncRoles([$role]);
         }
+
+        $this->call(DemoAttendanceSeeder::class);
     }
 }

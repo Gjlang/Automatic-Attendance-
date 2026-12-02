@@ -24,6 +24,10 @@ class RolePermissionSeeder extends Seeder
             'manage-settings',
             'manage-employees',
             'view-reports',
+            // Raw evidence on dashboards: GPS coordinates/distances, face and liveness scores. Not for Management.
+            'view-verification-details',
+            // Audit, access, login/security and export logs (view + export). Super Admin only.
+            'export-sensitive-logs',
         ];
 
         foreach ($permissions as $name) {
@@ -31,7 +35,7 @@ class RolePermissionSeeder extends Seeder
         }
 
         // HR never gets view-face-data. view-attendance-photos only via the config toggle (attendance.hr_can_view_photos).
-        $hr = ['use-attendance', 'view-all-attendance', 'correct-attendance', 'review-attendance', 'export-logs', 'manage-employees', 'view-reports'];
+        $hr = ['use-attendance', 'view-all-attendance', 'correct-attendance', 'review-attendance', 'export-logs', 'manage-employees', 'view-reports', 'view-verification-details'];
         if (config('attendance.hr_can_view_photos')) {
             $hr[] = 'view-attendance-photos';
         }

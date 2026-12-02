@@ -11,17 +11,21 @@ use Carbon\Carbon;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use LogicException;
+use Tests\Concerns\InteractsWithFace;
+use Tests\Concerns\InteractsWithGps;
 use Tests\TestCase;
 
 class AttendanceFlowTest extends TestCase
 {
-    use RefreshDatabase;
+    use InteractsWithFace, InteractsWithGps, RefreshDatabase;
 
     protected function setUp(): void
     {
         parent::setUp();
 
         $this->seed(RolePermissionSeeder::class);
+        $this->setUpOffice();
+        $this->setUpFace();
 
         WorkSchedule::create([
             'name' => 'Office hours',
@@ -44,7 +48,7 @@ class AttendanceFlowTest extends TestCase
         $user = User::factory()->create(['status' => 'active']);
         $user->assignRole($role);
 
-        return $user;
+        return $this->registerFace($user);
     }
 
     /**
@@ -61,7 +65,7 @@ class AttendanceFlowTest extends TestCase
             $request = $request->withCookie(config('attendance.device_cookie'), $deviceToken);
         }
 
-        return $request->post('/attendance', array_merge(['nonce' => 'test-nonce'], $extra));
+        return $request->post('/attendance', array_merge(['nonce' => 'test-nonce', 'selfie' => $this->selfie()], $this->goodGps(), $extra));
     }
 
     private function tokenFrom($response): ?string
@@ -184,14 +188,62 @@ class AttendanceFlowTest extends TestCase
     public function test_work_past_midnight_closes_the_same_day_record(): void
     {
         Carbon::setTestNow('2026-12-02 22:00:00');
-        $user = $this->employee();
+        $user = $this->nightShiftEmployee();
         $token = $this->tokenFrom($this->scan($user));
 
         Carbon::setTestNow('2026-12-03 06:00:00');
         $this->scan($user, $token);
 
+        $day = AttendanceDay::firstOrFail();
         $this->assertSame(1, AttendanceDay::count());
-        $this->assertSame('closed', AttendanceDay::firstOrFail()->status);
+        $this->assertSame('closed', $day->status);
+        $this->assertSame('2026-12-02', $day->work_date->toDateString());
+        $this->assertSame('checked_out', $day->checkOut->status);
+    }
+
+    public function test_night_shift_check_in_after_midnight_is_late_for_the_previous_date(): void
+    {
+        Carbon::setTestNow('2026-12-03 00:30:00');
+        $this->scan($this->nightShiftEmployee());
+
+        $day = AttendanceDay::firstOrFail();
+        $this->assertSame('2026-12-02', $day->work_date->toDateString());
+        $this->assertSame('present_late', $day->checkIn->status);
+        $this->assertSame('late', $day->day_status);
+        $this->assertSame('2026-12-03 06:00:00', $day->expected_end_at->toDateTimeString());
+    }
+
+    public function test_evening_scan_without_check_in_warns_instead_of_creating_a_late_check_in(): void
+    {
+        Carbon::setTestNow('2026-12-02 17:45:00');
+        $user = $this->employee();
+
+        $this->actingAs($user)->get('/attendance')->assertSee('No check-in found today');
+        $this->scan($user)->assertSessionHas('attendance_flash.kind', 'no_checkin');
+        $this->assertSame(0, AttendanceRecord::count());
+
+        // Only if the employee confirms they really are starting now.
+        $this->scan($user, null, ['confirm' => 1]);
+        $this->assertSame('present_late', AttendanceRecord::firstOrFail()->status);
+    }
+
+    public function test_early_arrival_is_a_normal_check_in_without_warning(): void
+    {
+        Carbon::setTestNow('2026-12-02 07:00:00');
+        $this->scan($this->employee());
+
+        $this->assertSame('present_on_time', AttendanceRecord::firstOrFail()->status);
+    }
+
+    private function nightShiftEmployee(): User
+    {
+        $night = WorkSchedule::create([
+            'name' => 'Night', 'start_time' => '22:00', 'end_time' => '06:00', 'grace_minutes' => 10, 'working_days' => [1, 2, 3, 4, 5],
+        ]);
+        $user = $this->employee();
+        $user->update(['work_schedule_id' => $night->id]);
+
+        return $user;
     }
 
     public function test_day_left_open_too_long_becomes_missing_checkout(): void
@@ -222,7 +274,9 @@ class AttendanceFlowTest extends TestCase
         $user = $this->employee();
         $user->update(['status' => 'inactive']);
 
-        $this->actingAs($user)->get('/attendance')->assertForbidden();
+        // Deactivated accounts are signed out before reaching the attendance page.
+        $this->actingAs($user)->get('/attendance')->assertRedirect('/login');
+        $this->assertSame(0, AttendanceRecord::count());
     }
 
     public function test_user_without_a_role_cannot_use_attendance(): void
