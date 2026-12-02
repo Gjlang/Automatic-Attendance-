@@ -1,0 +1,485 @@
+==> Creating Laravel project in ./smart-attendance
+[32mCreating a "laravel/laravel" project at "./smart-attendance"[39m
+[30;43mCannot use laravel/laravel's latest version v13.11.0 as it requires php ^8.3 which is not satisfied by your platform.[39;49m
+[32mInstalling laravel/laravel (v12.12.2)[39m
+  - Installing [32mlaravel/laravel[39m ([33mv12.12.2[39m): Extracting archive
+[32mCreated project in D:\smart-attendance-starter\smart-attendance[39m
+> @php -r "file_exists('.env') || copy('.env.example', '.env');"
+[32mLoading composer repositories with package information[39m
+[32mUpdating dependencies[39m
+[32mLock file operations: 112 installs, 0 updates, 0 removals[39m
+  - Locking [32mbrick/math[39m ([33m0.14.8[39m)
+  - Locking [32mcarbonphp/carbon-doctrine-types[39m ([33m3.2.1[39m)
+  - Locking [32mdflydev/dot-access-data[39m ([33mv3.0.3[39m)
+  - Locking [32mdoctrine/inflector[39m ([33m2.1.1[39m)
+  - Locking [32mdoctrine/lexer[39m ([33m3.0.3[39m)
+  - Locking [32mdragonmantank/cron-expression[39m ([33mv3.6.1[39m)
+  - Locking [32megulias/email-validator[39m ([33m4.0.5[39m)
+  - Locking [32mfakerphp/faker[39m ([33mv1.24.1[39m)
+  - Locking [32mfilp/whoops[39m ([33m2.19.3[39m)
+  - Locking [32mfruitcake/php-cors[39m ([33mv1.4.0[39m)
+  - Locking [32mgraham-campbell/result-type[39m ([33mv1.2.0[39m)
+  - Locking [32mguzzlehttp/guzzle[39m ([33m7.17.2[39m)
+  - Locking [32mguzzlehttp/promises[39m ([33m2.6.2[39m)
+  - Locking [32mguzzlehttp/psr7[39m ([33m2.13.6[39m)
+  - Locking [32mguzzlehttp/uri-template[39m ([33mv1.0.11[39m)
+  - Locking [32mhamcrest/hamcrest-php[39m ([33mv3.0.0[39m)
+  - Locking [32mlaravel/framework[39m ([33mv12.75.0[39m)
+  - Locking [32mlaravel/pail[39m ([33mv1.3.0[39m)
+  - Locking [32mlaravel/pint[39m ([33mv1.30.4[39m)
+  - Locking [32mlaravel/prompts[39m ([33mv0.3.28[39m)
+  - Locking [32mlaravel/sail[39m ([33mv1.71.0[39m)
+  - Locking [32mlaravel/serializable-closure[39m ([33mv2.2.0[39m)
+  - Locking [32mlaravel/tinker[39m ([33mv2.11.1[39m)
+  - Locking [32mleague/commonmark[39m ([33m2.10.11[39m)
+  - Locking [32mleague/config[39m ([33mv1.2.0[39m)
+  - Locking [32mleague/flysystem[39m ([33m3.36.0[39m)
+  - Locking [32mleague/flysystem-local[39m ([33m3.35.3[39m)
+  - Locking [32mleague/mime-type-detection[39m ([33m1.17.0[39m)
+  - Locking [32mleague/uri[39m ([33m7.10.1[39m)
+  - Locking [32mleague/uri-interfaces[39m ([33m7.10.1[39m)
+  - Locking [32mmockery/mockery[39m ([33m1.6.15[39m)
+  - Locking [32mmonolog/monolog[39m ([33m3.13.0[39m)
+  - Locking [32mmyclabs/deep-copy[39m ([33m1.14.0[39m)
+  - Locking [32mnesbot/carbon[39m ([33m3.15.1[39m)
+  - Locking [32mnette/schema[39m ([33mv1.4.0[39m)
+  - Locking [32mnette/utils[39m ([33mv4.1.6[39m)
+  - Locking [32mnikic/php-parser[39m ([33mv5.10.0[39m)
+  - Locking [32mnunomaduro/collision[39m ([33mv8.9.6[39m)
+  - Locking [32mnunomaduro/termwind[39m ([33mv2.4.1[39m)
+  - Locking [32mphar-io/manifest[39m ([33m2.0.4[39m)
+  - Locking [32mphar-io/version[39m ([33m3.2.1[39m)
+  - Locking [32mphpoption/phpoption[39m ([33m1.10.0[39m)
+  - Locking [32mphpunit/php-code-coverage[39m ([33m11.0.12[39m)
+  - Locking [32mphpunit/php-file-iterator[39m ([33m5.1.1[39m)
+  - Locking [32mphpunit/php-invoker[39m ([33m5.0.1[39m)
+  - Locking [32mphpunit/php-text-template[39m ([33m4.0.1[39m)
+  - Locking [32mphpunit/php-timer[39m ([33m7.0.1[39m)
+  - Locking [32mphpunit/phpunit[39m ([33m11.5.58[39m)
+  - Locking [32mpsr/clock[39m ([33m1.0.0[39m)
+  - Locking [32mpsr/container[39m ([33m2.0.2[39m)
+  - Locking [32mpsr/event-dispatcher[39m ([33m1.0.0[39m)
+  - Locking [32mpsr/http-client[39m ([33m1.0.3[39m)
+  - Locking [32mpsr/http-factory[39m ([33m1.1.0[39m)
+  - Locking [32mpsr/http-message[39m ([33m2.0[39m)
+  - Locking [32mpsr/log[39m ([33m3.0.2[39m)
+  - Locking [32mpsr/simple-cache[39m ([33m3.0.0[39m)
+  - Locking [32mpsy/psysh[39m ([33mv0.12.24[39m)
+  - Locking [32mralouphie/getallheaders[39m ([33m3.0.3[39m)
+  - Locking [32mramsey/collection[39m ([33m2.1.1[39m)
+  - Locking [32mramsey/uuid[39m ([33m4.10.0[39m)
+  - Locking [32msebastian/cli-parser[39m ([33m3.0.2[39m)
+  - Locking [32msebastian/code-unit[39m ([33m3.0.3[39m)
+  - Locking [32msebastian/code-unit-reverse-lookup[39m ([33m4.0.1[39m)
+  - Locking [32msebastian/comparator[39m ([33m6.3.3[39m)
+  - Locking [32msebastian/complexity[39m ([33m4.0.1[39m)
+  - Locking [32msebastian/diff[39m ([33m6.0.2[39m)
+  - Locking [32msebastian/environment[39m ([33m7.2.1[39m)
+  - Locking [32msebastian/exporter[39m ([33m6.3.2[39m)
+  - Locking [32msebastian/global-state[39m ([33m7.0.2[39m)
+  - Locking [32msebastian/lines-of-code[39m ([33m3.0.1[39m)
+  - Locking [32msebastian/object-enumerator[39m ([33m6.0.1[39m)
+  - Locking [32msebastian/object-reflector[39m ([33m4.0.1[39m)
+  - Locking [32msebastian/recursion-context[39m ([33m6.0.3[39m)
+  - Locking [32msebastian/type[39m ([33m5.1.3[39m)
+  - Locking [32msebastian/version[39m ([33m5.0.2[39m)
+  - Locking [32mstaabm/side-effects-detector[39m ([33m1.0.5[39m)
+  - Locking [32msymfony/clock[39m ([33mv7.4.21[39m)
+  - Locking [32msymfony/console[39m ([33mv7.4.24[39m)
+  - Locking [32msymfony/css-selector[39m ([33mv7.4.22[39m)
+  - Locking [32msymfony/deprecation-contracts[39m ([33mv3.8.1[39m)
+  - Locking [32msymfony/error-handler[39m ([33mv7.4.22[39m)
+  - Locking [32msymfony/event-dispatcher[39m ([33mv7.4.17[39m)
+  - Locking [32msymfony/event-dispatcher-contracts[39m ([33mv3.8.1[39m)
+  - Locking [32msymfony/finder[39m ([33mv7.4.25[39m)
+  - Locking [32msymfony/http-foundation[39m ([33mv7.4.25[39m)
+  - Locking [32msymfony/http-kernel[39m ([33mv7.4.25[39m)
+  - Locking [32msymfony/mailer[39m ([33mv7.4.24[39m)
+  - Locking [32msymfony/mime[39m ([33mv7.4.24[39m)
+  - Locking [32msymfony/polyfill-ctype[39m ([33mv1.37.0[39m)
+  - Locking [32msymfony/polyfill-intl-grapheme[39m ([33mv1.43.3[39m)
+  - Locking [32msymfony/polyfill-intl-idn[39m ([33mv1.43.0[39m)
+  - Locking [32msymfony/polyfill-intl-normalizer[39m ([33mv1.43.0[39m)
+  - Locking [32msymfony/polyfill-mbstring[39m ([33mv1.43.3[39m)
+  - Locking [32msymfony/polyfill-php80[39m ([33mv1.43.0[39m)
+  - Locking [32msymfony/polyfill-php83[39m ([33mv1.43.0[39m)
+  - Locking [32msymfony/polyfill-php84[39m ([33mv1.43.0[39m)
+  - Locking [32msymfony/polyfill-php85[39m ([33mv1.44.0[39m)
+  - Locking [32msymfony/polyfill-time[39m ([33mv1.42.0[39m)
+  - Locking [32msymfony/polyfill-uuid[39m ([33mv1.43.0[39m)
+  - Locking [32msymfony/process[39m ([33mv7.4.24[39m)
+  - Locking [32msymfony/routing[39m ([33mv7.4.24[39m)
+  - Locking [32msymfony/service-contracts[39m ([33mv3.8.1[39m)
+  - Locking [32msymfony/string[39m ([33mv7.4.25[39m)
+  - Locking [32msymfony/translation[39m ([33mv7.4.24[39m)
+  - Locking [32msymfony/translation-contracts[39m ([33mv3.8.1[39m)
+  - Locking [32msymfony/uid[39m ([33mv7.4.21[39m)
+  - Locking [32msymfony/var-dumper[39m ([33mv7.4.24[39m)
+  - Locking [32msymfony/yaml[39m ([33mv7.4.25[39m)
+  - Locking [32mtheseer/tokenizer[39m ([33m1.3.1[39m)
+  - Locking [32mtijsverkoyen/css-to-inline-styles[39m ([33mv2.4.0[39m)
+  - Locking [32mvlucas/phpdotenv[39m ([33mv5.8.1[39m)
+  - Locking [32mvoku/portable-ascii[39m ([33m2.1.1[39m)
+[32mWriting lock file[39m
+[32mInstalling dependencies from lock file (including require-dev)[39m
+[32mPackage operations: 112 installs, 0 updates, 0 removals[39m
+  - Downloading [32msymfony/http-foundation[39m ([33mv7.4.25[39m)
+  - Downloading [32mguzzlehttp/psr7[39m ([33m2.13.6[39m)
+  - Downloading [32mguzzlehttp/promises[39m ([33m2.6.2[39m)
+  - Downloading [32mguzzlehttp/guzzle[39m ([33m7.17.2[39m)
+  - Downloading [32msymfony/string[39m ([33mv7.4.25[39m)
+  - Downloading [32msymfony/console[39m ([33mv7.4.24[39m)
+  - Downloading [32mvlucas/phpdotenv[39m ([33mv5.8.1[39m)
+  - Downloading [32msymfony/var-dumper[39m ([33mv7.4.24[39m)
+  - Downloading [32msymfony/routing[39m ([33mv7.4.24[39m)
+  - Downloading [32msymfony/process[39m ([33mv7.4.24[39m)
+  - Downloading [32msymfony/polyfill-php85[39m ([33mv1.44.0[39m)
+  - Downloading [32msymfony/mime[39m ([33mv7.4.24[39m)
+  - Downloading [32megulias/email-validator[39m ([33m4.0.5[39m)
+  - Downloading [32msymfony/mailer[39m ([33mv7.4.24[39m)
+  - Downloading [32msymfony/http-kernel[39m ([33mv7.4.25[39m)
+  - Downloading [32msymfony/finder[39m ([33mv7.4.25[39m)
+  - Downloading [32mramsey/uuid[39m ([33m4.10.0[39m)
+  - Downloading [32msymfony/translation[39m ([33mv7.4.24[39m)
+  - Downloading [32mmonolog/monolog[39m ([33m3.13.0[39m)
+  - Downloading [32mleague/uri-interfaces[39m ([33m7.10.1[39m)
+  - Downloading [32mleague/uri[39m ([33m7.10.1[39m)
+  - Downloading [32mleague/commonmark[39m ([33m2.10.11[39m)
+  - Downloading [32mlaravel/serializable-closure[39m ([33mv2.2.0[39m)
+  - Downloading [32mlaravel/prompts[39m ([33mv0.3.28[39m)
+  - Downloading [32mlaravel/framework[39m ([33mv12.75.0[39m)
+  - Downloading [32mlaravel/pail[39m ([33mv1.3.0[39m)
+  - Downloading [32msymfony/yaml[39m ([33mv7.4.25[39m)
+  - Downloading [32mlaravel/sail[39m ([33mv1.71.0[39m)
+  - Downloading [32mnikic/php-parser[39m ([33mv5.10.0[39m)
+  - Downloading [32mhamcrest/hamcrest-php[39m ([33mv3.0.0[39m)
+  - Downloading [32mnunomaduro/collision[39m ([33mv8.9.6[39m)
+  - Downloading [32mphpunit/phpunit[39m ([33m11.5.58[39m)
+  0/32 [>---------------------------]   0%[1G[2K  7/32 [======>---------------------]  21%[1G[2K 11/32 [=========>------------------]  34%[1G[2K 13/32 [===========>----------------]  40%[1G[2K 17/32 [==============>-------------]  53%[1G[2K 24/32 [=====================>------]  75%[1G[2K 27/32 [=======================>----]  84%[1G[2K 29/32 [=========================>--]  90%[1G[2K 32/32 [============================] 100%[1G[2K  - Installing [32mdoctrine/inflector[39m ([33m2.1.1[39m): Extracting archive
+  - Installing [32mdoctrine/lexer[39m ([33m3.0.3[39m): Extracting archive
+  - Installing [32mdragonmantank/cron-expression[39m ([33mv3.6.1[39m): Extracting archive
+  - Installing [32msymfony/deprecation-contracts[39m ([33mv3.8.1[39m): Extracting archive
+  - Installing [32mpsr/container[39m ([33m2.0.2[39m): Extracting archive
+  - Installing [32mfakerphp/faker[39m ([33mv1.24.1[39m): Extracting archive
+  - Installing [32msymfony/polyfill-mbstring[39m ([33mv1.43.3[39m): Extracting archive
+  - Installing [32msymfony/http-foundation[39m ([33mv7.4.25[39m): Extracting archive
+  - Installing [32mfruitcake/php-cors[39m ([33mv1.4.0[39m): Extracting archive
+  - Installing [32msymfony/polyfill-php80[39m ([33mv1.43.0[39m): Extracting archive
+  - Installing [32mpsr/http-message[39m ([33m2.0[39m): Extracting archive
+  - Installing [32mpsr/http-client[39m ([33m1.0.3[39m): Extracting archive
+  - Installing [32mralouphie/getallheaders[39m ([33m3.0.3[39m): Extracting archive
+  - Installing [32mpsr/http-factory[39m ([33m1.1.0[39m): Extracting archive
+  - Installing [32mguzzlehttp/psr7[39m ([33m2.13.6[39m): Extracting archive
+  - Installing [32mguzzlehttp/promises[39m ([33m2.6.2[39m): Extracting archive
+  - Installing [32mguzzlehttp/guzzle[39m ([33m7.17.2[39m): Extracting archive
+  - Installing [32mguzzlehttp/uri-template[39m ([33mv1.0.11[39m): Extracting archive
+  - Installing [32msymfony/polyfill-intl-normalizer[39m ([33mv1.43.0[39m): Extracting archive
+  - Installing [32msymfony/polyfill-intl-grapheme[39m ([33mv1.43.3[39m): Extracting archive
+  - Installing [32msymfony/polyfill-ctype[39m ([33mv1.37.0[39m): Extracting archive
+  - Installing [32msymfony/string[39m ([33mv7.4.25[39m): Extracting archive
+  - Installing [32msymfony/service-contracts[39m ([33mv3.8.1[39m): Extracting archive
+  - Installing [32msymfony/console[39m ([33mv7.4.24[39m): Extracting archive
+  - Installing [32mnunomaduro/termwind[39m ([33mv2.4.1[39m): Extracting archive
+  - Installing [32mvoku/portable-ascii[39m ([33m2.1.1[39m): Extracting archive
+  - Installing [32mphpoption/phpoption[39m ([33m1.10.0[39m): Extracting archive
+  - Installing [32mgraham-campbell/result-type[39m ([33mv1.2.0[39m): Extracting archive
+  - Installing [32mvlucas/phpdotenv[39m ([33mv5.8.1[39m): Extracting archive
+  - Installing [32msymfony/css-selector[39m ([33mv7.4.22[39m): Extracting archive
+  - Installing [32mtijsverkoyen/css-to-inline-styles[39m ([33mv2.4.0[39m): Extracting archive
+  - Installing [32msymfony/var-dumper[39m ([33mv7.4.24[39m): Extracting archive
+  - Installing [32msymfony/polyfill-uuid[39m ([33mv1.43.0[39m): Extracting archive
+  - Installing [32msymfony/uid[39m ([33mv7.4.21[39m): Extracting archive
+  - Installing [32msymfony/routing[39m ([33mv7.4.24[39m): Extracting archive
+  - Installing [32msymfony/process[39m ([33mv7.4.24[39m): Extracting archive
+  - Installing [32msymfony/polyfill-php85[39m ([33mv1.44.0[39m): Extracting archive
+  - Installing [32msymfony/polyfill-php84[39m ([33mv1.43.0[39m): Extracting archive
+  - Installing [32msymfony/polyfill-php83[39m ([33mv1.43.0[39m): Extracting archive
+  - Installing [32msymfony/polyfill-intl-idn[39m ([33mv1.43.0[39m): Extracting archive
+  - Installing [32msymfony/mime[39m ([33mv7.4.24[39m): Extracting archive
+  - Installing [32mpsr/event-dispatcher[39m ([33m1.0.0[39m): Extracting archive
+  - Installing [32msymfony/event-dispatcher-contracts[39m ([33mv3.8.1[39m): Extracting archive
+  - Installing [32msymfony/event-dispatcher[39m ([33mv7.4.17[39m): Extracting archive
+  - Installing [32mpsr/log[39m ([33m3.0.2[39m): Extracting archive
+  - Installing [32megulias/email-validator[39m ([33m4.0.5[39m): Extracting archive
+  - Installing [32msymfony/mailer[39m ([33mv7.4.24[39m): Extracting archive
+  - Installing [32msymfony/error-handler[39m ([33mv7.4.22[39m): Extracting archive
+  - Installing [32msymfony/http-kernel[39m ([33mv7.4.25[39m): Extracting archive
+  - Installing [32msymfony/finder[39m ([33mv7.4.25[39m): Extracting archive
+  - Installing [32mramsey/collection[39m ([33m2.1.1[39m): Extracting archive
+  - Installing [32mbrick/math[39m ([33m0.14.8[39m): Extracting archive
+  - Installing [32mramsey/uuid[39m ([33m4.10.0[39m): Extracting archive
+  - Installing [32mpsr/simple-cache[39m ([33m3.0.0[39m): Extracting archive
+  - Installing [32msymfony/translation-contracts[39m ([33mv3.8.1[39m): Extracting archive
+  - Installing [32msymfony/translation[39m ([33mv7.4.24[39m): Extracting archive
+  - Installing [32msymfony/polyfill-time[39m ([33mv1.42.0[39m): Extracting archive
+  - Installing [32mpsr/clock[39m ([33m1.0.0[39m): Extracting archive
+  - Installing [32msymfony/clock[39m ([33mv7.4.21[39m): Extracting archive
+  - Installing [32mcarbonphp/carbon-doctrine-types[39m ([33m3.2.1[39m): Extracting archive
+  - Installing [32mnesbot/carbon[39m ([33m3.15.1[39m): Extracting archive
+  - Installing [32mmonolog/monolog[39m ([33m3.13.0[39m): Extracting archive
+  - Installing [32mleague/uri-interfaces[39m ([33m7.10.1[39m): Extracting archive
+  - Installing [32mleague/uri[39m ([33m7.10.1[39m): Extracting archive
+  - Installing [32mleague/mime-type-detection[39m ([33m1.17.0[39m): Extracting archive
+  - Installing [32mleague/flysystem-local[39m ([33m3.35.3[39m): Extracting archive
+  - Installing [32mleague/flysystem[39m ([33m3.36.0[39m): Extracting archive
+  - Installing [32mnette/utils[39m ([33mv4.1.6[39m): Extracting archive
+  - Installing [32mnette/schema[39m ([33mv1.4.0[39m): Extracting archive
+  - Installing [32mdflydev/dot-access-data[39m ([33mv3.0.3[39m): Extracting archive
+  - Installing [32mleague/config[39m ([33mv1.2.0[39m): Extracting archive
+  - Installing [32mleague/commonmark[39m ([33m2.10.11[39m): Extracting archive
+  - Installing [32mlaravel/serializable-closure[39m ([33mv2.2.0[39m): Extracting archive
+  - Installing [32mlaravel/prompts[39m ([33mv0.3.28[39m): Extracting archive
+  - Installing [32mlaravel/framework[39m ([33mv12.75.0[39m): Extracting archive
+  - Installing [32mlaravel/pail[39m ([33mv1.3.0[39m): Extracting archive
+  - Installing [32mlaravel/pint[39m ([33mv1.30.4[39m): Extracting archive
+  - Installing [32msymfony/yaml[39m ([33mv7.4.25[39m): Extracting archive
+  - Installing [32mlaravel/sail[39m ([33mv1.71.0[39m): Extracting archive
+  - Installing [32mnikic/php-parser[39m ([33mv5.10.0[39m): Extracting archive
+  - Installing [32mpsy/psysh[39m ([33mv0.12.24[39m): Extracting archive
+  - Installing [32mlaravel/tinker[39m ([33mv2.11.1[39m): Extracting archive
+  - Installing [32mhamcrest/hamcrest-php[39m ([33mv3.0.0[39m): Extracting archive
+  - Installing [32mmockery/mockery[39m ([33m1.6.15[39m): Extracting archive
+  - Installing [32mfilp/whoops[39m ([33m2.19.3[39m): Extracting archive
+  - Installing [32mnunomaduro/collision[39m ([33mv8.9.6[39m): Extracting archive
+  - Installing [32mstaabm/side-effects-detector[39m ([33m1.0.5[39m): Extracting archive
+  - Installing [32msebastian/version[39m ([33m5.0.2[39m): Extracting archive
+  - Installing [32msebastian/type[39m ([33m5.1.3[39m): Extracting archive
+  - Installing [32msebastian/recursion-context[39m ([33m6.0.3[39m): Extracting archive
+  - Installing [32msebastian/object-reflector[39m ([33m4.0.1[39m): Extracting archive
+  - Installing [32msebastian/object-enumerator[39m ([33m6.0.1[39m): Extracting archive
+  - Installing [32msebastian/global-state[39m ([33m7.0.2[39m): Extracting archive
+  - Installing [32msebastian/exporter[39m ([33m6.3.2[39m): Extracting archive
+  - Installing [32msebastian/environment[39m ([33m7.2.1[39m): Extracting archive
+  - Installing [32msebastian/diff[39m ([33m6.0.2[39m): Extracting archive
+  - Installing [32msebastian/comparator[39m ([33m6.3.3[39m): Extracting archive
+  - Installing [32msebastian/code-unit[39m ([33m3.0.3[39m): Extracting archive
+  - Installing [32msebastian/cli-parser[39m ([33m3.0.2[39m): Extracting archive
+  - Installing [32mphpunit/php-timer[39m ([33m7.0.1[39m): Extracting archive
+  - Installing [32mphpunit/php-text-template[39m ([33m4.0.1[39m): Extracting archive
+  - Installing [32mphpunit/php-invoker[39m ([33m5.0.1[39m): Extracting archive
+  - Installing [32mphpunit/php-file-iterator[39m ([33m5.1.1[39m): Extracting archive
+  - Installing [32mtheseer/tokenizer[39m ([33m1.3.1[39m): Extracting archive
+  - Installing [32msebastian/lines-of-code[39m ([33m3.0.1[39m): Extracting archive
+  - Installing [32msebastian/complexity[39m ([33m4.0.1[39m): Extracting archive
+  - Installing [32msebastian/code-unit-reverse-lookup[39m ([33m4.0.1[39m): Extracting archive
+  - Installing [32mphpunit/php-code-coverage[39m ([33m11.0.12[39m): Extracting archive
+  - Installing [32mphar-io/version[39m ([33m3.2.1[39m): Extracting archive
+  - Installing [32mphar-io/manifest[39m ([33m2.0.4[39m): Extracting archive
+  - Installing [32mmyclabs/deep-copy[39m ([33m1.14.0[39m): Extracting archive
+  - Installing [32mphpunit/phpunit[39m ([33m11.5.58[39m): Extracting archive
+   0/112 [>---------------------------]   0%[1G[2K  19/112 [====>-----------------------]  16%[1G[2K  28/112 [=======>--------------------]  25%[1G[2K  38/112 [=========>------------------]  33%[1G[2K  48/112 [============>---------------]  42%[1G[2K  57/112 [==============>-------------]  50%[1G[2K  69/112 [=================>----------]  61%[1G[2K  81/112 [====================>-------]  72%[1G[2K  90/112 [======================>-----]  80%[1G[2K 107/112 [==========================>-]  95%[1G[2K 112/112 [============================] 100%[1G[2K[32m67 package suggestions were added by new dependencies, use `composer suggest` to see details.[39m
+[32mGenerating optimized autoload files[39m
+> Illuminate\Foundation\ComposerScripts::postAutoloadDump
+> @php artisan package:discover --ansi
+
+  [37;44m INFO [39;49m Discovering packages.  
+
+  laravel/pail [90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m [32;1mDONE[39;22m
+  laravel/sail [90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m [32;1mDONE[39;22m
+  laravel/tinker [90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m [32;1mDONE[39;22m
+  nesbot/carbon [90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m [32;1mDONE[39;22m
+  nunomaduro/collision [90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m [32;1mDONE[39;22m
+  nunomaduro/termwind [90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m [32;1mDONE[39;22m
+
+[32m82 packages you are using are looking for funding.[39m
+[32mUse the `composer fund` command to find out more![39m
+> @php artisan vendor:publish --tag=laravel-assets --ansi --force
+
+  [37;44m INFO [39;49m No publishable resources for tag [1m[laravel-assets][22m.  
+
+[32mNo security vulnerability advisories found.[39m
+> @php artisan key:generate --ansi
+
+  [37;44m INFO [39;49m Application key set successfully.  
+
+> @php -r "file_exists('database/database.sqlite') || touch('database/database.sqlite');"
+> @php artisan migrate --graceful --ansi
+
+  [37;44m INFO [39;49m Preparing database.  
+
+  Creating migration table [90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m 7.00ms[39m [32;1mDONE[39;22m
+
+  [37;44m INFO [39;49m Running migrations.  
+
+  0001_01_01_000000_create_users_table [90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m 13.05ms[39m [32;1mDONE[39;22m
+  0001_01_01_000001_create_cache_table [90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m 7.50ms[39m [32;1mDONE[39;22m
+  0001_01_01_000002_create_jobs_table [90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m 10.09ms[39m [32;1mDONE[39;22m
+
+==> Installing Breeze (login, password reset, profile)
+[32m./composer.json has been updated[39m
+[32mRunning composer update laravel/breeze[39m
+[32mLoading composer repositories with package information[39m
+[32mUpdating dependencies[39m
+[32mLock file operations: 1 install, 0 updates, 0 removals[39m
+  - Locking [32mlaravel/breeze[39m ([33mv2.4.2[39m)
+[32mWriting lock file[39m
+[32mInstalling dependencies from lock file (including require-dev)[39m
+[32mPackage operations: 1 install, 0 updates, 0 removals[39m
+  - Installing [32mlaravel/breeze[39m ([33mv2.4.2[39m): Extracting archive
+[32mGenerating optimized autoload files[39m
+> Illuminate\Foundation\ComposerScripts::postAutoloadDump
+> @php artisan package:discover --ansi
+
+  [37;44m INFO [39;49m Discovering packages.  
+
+  laravel/breeze [90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m [32;1mDONE[39;22m
+  laravel/pail [90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m [32;1mDONE[39;22m
+  laravel/sail [90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m [32;1mDONE[39;22m
+  laravel/tinker [90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m [32;1mDONE[39;22m
+  nesbot/carbon [90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m [32;1mDONE[39;22m
+  nunomaduro/collision [90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m [32;1mDONE[39;22m
+  nunomaduro/termwind [90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m [32;1mDONE[39;22m
+
+[32m82 packages you are using are looking for funding.[39m
+[32mUse the `composer fund` command to find out more![39m
+> @php artisan vendor:publish --tag=laravel-assets --ansi --force
+
+  [37;44m INFO [39;49m No publishable resources for tag [1m[laravel-assets][22m.  
+
+[32mNo security vulnerability advisories found.[39m
+Using version [32m^2.4[39m for [32mlaravel/breeze[39m
+
+  [37;44m INFO [39;49m Installing and building Node dependencies.  
+
+    
+added 230 packages, and audited 237 packages in 13s
+
+49 packages are looking for funding
+  run `npm fund` for details
+
+found 0 vulnerabilities
+    
+> build
+> vite build
+
+    [36mvite v7.3.8 [32mbuilding client environment for production...[36m[39m
+transforming...
+    [32m✓[39m 62 modules transformed.
+rendering chunks...
+computing gzip size...
+[2mpublic/build/[22m[32mmanifest.json            [39m[1m[2m  0.33 kB[22m[1m[22m[2m │ gzip:  0.17 kB[22m
+[2mpublic/build/[22m[35massets/app-CEwZte8_.css  [39m[1m[2m 35.31 kB[22m[1m[22m[2m │ gzip:  6.63 kB[22m
+[2mpublic/build/[22m[36massets/app-BOVfDd2Q.js   [39m[1m[2m114.70 kB[22m[1m[22m[2m │ gzip: 41.42 kB[22m
+[32m✓ built in 2.00s[39m
+
+
+  [37;44m INFO [39;49m Breeze scaffolding installed successfully.  
+
+==> Installing packages
+[30;43mCannot use spatie/laravel-permission's latest version 8.5.2 as it requires php ^8.3 which is not satisfied by your platform.[39;49m
+[30;43mCannot use maatwebsite/excel's latest version 4.0.7 as it requires php ^8.3 which is not satisfied by your platform.[39;49m
+[32m./composer.json has been updated[39m
+[32mRunning composer update spatie/laravel-permission maatwebsite/excel barryvdh/laravel-dompdf simplesoftwareio/simple-qrcode[39m
+[32mLoading composer repositories with package information[39m
+[32mUpdating dependencies[39m
+[32mLock file operations: 18 installs, 0 updates, 0 removals[39m
+  - Locking [32mbacon/bacon-qr-code[39m ([33m2.0.8[39m)
+  - Locking [32mbarryvdh/laravel-dompdf[39m ([33mv3.1.2[39m)
+  - Locking [32mcomposer/pcre[39m ([33m3.4.0[39m)
+  - Locking [32mcomposer/semver[39m ([33m3.6.0[39m)
+  - Locking [32mdasprid/enum[39m ([33m1.0.7[39m)
+  - Locking [32mdompdf/dompdf[39m ([33mv3.1.6[39m)
+  - Locking [32mdompdf/php-font-lib[39m ([33m1.0.2[39m)
+  - Locking [32mdompdf/php-svg-lib[39m ([33m1.0.2[39m)
+  - Locking [32mezyang/htmlpurifier[39m ([33mv4.19.1[39m)
+  - Locking [32mmaatwebsite/excel[39m ([33m3.1.70[39m)
+  - Locking [32mmaennchen/zipstream-php[39m ([33m3.1.2[39m)
+  - Locking [32mmarkbaker/complex[39m ([33m3.0.2[39m)
+  - Locking [32mmarkbaker/matrix[39m ([33m3.0.1[39m)
+  - Locking [32mmasterminds/html5[39m ([33m2.12.0[39m)
+  - Locking [32mphpoffice/phpspreadsheet[39m ([33m1.30.9[39m)
+  - Locking [32msabberworm/php-css-parser[39m ([33mv9.5.0[39m)
+  - Locking [32msimplesoftwareio/simple-qrcode[39m ([33m4.2.0[39m)
+  - Locking [32mspatie/laravel-permission[39m ([33m6.25.0[39m)
+[32mWriting lock file[39m
+[32mInstalling dependencies from lock file (including require-dev)[39m
+[32mPackage operations: 18 installs, 0 updates, 0 removals[39m
+  - Downloading [32mdasprid/enum[39m ([33m1.0.7[39m)
+  - Downloading [32mezyang/htmlpurifier[39m ([33mv4.19.1[39m)
+  - Downloading [32mphpoffice/phpspreadsheet[39m ([33m1.30.9[39m)
+  - Downloading [32mcomposer/semver[39m ([33m3.6.0[39m)
+  - Downloading [32mmaatwebsite/excel[39m ([33m3.1.70[39m)
+  - Downloading [32mbacon/bacon-qr-code[39m ([33m2.0.8[39m)
+  - Downloading [32msimplesoftwareio/simple-qrcode[39m ([33m4.2.0[39m)
+  - Downloading [32mspatie/laravel-permission[39m ([33m6.25.0[39m)
+ 0/8 [>---------------------------]   0%[1G[2K 1/8 [===>------------------------]  12%[1G[2K 2/8 [=======>--------------------]  25%[1G[2K 3/8 [==========>-----------------]  37%[1G[2K 5/8 [=================>----------]  62%[1G[2K 6/8 [=====================>------]  75%[1G[2K 7/8 [========================>---]  87%[1G[2K 8/8 [============================] 100%[1G[2K  - Installing [32mmasterminds/html5[39m ([33m2.12.0[39m): Extracting archive
+  - Installing [32msabberworm/php-css-parser[39m ([33mv9.5.0[39m): Extracting archive
+  - Installing [32mdompdf/php-svg-lib[39m ([33m1.0.2[39m): Extracting archive
+  - Installing [32mdompdf/php-font-lib[39m ([33m1.0.2[39m): Extracting archive
+  - Installing [32mdompdf/dompdf[39m ([33mv3.1.6[39m): Extracting archive
+  - Installing [32mbarryvdh/laravel-dompdf[39m ([33mv3.1.2[39m): Extracting archive
+  - Installing [32mdasprid/enum[39m ([33m1.0.7[39m): Extracting archive
+  - Installing [32mmarkbaker/matrix[39m ([33m3.0.1[39m): Extracting archive
+  - Installing [32mmarkbaker/complex[39m ([33m3.0.2[39m): Extracting archive
+  - Installing [32mmaennchen/zipstream-php[39m ([33m3.1.2[39m): Extracting archive
+  - Installing [32mezyang/htmlpurifier[39m ([33mv4.19.1[39m): Extracting archive
+  - Installing [32mcomposer/pcre[39m ([33m3.4.0[39m): Extracting archive
+  - Installing [32mphpoffice/phpspreadsheet[39m ([33m1.30.9[39m): Extracting archive
+  - Installing [32mcomposer/semver[39m ([33m3.6.0[39m): Extracting archive
+  - Installing [32mmaatwebsite/excel[39m ([33m3.1.70[39m): Extracting archive
+  - Installing [32mbacon/bacon-qr-code[39m ([33m2.0.8[39m): Extracting archive
+  - Installing [32msimplesoftwareio/simple-qrcode[39m ([33m4.2.0[39m): Extracting archive
+  - Installing [32mspatie/laravel-permission[39m ([33m6.25.0[39m): Extracting archive
+  0/18 [>---------------------------]   0%[1G[2K  9/18 [==============>-------------]  50%[1G[2K 12/18 [==================>---------]  66%[1G[2K 16/18 [========================>---]  88%[1G[2K 18/18 [============================] 100%[1G[2K[32m10 package suggestions were added by new dependencies, use `composer suggest` to see details.[39m
+[32mGenerating optimized autoload files[39m
+> Illuminate\Foundation\ComposerScripts::postAutoloadDump
+> @php artisan package:discover --ansi
+
+  [37;44m INFO [39;49m Discovering packages.  
+
+  barryvdh/laravel-dompdf [90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m [32;1mDONE[39;22m
+  laravel/breeze [90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m [32;1mDONE[39;22m
+  laravel/pail [90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m [32;1mDONE[39;22m
+  laravel/sail [90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m [32;1mDONE[39;22m
+  laravel/tinker [90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m [32;1mDONE[39;22m
+  maatwebsite/excel [90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m [32;1mDONE[39;22m
+  nesbot/carbon [90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m [32;1mDONE[39;22m
+  nunomaduro/collision [90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m [32;1mDONE[39;22m
+  nunomaduro/termwind [90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m [32;1mDONE[39;22m
+  simplesoftwareio/simple-qrcode [90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m [32;1mDONE[39;22m
+  spatie/laravel-permission [90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m [32;1mDONE[39;22m
+
+[32m88 packages you are using are looking for funding.[39m
+[32mUse the `composer fund` command to find out more![39m
+> @php artisan vendor:publish --tag=laravel-assets --ansi --force
+
+  [37;44m INFO [39;49m No publishable resources for tag [1m[laravel-assets][22m.  
+
+[32mNo security vulnerability advisories found.[39m
+Using version [32m^6.25[39m for [32mspatie/laravel-permission[39m
+Using version [32m^3.1[39m for [32mmaatwebsite/excel[39m
+Using version [32m^3.1[39m for [32mbarryvdh/laravel-dompdf[39m
+Using version [32m^4.2[39m for [32msimplesoftwareio/simple-qrcode[39m
+
+  [37;44m INFO [39;49m Publishing assets.  
+
+  Copying file [1m[D:\smart-attendance-starter\smart-attendance\vendor\spatie\laravel-permission\config\permission.php][22m to [1m[D:\smart-attendance-starter\smart-attendance\config\permission.php][22m  [32;1mDONE[39;22m
+  Copying file [1m[D:\smart-attendance-starter\smart-attendance\vendor\spatie\laravel-permission\database\migrations\create_permission_tables.php.stub][22m to [1m[D:\smart-attendance-starter\smart-attendance\database\migrations\2026_12_02_010147_create_permission_tables.php][22m  [32;1mDONE[39;22m
+
+==> Copying Smart Attendance code
+==> Configuring .env
+==> Closing public registration (employees are created by admins only)
+!! Could not remove the register routes automatically. Delete them from routes/auth.php by hand.
+==> Migrating and seeding
+
+  [41;1m ParseError [49;22m
+
+[39;1m  syntax error, unexpected token "->"[39;22m
+
+  at [32mroutes\auth.php[39m:[32m15[39m
+     11▕ use App\Http\Controllers\Auth\VerifyEmailController;
+     12▕ use Illuminate\Support\Facades\Route;
+     13▕ 
+     14▕ Route::middleware('guest')->group(function () {
+  ➜  15▕         ->name('register');
+     16▕ 
+     17▕ 
+     18▕     Route::get('login', [AuthenticatedSessionController::class, 'create'])
+     19▕         ->name('login');
+
+  [33m1   [39m[39;1mvendor\laravel\framework\src\Illuminate\Routing\RouteFileRegistrar.php[39;22m:[39;1m34[39;22m
+
+  [33m2   [39m[39;1mvendor\laravel\framework\src\Illuminate\Routing\Router.php[39;22m:[39;1m526[39;22m
+  [90m    Illuminate\Routing\RouteFileRegistrar::register("D:\smart-attendance-starter\smart-attendance\bootstrap/../routes/web.php")[39m
+
+EXIT=1
