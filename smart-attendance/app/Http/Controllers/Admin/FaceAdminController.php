@@ -9,6 +9,7 @@ use App\Models\FaceVerification;
 use App\Models\Setting;
 use App\Models\User;
 use App\Services\ActivityLogger;
+use App\Services\Face\BrowserFaceVerifier;
 use App\Services\Face\FaceRegistrationService;
 use App\Services\Face\FaceServiceUnavailable;
 use App\Services\Face\FaceVerifier;
@@ -86,7 +87,63 @@ class FaceAdminController extends Controller
             ->values();
 
         return view('admin.attendance.photo-list', ['rows' => $rows, 'date' => $date,
-            'threshold' => (float) Setting::get('face_match_threshold')]);
+            'threshold' => (float) Setting::get('face_match_threshold'),
+            'people' => User::where('status', 'active')->whereHas('faceProfiles', fn ($q) => $q->active())->orderBy('name')->get(['id', 'name', 'employee_id'])]);
+    }
+
+    /**
+     * HR spot check: "who is this?" (all registered employees) or "is this <user_id>?". Only the face code made on the
+     * admin's device is posted, never the picture. Every check is written to the access log.
+     */
+    public function identify(Request $request)
+    {
+        abort_unless($request->user()->can('view-attendance-photos'), 403);
+        $data = $request->validate([
+            'face_descriptor' => ['nullable', 'string', 'max:6000'],
+            'face_count' => ['required', 'integer', 'between:0,20'],
+            'face_score' => ['nullable', 'numeric', 'between:0,1'],
+            'user_id' => ['nullable', 'integer', 'exists:users,id'],
+        ]);
+
+        $faces = new BrowserFaceVerifier; // reads the posted face code; only browser-made profiles are comparable
+        $threshold = (float) Setting::get('face_match_threshold');
+        if ($faces->embed('')->faceCount !== 1) {
+            return response()->json(['result' => (int) $data['face_count'] > 1 ? 'several' : 'no_face']);
+        }
+
+        $scored = FaceProfile::active()->where('model_version', BrowserFaceVerifier::MODEL)
+            ->whereHas('user', fn ($q) => $q->where('status', 'active'))
+            ->when($data['user_id'] ?? null, fn ($q, $id) => $q->where('user_id', $id))
+            ->with('user:id,name,employee_id')->get()
+            ->map(fn (FaceProfile $p) => ['profile' => $p, 'score' => $faces->compare($p->embedding_encrypted, '')->score])
+            ->sortByDesc('score')->values();
+
+        $best = $scored->first();
+        $second = $scored->get(1);
+        $result = match (true) {
+            $best === null => 'nobody_registered',
+            ! empty($data['user_id']) => $best['score'] >= $threshold ? 'confirmed' : 'not_confirmed',
+            $best['score'] < $threshold => 'unknown',
+            // Two people both pass and are nearly as alike: do not guess between them.
+            $second && $second['score'] >= $threshold && $best['score'] - $second['score'] < 0.05 => 'unsure',
+            default => 'match',
+        };
+
+        $named = in_array($result, ['match', 'confirmed', 'not_confirmed', 'unsure'], true) ? $best : null;
+        ActivityLogger::access('face_identify', $named['profile']->user_id ?? null,
+            $result.($best ? ' '.number_format($best['score'], 2) : ''));
+
+        return response()->json([
+            'result' => $result,
+            'score' => $best ? round($best['score'], 2) : null,
+            'threshold' => $threshold,
+            'name' => $named['profile']->user->name ?? null,
+            'employee_id' => $named['profile']->user->employee_id ?? null,
+            'also' => $result === 'unsure' ? $second['profile']->user->name : null,
+            'photo' => $named && $named['profile']->registration_photo_path
+                ? URL::temporarySignedRoute('admin.face-profiles.photo', now()->addMinutes((int) config('attendance.face.photo_link_minutes')), ['profile' => $named['profile']->id])
+                : null,
+        ]);
     }
 
     /** Every selfie of one employee-day next to the registered photo it was compared with, so HR can see who scanned. */

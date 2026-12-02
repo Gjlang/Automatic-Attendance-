@@ -92,6 +92,7 @@ Route::middleware('auth')->group(function () {
         // Registered photo next to every selfie of that day, to check the right person scanned.
         Route::get('days/{day}/photos', [FaceAdminController::class, 'compare'])->name('days.photos');
         Route::get('photos', [FaceAdminController::class, 'index'])->name('photos.index');
+        Route::post('photos/identify', [FaceAdminController::class, 'identify'])->middleware('throttle:30,1')->name('photos.identify');
         Route::get('face-test', [FaceAdminController::class, 'testForm'])->name('face-test');
         Route::post('face-test', [FaceAdminController::class, 'test'])->name('face-test.run');
         Route::get('liveness-lab', [LivenessLabController::class, 'index'])->name('liveness-lab');

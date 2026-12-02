@@ -13,6 +13,7 @@ use App\Models\FaceVerification;
 use App\Models\Setting;
 use App\Models\User;
 use App\Models\WorkSchedule;
+use App\Services\Face\BrowserFaceVerifier;
 use App\Services\Face\FaceServiceUnavailable;
 use App\Services\Face\FakeFaceVerifier;
 use App\Services\Face\HttpFaceVerifier;
@@ -426,6 +427,65 @@ class FaceVerificationTest extends TestCase
 
         $this->actingAs($this->employee(role: 'Management'))->get('/admin/photos')->assertForbidden();
         $this->actingAs($this->employee(role: 'Management'))->get('/dashboard')->assertDontSee('Check photos');
+    }
+
+    private function browserFace(User $user, array $code): FaceProfile
+    {
+        return FaceProfile::create(['user_id' => $user->id, 'embedding_encrypted' => $code,
+            'model_version' => BrowserFaceVerifier::MODEL, 'quality' => 0.9]);
+    }
+
+    /** 128-number face code with one value set (distance between two codes = difference of those values). */
+    private function code(float $value, int $at = 0): array
+    {
+        $v = array_fill(0, 128, 0.0);
+
+        return $v;
+    }
+
+    private function identify(User $admin, array $code, ?int $userId = null, int $count = 1)
+    {
+        return $this->actingAs($admin)->postJson('/admin/photos/identify', [
+            'face_descriptor' => json_encode($code), 'face_count' => $count, 'face_score' => 0.9, 'user_id' => $userId,
+        ]);
+    }
+
+    public function test_identify_names_the_matching_employee_or_says_unknown_and_logs_each_check(): void
+    {
+        $gilang = User::factory()->create(['name' => 'Gilang', 'employee_id' => 'BD010'])->assignRole('Employee');
+        $mar = User::factory()->create(['name' => 'Mar'])->assignRole('Employee');
+        $this->browserFace($gilang, $this->code(0.3));
+        $this->browserFace($mar, $this->code(0.9, 7));
+        $hr = $this->employee(role: 'HR Admin');
+
+        $this->identify($hr, $this->code(0.32))->assertOk()
+            ->assertJson(['result' => 'match', 'name' => 'Gilang', 'employee_id' => 'BD010']);
+        $this->identify($hr, $this->code(0.9, 50))->assertJson(['result' => 'unknown', 'name' => null]);
+
+        // "Is this Mar?" with Gilang's face: no.
+        $this->identify($hr, $this->code(0.32), $mar->id)->assertJson(['result' => 'not_confirmed', 'name' => 'Mar']);
+        $this->identify($hr, $this->code(0.9, 7), $mar->id)->assertJson(['result' => 'confirmed', 'name' => 'Mar']);
+
+        $this->identify($hr, [], count: 0)->assertJson(['result' => 'no_face']);
+        $this->identify($hr, [], count: 2)->assertJson(['result' => 'several']);
+
+        $logs = AccessLog::where('resource_type', 'face_identify')->pluck('action');
+        $this->assertCount(4, $logs); // no_face / several are not comparisons
+        $this->assertStringStartsWith('match ', $logs[0]);
+
+        $this->actingAs($hr)->get('/admin/photos')->assertOk()->assertSee('Identify a face')->assertSee('Is this Gilang (BD010)?');
+        $this->identify($this->employee(role: 'Management'), $this->code(0.3))->assertForbidden();
+    }
+
+    public function test_identify_does_not_guess_between_two_look_alikes(): void
+    {
+        $a = User::factory()->create(['name' => 'Twin A'])->assignRole('Employee');
+        $b = User::factory()->create(['name' => 'Twin B'])->assignRole('Employee');
+        $this->browserFace($a, $this->code(0.30));
+        $this->browserFace($b, $this->code(0.33));
+
+        $this->identify($this->employee(role: 'Super Admin'), $this->code(0.315))
+            ->assertJson(['result' => 'unsure'])->assertJsonFragment(['also' => 'Twin B']);
     }
 
     public function test_photo_route_needs_signature_and_permission_and_logs_every_view(): void
