@@ -8,8 +8,9 @@ use App\Models\User;
 
 /**
  * Server-side anti-replay checks on the uploaded burst, run before the liveness model and needing no service:
- *   - exif_present:        the attendance page captures from a <canvas>, which never writes EXIF. EXIF means a photo
- *                          file was injected instead of a live capture.
+ *   - exif_present:        the attendance page captures from a <canvas>. Camera EXIF (maker, model, capture time, GPS)
+ *                          means a photo file was injected instead of a live capture. Safari on iPhone writes a small
+ *                          technical EXIF block (colour space, size) into canvas JPEGs: that is allowed.
  *   - inconsistent_frames: frames of one burst have different sizes.
  *   - identical_frames:    two frames of the burst are byte-identical (a still image fed in, not a camera).
  *   - duplicate_image:     the selfie's perceptual hash is (almost) the same as one of this employee's selfies from the
@@ -99,12 +100,22 @@ class ReplayGuard
             ->contains(fn ($old) => self::hamming($old, $phash) <= $max);
     }
 
-    /** JPEG APP1 "Exif" segment near the start of the file (no exif extension needed). */
+    /** EXIF that only a camera / photo file has: maker, model, capture time or GPS. */
     private function hasExif(string $path): bool
     {
         $head = (string) @file_get_contents($path, false, null, 0, 65536);
+        if (! (str_starts_with($head, "\xFF\xD8") && str_contains($head, "Exif\x00\x00"))) {
+            return false;
+        }
+        // shortcut: without PHP's exif extension the check is skipped (it cannot tell Safari's EXIF from a camera's);
+        // enable "exif" in cPanel > Select PHP Version.
+        if (! function_exists('exif_read_data')) {
+            return false;
+        }
+        $exif = @exif_read_data($path);
 
-        return str_starts_with($head, "\xFF\xD8") && str_contains($head, "\xFF\xE1") && str_contains($head, "Exif\x00\x00");
+        return is_array($exif) && collect(['Make', 'Model', 'DateTimeOriginal', 'DateTimeDigitized', 'GPSLatitude'])
+            ->contains(fn ($tag) => isset($exif[$tag]));
     }
 
     private function gray(\GdImage $img, int $x, int $y): float

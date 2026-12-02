@@ -265,18 +265,39 @@ class LivenessTest extends TestCase
         $this->assertSame('identical_frames', LivenessCheck::firstOrFail()->reason);
     }
 
-    public function test_photo_file_with_exif_is_rejected(): void
+    /** JPEG with an APP1 EXIF block holding one IFD0 entry (big-endian TIFF), inserted after SOI. */
+    private function jpegWithExif(string $entry, string $data = ''): UploadedFile
     {
         $selfie = $this->selfie();
         $jpeg = file_get_contents($selfie->getRealPath());
-        // Insert a minimal APP1 "Exif" segment after SOI, as a camera app would.
-        $exif = "\xFF\xE1\x00\x10Exif\x00\x00MM\x00\x2A\x00\x00\x00\x08";
-        $withExif = UploadedFile::fake()->createWithContent('photo.jpg', substr($jpeg, 0, 2).$exif.substr($jpeg, 2));
+        $tiff = "MM\x00\x2A".pack('N', 8)."\x00\x01".$entry.pack('N', 0).$data; // data starts at offset 26
+        $app1 = "\xFF\xE1".pack('n', 2 + 6 + strlen($tiff))."Exif\x00\x00".$tiff;
 
-        $this->scanViaPage($this->employee(), ['selfie' => $withExif]);
+        return UploadedFile::fake()->createWithContent('photo.jpg', substr($jpeg, 0, 2).$app1.substr($jpeg, 2));
+    }
+
+    public function test_photo_file_with_camera_exif_is_rejected(): void
+    {
+        // Make = "Apple": what a photo taken with the camera app (and then uploaded) carries.
+        $photo = $this->jpegWithExif("\x01\x0F\x00\x02".pack('N', 6).pack('N', 26), "Apple\x00");
+        $this->assertSame('Apple', @exif_read_data($photo->getRealPath())['Make'] ?? null); // the fixture really parses
+
+        $this->scanViaPage($this->employee(), ['selfie' => $photo]);
 
         $this->assertSame('exif_present', LivenessCheck::firstOrFail()->reason);
         $this->assertSame('rejected_liveness', $this->lastAttempt()->final_result);
+    }
+
+    public function test_iphone_safari_technical_exif_is_accepted(): void
+    {
+        // Safari on iPhone adds a small EXIF block to canvas JPEGs (here: Orientation only, no camera details).
+        $selfie = $this->jpegWithExif("\x01\x12\x00\x03".pack('N', 1)."\x00\x01\x00\x00");
+        $this->assertArrayHasKey('Orientation', @exif_read_data($selfie->getRealPath()) ?: []);
+
+        $this->scanViaPage($this->employee(), ['selfie' => $selfie]);
+
+        $this->assertNotSame('exif_present', LivenessCheck::first()?->reason);
+        $this->assertNotSame('rejected_liveness', $this->lastAttempt()->final_result);
     }
 
     public function test_dhash_tolerates_recompression_but_not_a_different_picture(): void

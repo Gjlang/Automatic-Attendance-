@@ -25,10 +25,11 @@ export function stopCamera(stream) {
     stream?.getTracks().forEach((t) => t.stop());
 }
 
-export function grab(video, name = 'selfie.jpg') {
+// size: [width, height] to keep every frame of a burst the same size (iPhones can switch resolution mid-burst).
+export function grab(video, name = 'selfie.jpg', size = null) {
     const c = document.createElement('canvas');
-    c.width = video.videoWidth; c.height = video.videoHeight;
-    c.getContext('2d').drawImage(video, 0, 0);
+    [c.width, c.height] = size ?? [video.videoWidth, video.videoHeight];
+    c.getContext('2d').drawImage(video, 0, 0, c.width, c.height);
     return new Promise((resolve) => c.toBlob((b) => resolve(new File([b], name, { type: 'image/jpeg' })), 'image/jpeg', 0.88));
 }
 

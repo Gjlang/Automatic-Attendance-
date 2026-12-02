@@ -242,7 +242,7 @@
             };
         }
 
-        // Opens the front camera and takes one selfie automatically when the picture is ready.
+        // Opens the front camera; the employee taps "Take photo".
         // Camera blocked or missing: the scan can still be sent and goes to HR review (pending_camera_unavailable).
         // Liveness burst: the selfie plus 3 more frames over ~1.5 s (passive liveness). If the server issued a challenge
         // for this attempt (tied to the nonce), the employee is asked to blink / turn the head while the burst is taken.
@@ -271,12 +271,13 @@
                 async snap() {
                     const C = window.FaceCamera;
                     this.snapping = true;
-                    const frames = [await C.grab(this.$refs.video)];
+                    const size = [this.$refs.video.videoWidth, this.$refs.video.videoHeight];
+                    const frames = [await C.grab(this.$refs.video, 'selfie.jpg', size)];
                     if (burst) {
                         this.message = { blink: 'Blink now', turn_head: 'Turn your head slightly to one side' }[challenge] || 'Hold still...';
                         for (let i = 1; i < 4; i++) {
                             await new Promise((r) => setTimeout(r, 450));
-                            frames.push(await C.grab(this.$refs.video, 'frame' + i + '.jpg'));
+                            frames.push(await C.grab(this.$refs.video, 'frame' + i + '.jpg', size));
                         }
                     }
                     // Face code made on the phone; the server compares it with the registered one and decides.
