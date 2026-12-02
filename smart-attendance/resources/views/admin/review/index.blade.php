@@ -69,7 +69,7 @@
                             <div>Face: {{ $a->face_result ?? '–' }}<br>score {{ $a->face_score ?? '–' }}</div>
                             <div>Liveness: {{ $a->liveness_result ?? '–' }}<br>score {{ $a->liveness_score ?? '–' }}</div>
                             <div>Device: {{ ($a->flags['new_device'] ?? false) ? 'new device' : 'trusted' }}
-                                @if ($photoUrls[$r->id]) <br><a href="{{ $photoUrls[$r->id] }}" target="_blank" rel="noopener" class="text-indigo-600">View photo</a> @endif</div>
+                                @if ($photoUrls[$r->id]) <br><a href="{{ route('admin.days.photos', $r->attendance_day_id) }}" class="inline-block mt-1 px-2 py-1 rounded-md bg-indigo-600 text-white text-xs font-semibold whitespace-nowrap">Check photo</a> @endif</div>
                         </div>
                     @endif
                     <form method="POST" action="{{ route('admin.review.decide', [$r, 'approve']) }}" class="flex flex-wrap gap-2">

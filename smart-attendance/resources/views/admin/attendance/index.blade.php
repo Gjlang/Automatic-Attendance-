@@ -9,6 +9,7 @@
     </x-slot>
 
     @php
+        $canPhotos = auth()->user()->can('view-attendance-photos'); // "Check photo" button
         $field = 'rounded-lg border-gray-300 text-sm';
         $cards = [
             'total' => ['Total employees', null], 'present' => ['Present', 'present'], 'late' => ['Late', 'late'],
@@ -131,7 +132,12 @@
                                 <td class="px-3 py-2">
                                     <span class="px-2 py-0.5 rounded-full text-xs whitespace-nowrap {{ $badge[$row['status']] ?? 'bg-gray-100' }}">{{ str_replace('_', ' ', $row['status']) }}</span>
                                 </td>
-                                <td class="px-3 py-2">@if ($row['needs_review']) <span class="text-amber-600" title="Needs review">&#9873;</span><span class="sr-only">Needs review</span> @endif</td>
+                                <td class="px-3 py-2 whitespace-nowrap">
+                                    @if ($row['needs_review']) <span class="text-amber-600" title="Needs review">&#9873;</span><span class="sr-only">Needs review</span> @endif
+                                    @if ($row['day_id'] && $canPhotos)
+                                        <a href="{{ route('admin.days.photos', $row['day_id']) }}" class="px-2 py-1 rounded-md bg-indigo-600 text-white text-xs font-semibold whitespace-nowrap">Check photo</a>
+                                    @endif
+                                </td>
                             </tr>
                         @empty
                             <tr><td colspan="10" class="px-3 py-6 text-center text-gray-500">No rows match these filters.</td></tr>

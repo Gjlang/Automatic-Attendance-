@@ -380,6 +380,33 @@ class FaceVerificationTest extends TestCase
 
     // ---------- selfie access ----------
 
+    public function test_check_photo_page_shows_the_registered_photo_next_to_each_selfie(): void
+    {
+        $user = $this->employee();
+        $profile = FaceProfile::where('user_id', $user->id)->firstOrFail();
+        Storage::disk(config('attendance.face.disk'))->put('face/registrations/r.jpg', 'jpeg');
+        $profile->forceFill(['registration_photo_path' => 'face/registrations/r.jpg'])->save();
+        $this->scan($user, ['selfie' => $this->selfie(640)]);
+        $day = AttendanceDay::firstOrFail();
+
+        $html = $this->actingAs($this->employee(role: 'HR Admin'))->get("/admin/days/{$day->id}/photos")
+            ->assertOk()->assertSee('Check-in')->assertSee('Matched')->getContent();
+        $this->assertMatchesRegularExpression('#/admin/face-profiles/'.$profile->id.'/photo\?expires=\d+&amp;signature=#', $html);
+        $this->assertMatchesRegularExpression('#/admin/face-photos/\d+\?expires=\d+&amp;signature=#', $html);
+        $this->assertTrue(AccessLog::where('resource_type', 'photo_comparison')->where('resource_id', $day->id)->exists());
+
+        // The registered photo: signed link + permission, every view logged.
+        $signed = URL::temporarySignedRoute('admin.face-profiles.photo', now()->addMinutes(5), ['profile' => $profile->id]);
+        $super = $this->employee(role: 'Super Admin');
+        $this->actingAs($super)->get("/admin/face-profiles/{$profile->id}/photo")->assertForbidden(); // unsigned
+        $this->actingAs($this->employee(role: 'Management'))->get($signed)->assertForbidden();
+        $this->actingAs($super)->get($signed)->assertOk()->assertHeader('Cache-Control', 'max-age=0, no-store, private');
+        $this->assertTrue(AccessLog::where('resource_type', 'registration_photo')->where('resource_id', $profile->id)->exists());
+
+        $this->actingAs($this->employee(role: 'Management'))->get("/admin/days/{$day->id}/photos")->assertForbidden();
+        $this->actingAs($user)->get("/admin/days/{$day->id}/photos")->assertForbidden();
+    }
+
     public function test_photo_route_needs_signature_and_permission_and_logs_every_view(): void
     {
         $this->scan($this->employee(), ['selfie' => $this->selfie(640)]);

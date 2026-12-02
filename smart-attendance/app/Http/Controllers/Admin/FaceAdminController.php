@@ -3,7 +3,10 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\AttendanceDay;
+use App\Models\FaceProfile;
 use App\Models\FaceVerification;
+use App\Models\Setting;
 use App\Models\User;
 use App\Services\ActivityLogger;
 use App\Services\Face\FaceRegistrationService;
@@ -11,6 +14,7 @@ use App\Services\Face\FaceServiceUnavailable;
 use App\Services\Face\FaceVerifier;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\URL;
 
 class FaceAdminController extends Controller
 {
@@ -41,6 +45,56 @@ class FaceAdminController extends Controller
             'Content-Type' => $disk->mimeType($verification->selfie_path) ?: 'image/jpeg',
             'Cache-Control' => 'private, no-store, max-age=0',
             'Content-Disposition' => 'inline',
+        ]);
+    }
+
+    /** Registration photo (what check-in selfies are compared with). Same protection as selfie(). */
+    public function registrationPhoto(Request $request, FaceProfile $profile)
+    {
+        abort_unless($request->user()->can('view-attendance-photos'), 403);
+        $disk = Storage::disk(config('attendance.face.disk'));
+        abort_unless($profile->registration_photo_path && $disk->exists($profile->registration_photo_path), 404);
+
+        ActivityLogger::access('registration_photo', $profile->id, 'viewed');
+
+        return response($disk->get($profile->registration_photo_path), 200, [
+            'Content-Type' => $disk->mimeType($profile->registration_photo_path) ?: 'image/jpeg',
+            'Cache-Control' => 'private, no-store, max-age=0',
+            'Content-Disposition' => 'inline',
+        ]);
+    }
+
+    /** Every selfie of one employee-day next to the registered photo it was compared with, so HR can see who scanned. */
+    public function compare(Request $request, AttendanceDay $day)
+    {
+        abort_unless($request->user()->can('view-attendance-photos'), 403);
+        $day->load('user');
+
+        // shortcut: matched by calendar date, so a night shift's scans after midnight show on the next date's page.
+        $checks = FaceVerification::with('attempt')
+            ->whereHas('attempt', fn ($q) => $q->where('user_id', $day->user_id)->whereDate('server_time', $day->work_date))
+            ->orderBy('id')->get();
+        $current = $day->user->activeFaceProfile();
+        $profiles = FaceProfile::whereIn('id', $checks->pluck('face_profile_id')->filter()->unique())->get()->keyBy('id');
+
+        $minutes = (int) config('attendance.face.photo_link_minutes');
+        $signed = fn (string $route, array $params) => URL::temporarySignedRoute($route, now()->addMinutes($minutes), $params);
+
+        ActivityLogger::access('photo_comparison', $day->id, 'viewed');
+
+        return view('admin.attendance.photos', [
+            'day' => $day,
+            'threshold' => (float) Setting::get('face_match_threshold'),
+            'rows' => $checks->map(function (FaceVerification $check) use ($profiles, $current, $signed) {
+                $profile = $profiles->get($check->face_profile_id) ?? $current; // the photo it was compared with
+
+                return [
+                    'check' => $check,
+                    'selfie' => $check->selfie_path ? $signed('admin.face-photos.show', ['verification' => $check->id]) : null,
+                    'registered' => $profile?->registration_photo_path ? $signed('admin.face-profiles.photo', ['profile' => $profile->id]) : null,
+                    'replaced' => $profile && $profile->replaced_at !== null,
+                ];
+            }),
         ]);
     }
 
