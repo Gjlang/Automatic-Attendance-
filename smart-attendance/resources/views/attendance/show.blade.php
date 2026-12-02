@@ -110,7 +110,7 @@
                             </template>
                         </div>
 
-                        {{-- Step 2: selfie (front camera, auto-capture, no shutter button). Nested scope: sees GPS state too. --}}
+                        {{-- Step 2: selfie (front camera, the employee taps "Take photo"). Nested scope: sees GPS state too. --}}
                         <div x-data="selfieCapture({{ $faceRequired ? 'true' : 'false' }}, @js($livenessRequired ? $challenge : 'none'), {{ $livenessRequired ? 'true' : 'false' }})" class="space-y-3">
                         <input type="file" name="selfie" class="hidden" x-ref="selfie" accept="image/*">
                         <input type="file" name="frames[]" multiple class="hidden" x-ref="frames" accept="image/*">
@@ -125,6 +125,10 @@
                                 <div class="relative mx-auto w-40 aspect-[3/4] rounded-xl overflow-hidden ring-4 ring-green-500" x-show="preview" x-cloak>
                                     <img :src="preview" alt="Your selfie" class="absolute inset-0 w-full h-full object-cover -scale-x-100">
                                 </div>
+                                <button type="button" x-show="ready && !taken && !cameraError" x-cloak @click="snap()" :disabled="snapping"
+                                    class="w-full max-w-xs mx-auto block py-3 rounded-xl bg-gray-900 text-white font-semibold disabled:opacity-50">
+                                    <span x-text="snapping ? 'Taking photo...' : 'Take photo'">Take photo</span>
+                                </button>
                                 <div x-show="taken" class="text-green-700 font-medium">Selfie taken. Now press the button below.</div>
                                 <div x-text="message" :class="cameraError ? 'text-amber-700' : 'text-gray-600'"></div>
                                 <button type="button" x-show="cameraError" @click="retryCamera()" class="underline text-gray-600">Try the camera again</button>
@@ -245,6 +249,7 @@
         function selfieCapture(required, challenge, burst) {
             return {
                 taken: false, preview: null, cameraError: '', message: required ? 'Starting camera...' : '', stream: null, sending: false,
+                ready: false, snapping: false, misses: 0,
                 get selfieDone() { return !required || this.taken || this.cameraError !== ''; },
                 init() { if (required) { window.FaceCamera.preloadFaceModels(); this.capture(); } },
                 async capture() {
@@ -258,10 +263,14 @@
                             : 'Camera not available. You can still send: HR will review it.';
                         return;
                     }
-                    this.message = 'Look at the camera.';
-                    // Only take the picture once it is clear (bright, one face, phone held still). Give up after ~30 s
-                    // and take it anyway: the server checks the quality and asks for a new scan if it is unusable.
-                    await C.waitUntilReady(this.$refs.video, (hint) => { this.message = hint ? C.HINTS[hint] : 'Hold still...'; }, 30000);
+                    this.ready = true;
+                    this.message = 'Put your face inside the oval in good light, hold still, then tap "Take photo".';
+                },
+                // Manual shutter. One photo per scan: it can be taken again only when no single face was found in it
+                // (at most twice; after that it is sent anyway and the server / HR decide, so nobody gets stuck).
+                async snap() {
+                    const C = window.FaceCamera;
+                    this.snapping = true;
                     const frames = [await C.grab(this.$refs.video)];
                     if (burst) {
                         this.message = { blink: 'Blink now', turn_head: 'Turn your head slightly to one side' }[challenge] || 'Hold still...';
@@ -270,14 +279,23 @@
                             frames.push(await C.grab(this.$refs.video, 'frame' + i + '.jpg'));
                         }
                     }
+                    // Face code made on the phone; the server compares it with the registered one and decides.
+                    this.message = 'Checking your face...';
+                    const face = await C.describeFace(frames[0]);
+                    if (face.count !== 1 && this.misses < 2) {
+                        this.misses++;
+                        this.snapping = false;
+                        this.message = (face.count > 1 ? 'More than one face in the photo. Only you, please.' : 'No face found in the photo. Face the camera in good light.')
+                            + ' Tap "Take photo" again.';
+                        return;
+                    }
+                    C.setFaceFields(this.$el.closest('form'), face);
                     C.setFiles(this.$refs.selfie, [frames[0]]);
                     this.preview = URL.createObjectURL(frames[0]);
                     C.setFiles(this.$refs.frames, frames.slice(1));
                     C.stopCamera(this.stream);
-                    // Face code made on the phone; the server compares it with the registered one and decides.
-                    this.message = 'Checking your face...';
-                    C.setFaceFields(this.$el.closest('form'), await C.describeFace(frames[0]));
                     this.taken = true;
+                    this.snapping = false;
                     this.message = '';
                 },
                 // Only for a blocked / missing camera. A selfie that was taken cannot be replaced.
