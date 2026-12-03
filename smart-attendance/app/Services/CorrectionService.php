@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Notifications\CorrectionDecided;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -157,6 +158,32 @@ class CorrectionService
 
             return $day;
         });
+    }
+
+    /** Day statuses HR may set by hand. pending_review / off are left to the system. */
+    public const MANUAL_STATUSES = ['present', 'late', 'absent', 'missing_checkout', 'authorized_absence', 'on_leave', 'holiday'];
+
+    /**
+     * Super Admin / HR override: sets the day status directly (scan records are untouched), creating the day
+     * when the employee never scanned. Always audited with the reason.
+     */
+    public function setStatus(User $user, Carbon $date, string $status, string $reason): AttendanceDay
+    {
+        if (! in_array($status, self::MANUAL_STATUSES, true)) {
+            throw ValidationException::withMessages(['status' => 'This status cannot be set by hand.']);
+        }
+
+        $day = DB::transaction(function () use ($user, $date, $status, $reason) {
+            $day = $this->dayOf($user, $date) ?? new AttendanceDay(['user_id' => $user->id, 'work_date' => $date->toDateString(), 'status' => 'no_scan']);
+            $old = $this->snapshot($day);
+            $day->fill(['day_status' => $status])->save();
+            ActivityLogger::audit('attendance.status_changed', $day, $old, $this->snapshot($day), $reason);
+
+            return $day;
+        });
+        Cache::forget('dashboard.overview.'.$date->toDateString()); // cards show the change at once
+
+        return $day;
     }
 
     private function addRecord(User $user, AttendanceDay $day, string $type, Carbon $at, string $status, ?CorrectionRequest $request): AttendanceRecord

@@ -9,7 +9,7 @@
                 <div><span class="text-gray-500">Employee</span> <strong>{{ $day->user->name }}</strong> ({{ $day->user->employee_id }})</div>
                 <div><span class="text-gray-500">Date</span> <strong>{{ $day->work_date->format('D d M Y') }}</strong></div>
                 <div><span class="text-gray-500">Status</span> <strong>{{ str_replace('_', ' ', $day->day_status ?? '-') }}</strong></div>
-                <a href="{{ url()->previous() }}" class="ml-auto text-indigo-600">&larr; Back</a>
+                <a href="{{ route('admin.attendance.index', ['from' => $day->work_date->toDateString()]) }}" class="ml-auto text-indigo-600">&larr; Back to dashboard</a>
             </div>
 
             <p class="text-sm text-gray-600">
@@ -57,6 +57,32 @@
             @empty
                 <div class="bg-white shadow rounded-xl p-6 text-center text-sm text-gray-500">No face photos for this day.</div>
             @endforelse
+
+            @if (session('status'))
+                <div class="bg-green-100 text-green-800 rounded-lg p-3 text-sm" role="status">{{ session('status') }}</div>
+            @endif
+            @if ($errors->any())
+                <div class="bg-red-100 text-red-800 rounded-lg p-3 text-sm" role="alert">{{ $errors->first() }}</div>
+            @endif
+
+            @can('review-attendance')
+                @if ($pending->isNotEmpty())
+                    <section class="bg-amber-50 border border-amber-200 rounded-xl p-4 space-y-3" aria-labelledby="decide-heading">
+                        <h3 id="decide-heading" class="font-semibold text-sm">Is this really {{ $day->user->name }}? Approve or reject</h3>
+                        @foreach ($pending as $record)
+                            <form method="POST" class="flex flex-wrap items-center gap-2 text-sm">
+                                @csrf
+                                <span class="font-medium w-28">{{ $record->type === 'out' ? 'Check-out' : 'Check-in' }} {{ $record->server_time->format('H:i') }}</span>
+                                <label class="sr-only" for="comment-{{ $record->id }}">Comment</label>
+                                <input id="comment-{{ $record->id }}" name="comment" required minlength="3" placeholder="Comment (required)"
+                                       class="rounded-lg border-gray-300 text-sm flex-1 min-w-[10rem]">
+                                <button formaction="{{ route('admin.review.decide', [$record, 'approve']) }}" class="px-3 py-2 bg-green-600 text-white rounded-lg">Approve, they were in</button>
+                                <button formaction="{{ route('admin.review.decide', [$record, 'reject']) }}" class="px-3 py-2 bg-red-600 text-white rounded-lg">Reject</button>
+                            </form>
+                        @endforeach
+                    </section>
+                @endif
+            @endcan
 
             <div class="flex flex-wrap gap-4 text-sm">
                 @can('review-attendance')

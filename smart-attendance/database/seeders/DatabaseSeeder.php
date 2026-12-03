@@ -44,5 +44,25 @@ class DatabaseSeeder extends Seeder
             }
             $user->syncRoles([$role]);
         }
+
+        $this->call(AssetSeeder::class);
+
+        // Staff test account for asset loans (the admins above approve and manage assets). Never created in production.
+        if (! app()->isProduction()) {
+            $testers = [
+                ['Staff Tester', 'staff@example.test', 'T002', ['Employee']],
+            ];
+            foreach ($testers as [$name, $email, $employeeId, $roles]) {
+                $user = User::firstOrNew(['email' => $email]);
+                if (! $user->exists) {
+                    $user->fill(['name' => $name, 'employee_id' => $employeeId, 'password' => $password, 'status' => 'active',
+                        'department_id' => $department->id, 'work_schedule_id' => $schedule->id]);
+                    $user->email_verified_at = now();
+                    $user->save();
+                    $this->command?->info("Created {$email} (".implode(' + ', $roles).") with password: {$password}");
+                }
+                $user->syncRoles($roles);
+            }
+        }
     }
 }

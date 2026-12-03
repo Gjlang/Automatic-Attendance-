@@ -439,6 +439,7 @@ class FaceVerificationTest extends TestCase
     private function code(float $value, int $at = 0): array
     {
         $v = array_fill(0, 128, 0.0);
+        $v[$at] = $value;
 
         return $v;
     }

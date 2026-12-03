@@ -1,0 +1,20 @@
+code,category,name,location,asset_number
+L01,Laptop,Lenovo Y50,Esther (ext 17),
+L02,Laptop,Lenovo U41 (Grey),Writer (ext 107),
+L03,Laptop,Lenovo B500-80 (Gold),Project (ext 105),
+L04,Laptop,Dell Latitude 5400,Asyiqin (ext 110),
+L05,Laptop,Mac Book,Digital Marketing (ext 118),
+L06,Laptop,HP Probook (New - Silver),Writer (ext 107),
+C01,Camera,DSLR Canon EOS 650D,,
+C02,Camera,"Battery, SIM Card, Charger",,
+C03,Camera,Small Camera Sony,,
+C04,Camera,Small Camera Fuji,,
+C05,Camera,CD Writer,,
+C06,Camera,Bluetooth Speaker,,
+C07,Camera,External Disk,,
+P01,Phone,Samsung Pink,Prepaid - Azhari,175214937
+P02,Phone,Samsung Black Tab,Post Paid - AG,102395243
+P03,Phone,Samsung A07,Post Paid - AG,102038907
+P04,Phone,Redmi 3+,Prepaid - Azhari,175996709
+P05,Phone,Redmi 5 Digi,Post Paid - AG,1116622919
+P06,Phone,Redmi 5,Prepaid,172704319

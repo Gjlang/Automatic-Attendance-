@@ -12,3 +12,6 @@ Schedule::command('attendance:check-services')->everyFiveMinutes();
 // cPanel / shared hosting has no long-running queue worker: the per-minute cron (schedule:run) works the queue.
 // On a VPS with Supervisor running queue:work this is harmless (the queue is simply empty).
 Schedule::command('queue:work --stop-when-empty --max-time=50')->everyMinute()->withoutOverlapping();
+
+// Asset loan reminders + approver overdue digest. One reminder per loan per day (loans.last_reminder_at).
+Schedule::command('loans:remind')->dailyAt('09:00')->timezone(config('app.timezone'))->withoutOverlapping();

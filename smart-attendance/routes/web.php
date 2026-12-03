@@ -1,6 +1,8 @@
 <?php
 
+use App\Http\Controllers\Admin\AssetController;
 use App\Http\Controllers\Admin\AttendanceDashboardController;
+use App\Http\Controllers\Admin\CategoryController;
 use App\Http\Controllers\Admin\CorrectionAdminController;
 use App\Http\Controllers\Admin\DepartmentController;
 use App\Http\Controllers\Admin\EmployeeAttendanceController;
@@ -11,6 +13,8 @@ use App\Http\Controllers\Admin\GpsCalibrationController;
 use App\Http\Controllers\Admin\HolidayController;
 use App\Http\Controllers\Admin\LeaveController;
 use App\Http\Controllers\Admin\LivenessLabController;
+use App\Http\Controllers\Admin\LoanController as AdminLoanController;
+use App\Http\Controllers\Admin\LoanRequestController;
 use App\Http\Controllers\Admin\LogController;
 use App\Http\Controllers\Admin\PrivacyAdminController;
 use App\Http\Controllers\Admin\QrController;
@@ -18,9 +22,11 @@ use App\Http\Controllers\Admin\ReportController;
 use App\Http\Controllers\Admin\ReviewController;
 use App\Http\Controllers\Admin\ScheduleController;
 use App\Http\Controllers\Admin\SettingController;
+use App\Http\Controllers\AssetCatalogController;
 use App\Http\Controllers\AttendanceController;
 use App\Http\Controllers\CorrectionController;
 use App\Http\Controllers\HealthController;
+use App\Http\Controllers\LoanController;
 use App\Http\Controllers\PrivacyController;
 use App\Http\Controllers\ProfileController;
 use Illuminate\Support\Facades\Route;
@@ -69,7 +75,32 @@ Route::middleware('auth')->group(function () {
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
 
+    // Asset loans (staff). Return / cancel are also used by approvers on behalf of staff (LoanPolicy).
+    Route::get('/assets', [AssetCatalogController::class, 'index'])->name('assets.index');
+    Route::get('/assets/{asset}', [AssetCatalogController::class, 'show'])->name('assets.show');
+    Route::get('/borrow', [LoanController::class, 'create'])->name('borrow.create');
+    Route::post('/borrow', [LoanController::class, 'store'])->middleware('throttle:10,1')->name('borrow.store');
+    Route::get('/my-loans', [LoanController::class, 'mine'])->name('loans.mine');
+    Route::post('/loans/{loan}/return', [LoanController::class, 'return'])->name('loans.return');
+    Route::post('/loans/{loan}/cancel', [LoanController::class, 'cancel'])->name('loans.cancel');
+
     Route::prefix('admin')->name('admin.')->middleware('throttle:admin')->group(function () {
+        Route::middleware('can:approve-loans')->group(function () {
+            Route::get('asset-dashboard', [AdminLoanController::class, 'dashboard'])->name('asset-dashboard');
+            Route::get('loan-requests', [LoanRequestController::class, 'index'])->name('loan-requests.index');
+            Route::post('loan-requests/{loanRequest}/approve', [LoanRequestController::class, 'approve'])->name('loan-requests.approve');
+            Route::post('loan-requests/{loanRequest}/reject', [LoanRequestController::class, 'reject'])->name('loan-requests.reject');
+            Route::get('loans', [AdminLoanController::class, 'index'])->name('loans.index');
+            Route::get('loans/export', [AdminLoanController::class, 'export'])->middleware('throttle:20,1')->name('loans.export');
+        });
+        Route::middleware('can:manage-assets')->group(function () {
+            // Import before the resource so "import" is not read as an {asset} id.
+            Route::get('assets/import', [AssetController::class, 'importForm'])->name('assets.import');
+            Route::post('assets/import', [AssetController::class, 'import'])->name('assets.import.store');
+            Route::resource('assets', AssetController::class)->except('show');
+            Route::resource('categories', CategoryController::class)->only(['index', 'store', 'update']);
+        });
+
         Route::get('privacy', [PrivacyAdminController::class, 'index'])->name('privacy.index');
         Route::post('privacy/requests/{privacyRequest}/respond', [PrivacyAdminController::class, 'updateRequest'])->name('privacy.requests.respond');
         Route::post('privacy/legal-hold', [PrivacyAdminController::class, 'legalHold'])->name('privacy.legal-hold');
@@ -128,6 +159,7 @@ Route::middleware('auth')->group(function () {
         Route::get('corrections/{correction}/attachment', [CorrectionAdminController::class, 'attachment'])->name('corrections.attachment');
         Route::get('days/{day}', [CorrectionAdminController::class, 'day'])->name('days.show');
         Route::post('days/{day}/correct', [CorrectionAdminController::class, 'correct'])->name('days.correct');
+        Route::post('attendance/status', [CorrectionAdminController::class, 'status'])->name('attendance.status');
 
         Route::get('attendance', [AttendanceDashboardController::class, 'index'])->name('attendance.index');
         Route::get('attendance/overview', [AttendanceDashboardController::class, 'overview'])->name('attendance.overview');

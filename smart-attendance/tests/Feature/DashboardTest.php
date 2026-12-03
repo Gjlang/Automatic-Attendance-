@@ -496,4 +496,72 @@ class DashboardTest extends TestCase
         $this->assertSame(1, $response->viewData('lateTrend')->sum('value'));
         $this->actingAs($this->viewer('Employee'))->get("/admin/employees/{$user->id}/attendance")->assertForbidden();
     }
+
+    // ---------- easy date filter, review button, HR status change ----------
+
+    public function test_quick_date_buttons_and_day_arrows(): void
+    {
+        $this->seedToday();
+
+        $this->actingAs($this->viewer())->get('/admin/attendance')->assertOk()
+            ->assertSee('Yesterday')->assertSee('Last 7 days')->assertSee('Wed 02 Dec 2026')
+            ->assertSee('from=2026-12-01&amp;to=2026-12-01', false)  // yesterday / previous day
+            ->assertSee('from=2026-11-26&amp;to=2026-12-02', false); // last 7 days
+    }
+
+    public function test_review_button_opens_photos_with_approve_for_that_day(): void
+    {
+        $p = $this->seedToday();
+        $day = AttendanceDay::where('user_id', $p['pending']->id)->firstOrFail();
+        $record = AttendanceRecord::where('user_id', $p['pending']->id)->firstOrFail();
+        $hr = $this->viewer('Super Admin');
+
+        $this->actingAs($hr)->get('/admin/attendance')->assertSee('Review: in or not?')->assertSee(route('admin.days.photos', $day));
+        $this->actingAs($hr)->get(route('admin.days.photos', $day))->assertOk()
+            ->assertSee('Approve, they were in')->assertSee(route('admin.review.decide', [$record, 'approve']));
+
+        $this->actingAs($hr)->from(route('admin.days.photos', $day))
+            ->post(route('admin.review.decide', [$record, 'approve']), ['comment' => 'Seen on CCTV'])->assertRedirect(route('admin.days.photos', $day));
+        $this->assertSame('present', $day->fresh()->day_status);
+        $this->actingAs($hr)->get(route('admin.days.photos', $day))->assertDontSee('Approve, they were in');
+    }
+
+    public function test_super_admin_and_hr_can_change_any_status_with_a_reason(): void
+    {
+        $p = $this->seedToday();
+        $present = AttendanceDay::where('user_id', $p['present']->id)->firstOrFail();
+
+        foreach (['Super Admin', 'HR Admin'] as $role) {
+            $this->actingAs($this->viewer($role))->get('/admin/attendance')->assertSee('Change status');
+        }
+        $hr = $this->viewer('HR Admin');
+
+        $this->actingAs($hr)->post('/admin/attendance/status', ['user_id' => $p['present']->id, 'work_date' => '2026-12-02', 'status' => 'late'])
+            ->assertSessionHasErrors('reason');
+        $this->actingAs($hr)->post('/admin/attendance/status', ['user_id' => $p['present']->id, 'work_date' => '2026-12-02', 'status' => 'pending_review', 'reason' => 'x x'])
+            ->assertSessionHasErrors('status');
+
+        $this->actingAs($hr)->post('/admin/attendance/status', ['user_id' => $p['present']->id, 'work_date' => '2026-12-02', 'status' => 'late', 'reason' => 'Came 09:30, scanner was down'])
+            ->assertSessionHasNoErrors();
+        $this->assertSame('late', $present->fresh()->day_status);
+        $log = AuditLog::where('action', 'attendance.status_changed')->firstOrFail();
+        $this->assertSame('present', $log->old_values['day_status']);
+        $this->assertSame('Came 09:30, scanner was down', $log->reason);
+
+        // Never scanned: the day is created with the new status, and the cards update at once.
+        $this->actingAs($hr)->post('/admin/attendance/status', ['user_id' => $p['missing']->id, 'work_date' => '2026-12-02', 'status' => 'present', 'reason' => 'Worked on site'])
+            ->assertSessionHasNoErrors();
+        $this->assertSame('present', AttendanceDay::where('user_id', $p['missing']->id)->value('day_status'));
+        $this->actingAs($hr)->get('/admin/attendance?status=not_checked_in')->assertDontSee('Gopal');
+    }
+
+    public function test_management_cannot_change_status(): void
+    {
+        $p = $this->seedToday();
+        $boss = $this->viewer('Management');
+
+        $this->actingAs($boss)->get('/admin/attendance')->assertOk()->assertDontSee('Change status');
+        $this->actingAs($boss)->post('/admin/attendance/status', ['user_id' => $p['present']->id, 'work_date' => '2026-12-02', 'status' => 'absent', 'reason' => 'nope'])
+            ->assertForbidden();
+    }
 }

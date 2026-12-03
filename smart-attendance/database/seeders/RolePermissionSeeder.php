@@ -28,6 +28,10 @@ class RolePermissionSeeder extends Seeder
             'view-verification-details',
             // Audit, access, login/security and export logs (view + export). Super Admin only.
             'export-sensitive-logs',
+            // Asset loans: approve/reject requests, return for others, loan history + dashboard (Super Admin + HR Admin).
+            'approve-loans',
+            // Asset loans: assets, categories, CSV import. Everyone can borrow; no permission needed.
+            'manage-assets',
         ];
 
         foreach ($permissions as $name) {

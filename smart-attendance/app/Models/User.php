@@ -118,6 +118,11 @@ class User extends Authenticatable
         return $this->consent_accepted_at !== null && $this->consent_version === config('attendance.face.consent_version');
     }
 
+    public function loans(): HasMany
+    {
+        return $this->hasMany(Loan::class);
+    }
+
     public function leaves(): HasMany
     {
         return $this->hasMany(Leave::class);

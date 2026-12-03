@@ -166,6 +166,8 @@ class FaceAdminController extends Controller
 
         return view('admin.attendance.photos', [
             'day' => $day,
+            // Scans of this day still waiting for a decision: approve / reject right here.
+            'pending' => $day->records()->where('needs_review', true)->whereNull('reviewed_at')->whereNull('superseded_at')->orderBy('server_time')->get(),
             'threshold' => (float) Setting::get('face_match_threshold'),
             'rows' => $checks->map(function (FaceVerification $check) use ($profiles, $current, $signed) {
                 $profile = $profiles->get($check->face_profile_id) ?? $current; // the photo it was compared with

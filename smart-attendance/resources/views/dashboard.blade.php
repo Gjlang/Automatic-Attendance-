@@ -3,110 +3,105 @@
         <h2 class="font-semibold text-xl text-gray-800 leading-tight">{{ config('app.name') }}</h2>
     </x-slot>
 
-    <div class="py-8">
-        <div class="max-w-5xl mx-auto sm:px-6 lg:px-8">
-            <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                @can('use-attendance')
-                    <a href="{{ route('attendance.show') }}" class="block bg-indigo-600 text-white rounded-xl p-6 shadow hover:bg-indigo-700">
-                        <div class="text-lg font-semibold">Check in / Check out</div>
-                        <div class="text-sm opacity-90 mt-1">Same page for morning and evening.</div>
-                    </a>
-                    <a href="{{ route('corrections.index') }}" class="block bg-white rounded-xl p-6 shadow hover:bg-gray-50">
-                        <div class="font-semibold">Correction requests @if (auth()->user()->unreadNotifications()->count()) <span class="ml-1 px-2 rounded-full bg-indigo-600 text-white text-xs">new</span> @endif</div>
-                        <div class="text-sm text-gray-500 mt-1">Forgot to scan? Ask HR to fix it.</div>
-                    </a>
-                    <a href="{{ route('attendance.mine') }}" class="block bg-white rounded-xl p-6 shadow hover:bg-gray-50">
-                        <div class="font-semibold">My attendance</div>
-                        <div class="text-sm text-gray-500 mt-1">This month: calendar, times and totals.</div>
-                    </a>
-                @endcan
-                @can('view-all-attendance')
-                    <a href="{{ route('admin.attendance.index') }}" class="block bg-white rounded-xl p-6 shadow hover:bg-gray-50">
-                        <div class="font-semibold">Attendance dashboard</div>
-                        <div class="text-sm text-gray-500 mt-1">Today's overview, all employees, charts.</div>
-                    </a>
-                @endcan
-                @can('review-attendance')
-                    <a href="{{ route('admin.review.index') }}" class="block bg-white rounded-xl p-6 shadow hover:bg-gray-50">
-                        <div class="font-semibold">Review queue</div>
-                        <div class="text-sm text-gray-500 mt-1">Rejected, pending and flagged scans.</div>
-                    </a>
-                @endcan
-                @can('view-attendance-photos')
-                    <a href="{{ route('admin.photos.index') }}" class="block bg-white rounded-xl p-6 shadow hover:bg-gray-50">
-                        <div class="font-semibold">Check photos</div>
-                        <div class="text-sm text-gray-500 mt-1">Compare each scan selfie with the registered face.</div>
-                    </a>
-                @endcan
-                @can('manage-employees')
-                    <a href="{{ route('admin.employees.index') }}" class="block bg-white rounded-xl p-6 shadow hover:bg-gray-50">
-                        <div class="font-semibold">Employees</div>
-                        <div class="text-sm text-gray-500 mt-1">Add and manage accounts and roles.</div>
-                    </a>
-                    <a href="{{ route('admin.departments.index') }}" class="block bg-white rounded-xl p-6 shadow hover:bg-gray-50">
-                        <div class="font-semibold">Departments</div>
-                    </a>
-                    <a href="{{ route('admin.schedules.index') }}" class="block bg-white rounded-xl p-6 shadow hover:bg-gray-50">
-                        <div class="font-semibold">Work schedules</div>
-                        <div class="text-sm text-gray-500 mt-1">Start, end and grace minutes.</div>
-                    </a>
-                    <a href="{{ route('admin.holidays.index') }}" class="block bg-white rounded-xl p-6 shadow hover:bg-gray-50">
-                        <div class="font-semibold">Holidays</div>
-                        <div class="text-sm text-gray-500 mt-1">Public and company holidays.</div>
-                    </a>
-                    <a href="{{ route('admin.leaves.index') }}" class="block bg-white rounded-xl p-6 shadow hover:bg-gray-50">
-                        <div class="font-semibold">Leave records</div>
-                        <div class="text-sm text-gray-500 mt-1">Record, approve, reject or cancel leave.</div>
-                    </a>
-                @endcan
-                <a href="{{ route('privacy.show') }}" class="block bg-white rounded-xl p-6 shadow hover:bg-gray-50">
-                    <div class="font-semibold">Privacy</div>
-                    <div class="text-sm text-gray-500 mt-1">What is collected, how long it is kept, download your data.</div>
-                </a>
-                @can('manage-settings')
-                    <a href="{{ route('admin.privacy.index') }}" class="block bg-white rounded-xl p-6 shadow hover:bg-gray-50">
-                        <div class="font-semibold">Privacy officer</div>
-                        <div class="text-sm text-gray-500 mt-1">Requests, legal holds, retention, who can see what.</div>
-                    </a>
-                    <a href="{{ route('admin.settings.edit') }}" class="block bg-white rounded-xl p-6 shadow hover:bg-gray-50">
-                        <div class="font-semibold">Settings</div>
-                        <div class="text-sm text-gray-500 mt-1">Check-out strictness, GPS values, windows.</div>
-                    </a>
-                    <a href="{{ route('admin.gps-calibration') }}" class="block bg-white rounded-xl p-6 shadow hover:bg-gray-50">
-                        <div class="font-semibold">GPS calibration</div>
-                        <div class="text-sm text-gray-500 mt-1">Measure GPS at the office and set radius.</div>
-                    </a>
-                    @can('view-face-data')
-                        <a href="{{ route('admin.liveness-lab') }}" class="block bg-white rounded-xl p-6 shadow hover:bg-gray-50">
-                            <div class="font-semibold">Liveness test lab</div>
-                            <div class="text-sm text-gray-500 mt-1">Compare live face, photo and screen scores.</div>
-                        </a>
-                    @endcan
-                    <a href="{{ route('admin.qr') }}" class="block bg-white rounded-xl p-6 shadow hover:bg-gray-50">
-                        <div class="font-semibold">Office QR code</div>
-                        <div class="text-sm text-gray-500 mt-1">Print once and put it at the entrance.</div>
-                    </a>
-                @endcan
-                @can('export-logs')
-                    <a href="{{ route('admin.logs.index') }}" class="block bg-white rounded-xl p-6 shadow hover:bg-gray-50">
-                        <div class="font-semibold">Logs and export</div>
-                        <div class="text-sm text-gray-500 mt-1">Every log, searchable, exportable as one workbook.</div>
-                    </a>
-                @endcan
-                @can('view-reports')
-                    <a href="{{ route('admin.reports.index') }}" class="block bg-white rounded-xl p-6 shadow hover:bg-gray-50">
-                        <div class="font-semibold">Reports</div>
-                        <div class="text-sm text-gray-500 mt-1">Attendance, late, absences, hours, verification failures.</div>
-                    </a>
-                @endcan
-                @can('correct-attendance')
-                    <a href="{{ route('admin.corrections.index') }}" class="block bg-white rounded-xl p-6 shadow hover:bg-gray-50">
-                        <div class="font-semibold">Corrections</div>
-                        <div class="text-sm text-gray-500 mt-1">Employee requests and authorised absences.</div>
-                    </a>
-                @endcan
-            </div>
+    @php
+        $user = auth()->user();
+        $grid = 'grid gap-4 sm:grid-cols-2 lg:grid-cols-3';
+        $sub = 'text-xs font-semibold uppercase tracking-wide text-gray-400 pt-2';
+        $pendingLoans = $user->can('approve-loans') ? \App\Models\LoanRequest::where('status', 'pending')->count() : 0;
+    @endphp
 
+    <div class="py-8">
+        <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
+
+            {{-- ATTENDANCE --}}
+            <x-home-section title="Attendance" subtitle="Check in and out, and your attendance record." color="indigo">
+                @can('use-attendance')
+                    <div class="{{ $grid }}">
+                        <x-home-tile primary color="indigo" :href="route('attendance.show')" title="Check in / Check out" text="Same page for morning and evening." />
+                        <x-home-tile :href="route('attendance.mine')" title="My attendance" text="This month: calendar, times and totals." />
+                        <x-home-tile :href="route('corrections.index')" title="Correction requests" text="Forgot to scan? Ask HR to fix it.">
+                            @if ($user->unreadNotifications()->count()) <span class="ml-1 px-2 rounded-full bg-indigo-600 text-white text-xs">new</span> @endif
+                        </x-home-tile>
+                    </div>
+                @endcan
+
+                @if ($user->can('view-all-attendance') || $user->can('review-attendance') || $user->can('correct-attendance') || $user->can('view-reports'))
+                    <p class="{{ $sub }}">Manage attendance</p>
+                    <div class="{{ $grid }}">
+                        @can('view-all-attendance')
+                            <x-home-tile :href="route('admin.attendance.index')" title="Attendance dashboard" text="Today's overview, all employees, charts." />
+                        @endcan
+                        @can('review-attendance')
+                            <x-home-tile :href="route('admin.review.index')" title="Review queue" text="Rejected, pending and flagged scans." />
+                        @endcan
+                        @can('view-attendance-photos')
+                            <x-home-tile :href="route('admin.photos.index')" title="Check photos" text="Compare each scan selfie with the registered face." />
+                        @endcan
+                        @can('correct-attendance')
+                            <x-home-tile :href="route('admin.corrections.index')" title="Corrections" text="Employee requests and authorised absences." />
+                        @endcan
+                        @can('view-reports')
+                            <x-home-tile :href="route('admin.reports.index')" title="Reports" text="Attendance, late, absences, hours, verification failures." />
+                        @endcan
+                    </div>
+                @endif
+            </x-home-section>
+
+            {{-- ASSET LOANS --}}
+            <x-home-section title="Asset loans" subtitle="Borrow laptops, cameras and phones." color="amber">
+                <div class="{{ $grid }}">
+                    <x-home-tile primary color="amber" :href="route('assets.index')" title="Borrow assets" text="See what is free and book up to 3 items." />
+                    <x-home-tile :href="route('loans.mine')" title="My loans" text="Return or cancel, and your borrowing history." />
+                </div>
+
+                @if ($user->can('approve-loans') || $user->can('manage-assets'))
+                    <p class="{{ $sub }}">Manage loans</p>
+                    <div class="{{ $grid }}">
+                        @can('approve-loans')
+                            <x-home-tile :href="route('admin.loan-requests.index')" title="Approve requests" text="Pending borrow requests.">
+                                @if ($pendingLoans) <span class="ml-1 px-2 rounded-full bg-amber-500 text-white text-xs">{{ $pendingLoans }} to approve</span> @endif
+                            </x-home-tile>
+                            <x-home-tile :href="route('admin.asset-dashboard')" title="Asset dashboard" text="Available, borrowed, overdue and recent loans." />
+                            <x-home-tile :href="route('admin.loans.index')" title="Loan history" text="Every loan, filters and Excel export." />
+                        @endcan
+                        @can('manage-assets')
+                            <x-home-tile :href="route('admin.assets.index')" title="Manage assets" text="Add stock, categories, CSV import." />
+                        @endcan
+                    </div>
+                @endif
+            </x-home-section>
+
+            {{-- PEOPLE (HR) --}}
+            @can('manage-employees')
+                <x-home-section title="People" subtitle="Employees, schedules, holidays and leave." color="gray">
+                    <div class="{{ $grid }}">
+                        <x-home-tile :href="route('admin.employees.index')" title="Employees" text="Add and manage accounts and roles." />
+                        <x-home-tile :href="route('admin.departments.index')" title="Departments" text="Teams employees belong to." />
+                        <x-home-tile :href="route('admin.schedules.index')" title="Work schedules" text="Start, end and grace minutes." />
+                        <x-home-tile :href="route('admin.holidays.index')" title="Holidays" text="Public and company holidays." />
+                        <x-home-tile :href="route('admin.leaves.index')" title="Leave records" text="Record, approve, reject or cancel leave." />
+                    </div>
+                </x-home-section>
+            @endcan
+
+            {{-- SETTINGS & PRIVACY --}}
+            <x-home-section title="Settings and privacy" color="gray">
+                <div class="{{ $grid }}">
+                    <x-home-tile :href="route('privacy.show')" title="Privacy" text="What is collected, how long it is kept, download your data." />
+                    @can('manage-settings')
+                        <x-home-tile :href="route('admin.privacy.index')" title="Privacy officer" text="Requests, legal holds, retention, who can see what." />
+                        <x-home-tile :href="route('admin.settings.edit')" title="Settings" text="Check-out strictness, GPS values, windows." />
+                        <x-home-tile :href="route('admin.gps-calibration')" title="GPS calibration" text="Measure GPS at the office and set radius." />
+                        @can('view-face-data')
+                            <x-home-tile :href="route('admin.liveness-lab')" title="Liveness test lab" text="Compare live face, photo and screen scores." />
+                        @endcan
+                        <x-home-tile :href="route('admin.qr')" title="Office QR code" text="Print once and put it at the entrance." />
+                    @endcan
+                    @can('export-logs')
+                        <x-home-tile :href="route('admin.logs.index')" title="Logs and export" text="Every log, searchable, exportable as one workbook." />
+                    @endcan
+                </div>
+            </x-home-section>
         </div>
     </div>
 </x-app-layout>

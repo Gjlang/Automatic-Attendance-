@@ -10,6 +10,8 @@
 
     @php
         $canPhotos = auth()->user()->can('view-attendance-photos'); // "Check photo" button
+        $canReview = auth()->user()->can('review-attendance'); // "Review: in or not?" button
+        $canChange = auth()->user()->can('correct-attendance'); // Super Admin + HR: change status
         $field = 'rounded-lg border-gray-300 text-sm';
         $cards = [
             'total' => ['Total employees', null], 'present' => ['Present', 'present'], 'late' => ['Late', 'late'],
@@ -56,6 +58,34 @@
                 </div>
             </section>
 
+            {{-- Quick dates: one click, other filters kept --}}
+            @php
+                $range = fn ($a, $b) => request()->fullUrlWithQuery(['from' => $a->toDateString(), 'to' => $b->toDateString(), 'page' => null]);
+                $quick = [
+                    'Today' => [today(), today()],
+                    'Yesterday' => [today()->subDay(), today()->subDay()],
+                    'This week' => [today()->startOfWeek(), today()],
+                    'Last 7 days' => [today()->subDays(6), today()],
+                    'This month' => [today()->startOfMonth(), today()],
+                    'Last month' => [today()->subMonthNoOverflow()->startOfMonth(), today()->subMonthNoOverflow()->endOfMonth()->startOfDay()],
+                ];
+                $single = $from->eq($to);
+            @endphp
+            <nav class="flex flex-wrap items-center gap-2 text-sm" aria-label="Quick date filter">
+                @if ($single)
+                    <a href="{{ $range($from->copy()->subDay(), $from->copy()->subDay()) }}" class="px-3 py-1.5 bg-white shadow rounded-lg" aria-label="Previous day">&larr;</a>
+                    <span class="px-2 font-medium">{{ $from->format('D d M Y') }}</span>
+                    <a href="{{ $range($from->copy()->addDay(), $from->copy()->addDay()) }}" class="px-3 py-1.5 bg-white shadow rounded-lg" aria-label="Next day">&rarr;</a>
+                @else
+                    <span class="px-2 font-medium">{{ $from->format('d M') }} – {{ $to->format('d M Y') }}</span>
+                @endif
+                @foreach ($quick as $label => [$a, $b])
+                    @php($on = $from->eq($a) && $to->eq($b))
+                    <a href="{{ $range($a, $b) }}" @class(['px-3 py-1.5 rounded-full border', 'bg-indigo-600 text-white border-indigo-600' => $on, 'bg-white text-gray-700' => ! $on])
+                       @if ($on) aria-current="true" @endif>{{ $label }}</a>
+                @endforeach
+            </nav>
+
             {{-- Filters --}}
             <form method="GET" class="bg-white shadow rounded-xl p-4 grid grid-cols-2 md:grid-cols-4 lg:grid-cols-8 gap-2 text-sm">
                 <input type="search" name="q" value="{{ $filters['q'] ?? '' }}" placeholder="Name or ID" class="{{ $field }} col-span-2" aria-label="Search name or employee ID">
@@ -65,8 +95,11 @@
                         <option value="{{ $d->id }}" @selected(($filters['department_id'] ?? null) == $d->id)>{{ $d->name }}</option>
                     @endforeach
                 </select>
-                <input type="date" name="from" value="{{ $from->toDateString() }}" class="{{ $field }}" aria-label="From date">
-                <input type="date" name="to" value="{{ $to->toDateString() }}" class="{{ $field }}" aria-label="To date">
+                {{-- Picking a date reloads at once (no need to press Filter) --}}
+                <label class="flex flex-col"><span class="text-xs text-gray-500">From</span>
+                    <input type="date" name="from" value="{{ $from->toDateString() }}" class="{{ $field }}" onchange="this.form.requestSubmit()"></label>
+                <label class="flex flex-col"><span class="text-xs text-gray-500">To</span>
+                    <input type="date" name="to" value="{{ $to->toDateString() }}" class="{{ $field }}" onchange="this.form.requestSubmit()"></label>
                 <select name="status" class="{{ $field }}" aria-label="Status">
                     <option value="">Any status</option>
                     @foreach (['present', 'late', 'absent', 'not_checked_in', 'checked_out', 'pending', 'on_leave', 'holiday', 'missing_checkout', 'off'] as $s)
@@ -132,10 +165,35 @@
                                 <td class="px-3 py-2">
                                     <span class="px-2 py-0.5 rounded-full text-xs whitespace-nowrap {{ $badge[$row['status']] ?? 'bg-gray-100' }}">{{ str_replace('_', ' ', $row['status']) }}</span>
                                 </td>
-                                <td class="px-3 py-2 whitespace-nowrap">
-                                    @if ($row['needs_review']) <span class="text-amber-600" title="Needs review">&#9873;</span><span class="sr-only">Needs review</span> @endif
-                                    @if ($row['day_id'] && $canPhotos)
-                                        <a href="{{ route('admin.days.photos', $row['day_id']) }}" class="px-2 py-1 rounded-md bg-indigo-600 text-white text-xs font-semibold whitespace-nowrap">Check photo</a>
+                                <td class="px-3 py-2 whitespace-nowrap space-y-1">
+                                    @if ($row['needs_review'] && $row['day_id'] && $canReview)
+                                        {{-- Opens this person's photos with Approve / Reject for this day --}}
+                                        <a href="{{ $canPhotos ? route('admin.days.photos', $row['day_id']) : route('admin.review.index') }}"
+                                           class="inline-block px-2 py-1 rounded-md bg-amber-500 text-white text-xs font-semibold">Review: in or not?</a>
+                                    @elseif ($row['needs_review'])
+                                        <span class="text-amber-600" title="Needs review">&#9873;</span><span class="sr-only">Needs review</span>
+                                    @elseif ($row['day_id'] && $canPhotos)
+                                        <a href="{{ route('admin.days.photos', $row['day_id']) }}" class="inline-block px-2 py-1 rounded-md bg-indigo-600 text-white text-xs font-semibold">Check photo</a>
+                                    @endif
+                                    @if ($canChange)
+                                        <div x-data="{ open: false }">
+                                            <button type="button" @click="open = !open" class="px-2 py-1 rounded-md border text-xs">Change status</button>
+                                            {{-- Inline, not a popover: the table box scrolls sideways and would clip it --}}
+                                            <form x-show="open" x-cloak data-status-form method="POST" action="{{ route('admin.attendance.status') }}"
+                                                  class="mt-1 w-60 bg-gray-50 border rounded-xl p-3 space-y-2 text-left">
+                                                @csrf
+                                                <input type="hidden" name="user_id" value="{{ $row['user_id'] }}">
+                                                <input type="hidden" name="work_date" value="{{ $row['date'] }}">
+                                                <div class="text-xs text-gray-500">{{ $row['name'] }} · {{ $row['date'] }}</div>
+                                                <select name="status" class="{{ $field }} w-full" aria-label="New status">
+                                                    @foreach (\App\Services\CorrectionService::MANUAL_STATUSES as $s)
+                                                        <option value="{{ $s }}" @selected($row['status'] === $s)>{{ str_replace('_', ' ', $s) }}</option>
+                                                    @endforeach
+                                                </select>
+                                                <input name="reason" required minlength="3" placeholder="Reason (required)" class="{{ $field }} w-full" aria-label="Reason">
+                                                <button class="w-full px-3 py-2 bg-indigo-600 text-white rounded-lg text-sm">Save</button>
+                                            </form>
+                                        </div>
                                     @endif
                                 </td>
                             </tr>
@@ -160,6 +218,8 @@
         setInterval(async () => {
             const box = document.getElementById('attendance-table');
             if (!box || box.dataset.live !== '1' || document.activeElement?.closest('form')) return;
+            // An open status form would be wiped by the swap.
+            if ([...box.querySelectorAll('form[data-status-form]')].some(f => f.offsetParent !== null)) return;
             try {
                 const r = await fetch(location.href, { headers: { Accept: 'text/html' } });
                 if (!r.ok) return;

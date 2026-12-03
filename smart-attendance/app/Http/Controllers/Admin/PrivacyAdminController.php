@@ -28,6 +28,8 @@ class PrivacyAdminController extends Controller
         'manage-settings' => 'Settings, office location, QR code, privacy officer tools',
         'manage-employees' => 'Employees, departments, schedules, holidays, leave, face reset',
         'view-reports' => 'Reports and report export',
+        'approve-loans' => 'Asset loans: approve / reject requests, return for others, loan history, asset dashboard',
+        'manage-assets' => 'Asset loans: assets, categories, CSV import',
     ];
 
     public function index(Request $request, RetentionService $retention)

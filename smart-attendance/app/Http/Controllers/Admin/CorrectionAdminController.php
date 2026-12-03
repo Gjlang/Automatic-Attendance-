@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Services\ActivityLogger;
 use App\Services\CorrectionService;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
 
@@ -93,6 +94,22 @@ class CorrectionAdminController extends Controller
         $service->apply($day->user, $day->work_date, $data['check_in'] ?? null, $data['check_out'] ?? null, $data['reason']);
 
         return back()->with('status', 'Record corrected. The old values are kept in the history.');
+    }
+
+    /** Super Admin / HR: change any employee's status for a date, from the dashboard row or the day page. */
+    public function status(Request $request, CorrectionService $service)
+    {
+        $this->allow($request);
+        $data = $request->validate([
+            'user_id' => ['required', 'exists:users,id'],
+            'work_date' => ['required', 'date_format:Y-m-d'],
+            'status' => ['required', Rule::in(CorrectionService::MANUAL_STATUSES)],
+            'reason' => ['required', 'string', 'min:3', 'max:1000'],
+        ]);
+
+        $service->setStatus(User::findOrFail($data['user_id']), Carbon::parse($data['work_date']), $data['status'], $data['reason']);
+
+        return back()->with('status', 'Status changed to '.str_replace('_', ' ', $data['status']).'. The change is in the history.');
     }
 
     private function allow(Request $request): void

@@ -243,6 +243,35 @@ lockouts, account creation, role changes and device revocations.
 
 **Queue worker needed** for exports and face re-checks: `php artisan queue:work` (supervisor in production).
 
+## Asset loans (laptops, cameras, phones)
+
+Staff borrow company assets, an approver approves, admins manage stock. Same login as attendance.
+
+**Who can do what** (Spatie permissions, see Admin > Access matrix):
+- Every employee (all roles): browse `/assets`, borrow at `/borrow` (1 to 3 items), return or cancel at `/my-loans`, and use attendance.
+- Super Admin and HR Admin approve and manage (permissions `approve-loans` + `manage-assets`): `/admin/loan-requests`,
+  `/admin/loans` (history, filters, Excel/CSV export), `/admin/asset-dashboard`, return on behalf of staff,
+  `/admin/assets` (add, edit, deactivate, delete, CSV import), `/admin/categories`. There is no separate approver role.
+
+**Rules** (all in `app/Services/LoanService.php`):
+- Max items held at the same time: `MAX_ITEMS_PER_USER` in `.env` (default 3, `config/loans.php`). Counted per day over pending + approved loans.
+- An asset can't be booked twice for overlapping dates. An overdue item blocks new bookings until it is returned.
+  The check runs in a transaction with row locks, and again when approving.
+- Assets with loan history are deactivated, never deleted.
+
+**Setup**
+1. `php artisan migrate --seed` creates the tables, the 19 starting assets (`database/seeders/data/assets.csv`) and,
+   outside production, `staff@example.test` (Employee) for testing.
+   On an existing install: `php artisan migrate` then `php artisan db:seed --class=RolePermissionSeeder` and `php artisan db:seed --class=AssetSeeder`.
+2. Mail: set `MAIL_MAILER`, `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM_ADDRESS` in `.env`.
+3. Emails are queued (`QUEUE_CONNECTION=database`). Either run `php artisan queue:work` (Supervisor on a VPS), or rely on the
+   per-minute cron below, which also works the queue on cPanel.
+4. Cron (once per minute): `* * * * * cd /path/to/app && php artisan schedule:run >> /dev/null 2>&1`.
+   `loans:remind` runs daily at 09:00 Asia/Kuala_Lumpur: due-tomorrow, due-today and overdue reminders (one per loan per day),
+   then one overdue digest to approvers. Run it by hand with `php artisan loans:remind`.
+
+Tests: `php artisan test --filter=AssetLoanTest`.
+
 ## On-site GPS test (do this before go-live)
 
 Use the phones employees really use (at least one iPhone and one Android). Wi-Fi on, Location "precise" on.
