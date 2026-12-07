@@ -335,3 +335,17 @@ No Docker or Python needed: face recognition runs in the employee's browser (`FA
        * * * * * cd /home/USER/smart-attendance && php artisan schedule:run >> /dev/null 2>&1
 
 8. **Backups**: copy `database/database.sqlite` and `storage/app/private` somewhere else daily (cPanel Backup or `scripts/backup.sh`).
+9. **SQLite tuning (recommended)**: app, sessions, cache and queue share one SQLite file, so busy mornings can hit
+   "database is locked". Add to `.env`, then `php artisan config:cache`:
+
+       DB_JOURNAL_MODE=WAL      # readers no longer block the writer
+       DB_BUSY_TIMEOUT=5000     # wait up to 5 s for a lock instead of failing at once
+       DB_SYNCHRONOUS=NORMAL    # optional; safe with WAL, faster writes
+
+   Unset (the default) keeps SQLite's own behaviour. WAL needs a local disk (not NFS) and creates
+   `database.sqlite-wal` / `-shm` next to the database: back up all three files together, or run
+   `sqlite3 database.sqlite ".backup copy.sqlite"`. To undo: remove the lines, `config:cache`, then
+   `sqlite3 database/database.sqlite "PRAGMA journal_mode=DELETE;"` (WAL mode is stored in the file).
+10. **Old logs**: `php artisan logs:scrub` reports embedding vectors left in `storage/logs` by older versions
+    (counts only). `--apply` keeps a `.bak` copy of each changed file and redacts the original; delete the `.bak`
+    files once checked, since they still hold the leaked data.
