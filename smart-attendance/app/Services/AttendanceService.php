@@ -354,6 +354,15 @@ class AttendanceService
                 ->delay(now()->addSeconds((int) config('attendance.face.retry_delay_seconds')));
         }
 
+        // HR alert (off unless notifications_enabled). The scan is already saved: an alert problem must never fail it.
+        if (! empty($result['attempt_id'])) {
+            try {
+                app(AttendanceAlertService::class)->attemptFinished($result['attempt_id']);
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        }
+
         return $result;
     }
 

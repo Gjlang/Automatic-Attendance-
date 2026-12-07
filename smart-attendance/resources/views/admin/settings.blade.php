@@ -184,6 +184,37 @@
                     <input type="checkbox" name="breaks_enabled" value="1" @checked($values['breaks_enabled'])> Record breaks (adds Start break / End break to the attendance page; break time is subtracted from worked hours)
                 </label>
 
+                <div class="border-t pt-5">
+                    <h3 class="font-semibold">HR notifications</h3>
+                    <p class="text-sm text-gray-500">Tell HR when a scan ends pending or rejected. The message has only name, employee ID,
+                        date, time, status and a link to the review queue: never photos, scores or locations.
+                        Mail must be set up (MAIL_MAILER in .env).</p>
+                    <label class="flex items-center gap-2 text-sm mt-3">
+                        <input type="checkbox" name="notifications_enabled" value="1" @checked($values['notifications_enabled'])> Send HR notifications
+                    </label>
+                    <div class="grid sm:grid-cols-3 gap-4 mt-3">
+                        <div>
+                            <label class="text-sm font-medium">When</label>
+                            <select name="notifications_mode" class="{{ $field }}">
+                                <option value="instant" @selected($values['notifications_mode'] === 'instant')>Right away</option>
+                                <option value="daily_digest" @selected($values['notifications_mode'] === 'daily_digest')>One digest a day ({{ config('attendance.notifications.digest_at') }})</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="text-sm font-medium">Send to (active members of)</label>
+                            <select name="notifications_recipient_role" class="{{ $field }}">
+                                @foreach ($reviewerRoles as $role)
+                                    <option value="{{ $role }}" @selected($values['notifications_recipient_role'] === $role)>{{ $role }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div>
+                            <label class="text-sm font-medium">Max per employee per day</label>
+                            <input type="number" name="notifications_max_per_employee_per_day" value="{{ $values['notifications_max_per_employee_per_day'] }}" class="{{ $field }}">
+                        </div>
+                    </div>
+                </div>
+
                 <div>
                     <label class="text-sm font-medium">Reason for change (saved in the audit log)</label>
                     <input name="reason" class="{{ $field }}" required>

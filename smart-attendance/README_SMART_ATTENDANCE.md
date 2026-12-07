@@ -243,6 +243,23 @@ lockouts, account creation, role changes and device revocations.
 
 **Queue worker needed** for exports and face re-checks: `php artisan queue:work` (supervisor in production).
 
+## HR notifications (off by default)
+
+Admin > Settings > **HR notifications** tells HR when a scan ends **pending** (face unclear, face service down, face
+not registered, GPS / camera unavailable) or **rejected** (face mismatch, GPS invalid, liveness failed).
+
+- **Right away**: one message per scan, sent from the queue. Scans pending only because the face service was down
+  are re-checked first; HR hears about them after 10 minutes only if they are still pending.
+- **One digest a day**: `attendance:alert-digest` runs at `NOTIFY_DIGEST_AT` (default 17:30) with the day's scans.
+- **Send to**: active members of one role that has `review-attendance` (default HR Admin).
+- **Max per employee per day** (default 1): more scans of the same person that day are not sent (still in the queue).
+- Messages hold only name, employee ID, date, time, status and a link to the review queue. Never photos, templates,
+  scores or coordinates. A notification problem never affects the scan (it is saved first, delivery is queued).
+- Channels: `NOTIFY_CHANNELS=mail` (comma list; `database` stores them in-app too). Mail needs `MAIL_MAILER=smtp`.
+  A WhatsApp / SMS provider can be added later as a notification channel class: see
+  `app/Notifications/Contracts/TextMessage.php`. No provider or credentials are built in.
+- Reviewers see a count of scans waiting for review next to **Review** in the top bar and on the dashboard tile.
+
 ## Asset loans (laptops, cameras, phones)
 
 Staff borrow company assets, an approver approves, admins manage stock. Same login as attendance.

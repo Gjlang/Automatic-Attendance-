@@ -15,6 +15,15 @@
                     <x-nav-link :href="route('dashboard')" :active="request()->routeIs('dashboard')">
                         {{ __('Dashboard') }}
                     </x-nav-link>
+                    @can('review-attendance')
+                        @php($reviewWaiting = app(\App\Services\ReviewService::class)->waitingCount())
+                        <x-nav-link :href="route('admin.review.index')" :active="request()->routeIs('admin.review.*')">
+                            {{ __('Review') }}
+                            @if ($reviewWaiting)
+                                <span class="ms-1 inline-flex items-center justify-center min-w-5 px-1.5 rounded-full bg-amber-500 text-white text-xs" aria-label="{{ $reviewWaiting }} waiting for review" data-testid="review-badge">{{ $reviewWaiting }}</span>
+                            @endif
+                        </x-nav-link>
+                    @endcan
                 </div>
             </div>
 
@@ -70,6 +79,11 @@
             <x-responsive-nav-link :href="route('dashboard')" :active="request()->routeIs('dashboard')">
                 {{ __('Dashboard') }}
             </x-responsive-nav-link>
+            @can('review-attendance')
+                <x-responsive-nav-link :href="route('admin.review.index')" :active="request()->routeIs('admin.review.*')">
+                    {{ __('Review') }}@if ($reviewWaiting ?? 0) ({{ $reviewWaiting }})@endif
+                </x-responsive-nav-link>
+            @endcan
         </div>
 
         <!-- Responsive Settings Options -->

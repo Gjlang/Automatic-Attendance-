@@ -32,7 +32,12 @@
                             <x-home-tile :href="route('admin.attendance.index')" title="Attendance dashboard" text="Today's overview, all employees, charts." />
                         @endcan
                         @can('review-attendance')
-                            <x-home-tile :href="route('admin.review.index')" title="Review queue" text="Rejected, pending and flagged scans." />
+                            <x-home-tile :href="route('admin.review.index')" title="Review queue" text="Rejected, pending and flagged scans.">
+                                @php($waiting = app(\App\Services\ReviewService::class)->waitingCount())
+                                @if ($waiting)
+                                    <span class="ms-1 inline-flex items-center justify-center min-w-6 px-2 rounded-full bg-amber-500 text-white text-xs" aria-label="{{ $waiting }} waiting for review">{{ $waiting }}</span>
+                                @endif
+                            </x-home-tile>
                         @endcan
                         @can('view-attendance-photos')
                             <x-home-tile :href="route('admin.photos.index')" title="Check photos" text="Compare each scan selfie with the registered face." />
