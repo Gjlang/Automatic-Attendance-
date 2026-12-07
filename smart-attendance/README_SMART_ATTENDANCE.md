@@ -260,6 +260,22 @@ not registered, GPS / camera unavailable) or **rejected** (face mismatch, GPS in
   `app/Notifications/Contracts/TextMessage.php`. No provider or credentials are built in.
 - Reviewers see a count of scans waiting for review next to **Review** in the top bar and on the dashboard tile.
 
+## Appeals (off by default)
+
+Admin > Settings > **Appeals** lets employees appeal a **pending or rejected scan** from **My attendance**: each such
+scan shows "Appeal check-in at 08:55 (rejected face mismatch)" with a short reason box (5-1000 characters).
+
+- Same rules as correction requests: one pending request per date, within `corrections.max_days_back` (31 days),
+  every step in the audit log. Only the employee's own scans; verified or already-approved scans cannot be appealed.
+- Appeals are correction requests (`requested_change = {"type":"appeal"}`, `attendance_record_id` = the scan), so they
+  appear in **Admin > Corrections** with links to the day history and (for photo viewers) the photo comparison.
+- **Approve**: if the scan is still in the review queue it is approved there (ReviewService); if HR had already
+  rejected it, a correction at the scan's own time is added (old record superseded, day recalculated).
+  **Reject**: needs a note; the scan itself is left as it was.
+- The employee is told the decision in the app (database notification, "new" on the Correction requests tile) and
+  by email when their address is valid. Messages and screens show date, scan type, time, decision and HR's comment
+  only: never scores, photos or locations. A mail problem never fails HR's decision.
+
 ## Asset loans (laptops, cameras, phones)
 
 Staff borrow company assets, an approver approves, admins manage stock. Same login as attendance.

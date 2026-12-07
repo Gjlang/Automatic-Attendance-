@@ -5,10 +5,13 @@ namespace App\Services;
 use App\Models\AttendanceDay;
 use App\Models\AttendanceRecord;
 use App\Models\CorrectionRequest;
+use App\Models\Setting;
 use App\Models\User;
+use App\Notifications\AppealDecided;
 use App\Notifications\CorrectionDecided;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -25,9 +28,7 @@ class CorrectionService
     public function submit(User $user, array $data, ?UploadedFile $attachment): CorrectionRequest
     {
         $date = Carbon::parse($data['work_date']);
-        if (CorrectionRequest::where('user_id', $user->id)->whereDate('work_date', $date)->where('status', 'pending')->exists()) {
-            throw ValidationException::withMessages(['work_date' => 'You already have a pending request for this date.']);
-        }
+        $this->ensureNoPendingRequest($user, $date);
 
         $request = CorrectionRequest::create([
             'user_id' => $user->id,
@@ -43,25 +44,129 @@ class CorrectionService
         return $request;
     }
 
+    /**
+     * Employee appeal of one of their own pending / rejected scans (setting appeals_enabled, default OFF).
+     * Same rules as a correction request: one pending request per date, max_days_back window, audited.
+     */
+    public function submitAppeal(User $user, AttendanceRecord $record, string $reason): CorrectionRequest
+    {
+        if (! Setting::get('appeals_enabled')) {
+            throw ValidationException::withMessages(['reason' => 'Appeals are not available.']);
+        }
+        if ((int) $record->user_id !== (int) $user->id || ! $this->appealable($user)->contains('id', $record->id)) {
+            throw ValidationException::withMessages(['reason' => 'This scan cannot be appealed (too old, already decided, or not yours).']);
+        }
+        $date = $record->day->work_date;
+        $this->ensureNoPendingRequest($user, $date);
+
+        $request = CorrectionRequest::create([
+            'user_id' => $user->id,
+            'attendance_record_id' => $record->id,
+            'work_date' => $date->toDateString(),
+            'requested_change' => ['type' => 'appeal'],
+            'reason' => $reason,
+        ]);
+
+        ActivityLogger::audit('correction.appeal_requested', $request, null,
+            ['work_date' => $date->toDateString(), 'attendance_record_id' => $record->id, 'attempt_id' => $record->attempt_id], $reason);
+
+        return $request;
+    }
+
+    /**
+     * The user's scans that may be appealed: from a real scan (has an attempt) that ended pending or rejected, not
+     * replaced by a later correction, not already approved, inside the corrections window.
+     *
+     * @return Collection<int, AttendanceRecord>
+     */
+    public function appealable(User $user, ?Carbon $from = null, ?Carbon $to = null): Collection
+    {
+        $earliest = today()->subDays((int) config('attendance.corrections.max_days_back'));
+        $from = $from && $from->gt($earliest) ? $from : $earliest;
+
+        return AttendanceRecord::with(['attempt', 'day'])
+            ->where('user_id', $user->id)
+            ->whereNotNull('attempt_id')
+            ->whereNull('superseded_at')
+            ->where(fn ($q) => $q->whereNull('review_decision')->orWhere('review_decision', '!=', 'approved'))
+            ->whereHas('attempt', fn ($q) => $q->where(fn ($a) => $a->where('final_result', 'like', 'pending%')->orWhere('final_result', 'like', 'rejected%')))
+            ->whereHas('day', fn ($q) => $q->whereDate('work_date', '>=', $from)->when($to, fn ($d) => $d->whereDate('work_date', '<=', $to)))
+            ->orderBy('server_time')
+            ->get();
+    }
+
     public function approve(CorrectionRequest $request, string $decisionReason, User $actor): void
     {
         $this->ensurePending($request);
 
         DB::transaction(function () use ($request, $decisionReason, $actor) {
-            $change = $request->requested_change;
-            $this->apply($request->user, $request->work_date, $change['check_in'] ?? null, $change['check_out'] ?? null,
-                'Correction request #'.$request->id.': '.$decisionReason, $request);
+            if ($request->isAppeal()) {
+                $this->acceptAppealedScan($request, $decisionReason, $actor);
+            } else {
+                $change = $request->requested_change;
+                $this->apply($request->user, $request->work_date, $change['check_in'] ?? null, $change['check_out'] ?? null,
+                    'Correction request #'.$request->id.': '.$decisionReason, $request);
+            }
             $this->decide($request, 'approved', $decisionReason, $actor);
         });
 
-        $request->user->notify(new CorrectionDecided($request->fresh()));
+        $this->notifyDecision($request->fresh());
     }
 
     public function reject(CorrectionRequest $request, string $decisionReason, User $actor): void
     {
         $this->ensurePending($request);
         DB::transaction(fn () => $this->decide($request, 'rejected', $decisionReason, $actor));
-        $request->user->notify(new CorrectionDecided($request->fresh()));
+        $this->notifyDecision($request->fresh());
+    }
+
+    /**
+     * Approving an appeal accepts the scan at its own time through the existing paths: the review decision when the
+     * scan is still waiting for review, otherwise a correction at the scan's time (old record superseded, day recalculated).
+     */
+    private function acceptAppealedScan(CorrectionRequest $request, string $decisionReason, User $actor): void
+    {
+        $record = $request->record;
+        if (! $record || $record->superseded_at) {
+            throw ValidationException::withMessages(['decision_reason' => 'This scan was changed by another correction meanwhile. Reject the appeal or correct the day directly.']);
+        }
+        $why = 'Appeal #'.$request->id.': '.$decisionReason;
+
+        if ($record->needs_review && ! $record->reviewed_at) {
+            app(ReviewService::class)->approve($record, $why, $actor);
+
+            return;
+        }
+
+        $time = $record->server_time->format('H:i');
+        $this->apply($request->user, $record->day->work_date, $record->type === 'in' ? $time : null, $record->type === 'out' ? $time : null, $why, $request);
+    }
+
+    /** The decision is saved first; a notification problem is reported, never shown to HR as a failed decision. */
+    private function notifyDecision(CorrectionRequest $request): void
+    {
+        try {
+            $request->user->notify($request->isAppeal() ? new AppealDecided([
+                'correction_request_id' => $request->id,
+                'work_date' => $request->work_date->toDateString(),
+                'scan' => $request->record?->type === 'out' ? 'check-out' : 'check-in',
+                'time' => $request->record?->server_time?->format('H:i') ?? '',
+                'status' => $request->status,
+                'decision_reason' => $request->decision_reason,
+            ]) : new CorrectionDecided($request));
+        } catch (\Throwable $e) {
+            if (! $request->isAppeal()) {
+                throw $e; // corrections keep their existing behaviour
+            }
+            report($e);
+        }
+    }
+
+    private function ensureNoPendingRequest(User $user, Carbon $date): void
+    {
+        if (CorrectionRequest::where('user_id', $user->id)->whereDate('work_date', $date)->where('status', 'pending')->exists()) {
+            throw ValidationException::withMessages(['work_date' => 'You already have a pending request for this date.']);
+        }
     }
 
     private function decide(CorrectionRequest $request, string $status, string $reason, User $actor): void

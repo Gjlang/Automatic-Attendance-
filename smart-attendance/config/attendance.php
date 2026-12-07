@@ -126,6 +126,9 @@ return [
         'notifications_recipient_role' => 'HR Admin',  // role whose active members (with review-attendance) are told
         'notifications_max_per_employee_per_day' => 1, // more alerts for the same person and day are not sent
 
+        // Employees may appeal a pending / rejected scan from My attendance (same window as corrections). OFF by default.
+        'appeals_enabled' => false,
+
         // Retention in days (Phase 8). Placeholders: agree the real periods with legal / HR (see docs/retention-table.md).
         'retention_selfie_days' => 90,               // daily attendance selfies and burst frames (files)
         'retention_gps_days' => 180,                 // raw GPS readings

@@ -22,7 +22,7 @@ class CorrectionAdminController extends Controller
         $this->allow($request);
 
         return view('admin.corrections.index', [
-            'pending' => CorrectionRequest::with('user.department')->where('status', 'pending')->oldest()->paginate(25),
+            'pending' => CorrectionRequest::with(['user.department', 'record.attempt'])->where('status', 'pending')->oldest()->paginate(25),
             'decided' => CorrectionRequest::with(['user', 'decider'])->where('status', '!=', 'pending')->latest('decided_at')->limit(10)->get(),
             'employees' => User::where('status', 'active')->orderBy('name')->get(['id', 'name', 'employee_id']),
         ]);

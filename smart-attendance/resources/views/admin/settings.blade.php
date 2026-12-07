@@ -215,6 +215,15 @@
                     </div>
                 </div>
 
+                <div class="border-t pt-5">
+                    <h3 class="font-semibold">Appeals</h3>
+                    <label class="flex items-center gap-2 text-sm mt-2">
+                        <input type="checkbox" name="appeals_enabled" value="1" @checked($values['appeals_enabled'])>
+                        Employees may appeal a pending or rejected scan from My attendance (within {{ config('attendance.corrections.max_days_back') }} days;
+                        appeals appear in Corrections, the employee is told the decision in the app and by email)
+                    </label>
+                </div>
+
                 <div>
                     <label class="text-sm font-medium">Reason for change (saved in the audit log)</label>
                     <input name="reason" class="{{ $field }}" required>
