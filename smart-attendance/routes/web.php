@@ -16,6 +16,7 @@ use App\Http\Controllers\Admin\LivenessLabController;
 use App\Http\Controllers\Admin\LoanController as AdminLoanController;
 use App\Http\Controllers\Admin\LoanRequestController;
 use App\Http\Controllers\Admin\LogController;
+use App\Http\Controllers\Admin\PayrollController;
 use App\Http\Controllers\Admin\PrivacyAdminController;
 use App\Http\Controllers\Admin\QrController;
 use App\Http\Controllers\Admin\ReportController;
@@ -144,6 +145,10 @@ Route::middleware('auth')->group(function () {
             ->whereIn('action', ['approve', 'reject', 'cancel'])->name('leaves.transition');
         Route::post('leave-types', [LeaveController::class, 'storeType'])->name('leave-types.store');
         Route::post('leave-types/{type}/toggle', [LeaveController::class, 'toggleType'])->name('leave-types.toggle');
+        Route::get('payroll', [PayrollController::class, 'index'])->name('payroll.index');
+        Route::get('payroll/export', [PayrollController::class, 'export'])->middleware('throttle:20,1')->name('payroll.export');
+        Route::post('payroll/lock', [PayrollController::class, 'lock'])->name('payroll.lock');
+        Route::post('payroll/unlock', [PayrollController::class, 'unlock'])->name('payroll.unlock');
 
         // Phase 1 audit viewer now lives in the Logs section.
         Route::get('audit-logs', fn () => redirect('/admin/logs/audit'))->name('audit-logs.index');

@@ -132,6 +132,11 @@ return [
         // Employees may request their own leave at /my-leave; HR approves on Leave records. OFF by default.
         'leave_requests_enabled' => false,
 
+        // Payroll export (Admin > Payroll). Figures only: the multiplier is passed on, no pay is calculated.
+        'payroll_period_start_day' => 1,               // 1-28: a pay period runs from this day to the day before it next month
+        'payroll_overtime_threshold_minutes' => 480,   // worked minutes per day above this count as overtime
+        'payroll_overtime_multiplier' => 1.5,          // exported as-is for the payroll system
+
         // Retention in days (Phase 8). Placeholders: agree the real periods with legal / HR (see docs/retention-table.md).
         'retention_selfie_days' => 90,               // daily attendance selfies and burst frames (files)
         'retention_gps_days' => 180,                 // raw GPS readings

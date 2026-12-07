@@ -232,6 +232,25 @@
                     </label>
                 </div>
 
+                <div class="border-t pt-5">
+                    <h3 class="font-semibold">Payroll</h3>
+                    <div class="grid sm:grid-cols-3 gap-4 mt-2">
+                        <div>
+                            <label class="text-sm font-medium">Pay period starts on day (1-28)</label>
+                            <input type="number" name="payroll_period_start_day" min="1" max="28" value="{{ $values['payroll_period_start_day'] }}" class="{{ $field }}">
+                        </div>
+                        <div>
+                            <label class="text-sm font-medium">Overtime after (minutes per day)</label>
+                            <input type="number" name="payroll_overtime_threshold_minutes" min="0" max="1440" value="{{ $values['payroll_overtime_threshold_minutes'] }}" class="{{ $field }}">
+                        </div>
+                        <div>
+                            <label class="text-sm font-medium">Overtime multiplier (exported only)</label>
+                            <input type="number" step="0.05" name="payroll_overtime_multiplier" min="1" max="5" value="{{ $values['payroll_overtime_multiplier'] }}" class="{{ $field }}">
+                        </div>
+                    </div>
+                    <p class="text-xs text-gray-500 mt-1">Change the start day only between pay periods; periods that are already locked keep their dates.</p>
+                </div>
+
                 <div>
                     <label class="text-sm font-medium">Reason for change (saved in the audit log)</label>
                     <input name="reason" class="{{ $field }}" required>

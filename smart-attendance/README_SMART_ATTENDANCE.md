@@ -290,6 +290,13 @@ scan shows "Appeal check-in at 08:55 (rejected face mismatch)" with a short reas
   `day_status` close-day would write (plus open days that would become `missing_checkout`). It writes nothing and
   adds no audit entry. Nothing is backfilled automatically: past dates change only if you run close-day for them.
 
+## Payroll export
+
+Admin > **Payroll export** (HR Admin / Super Admin): per employee per pay period, days worked, late count and minutes,
+absences, approved leave (by type), hours and overtime, as CSV or Excel. **Lock period** freezes the figures (who / when
+recorded); unlocking needs a reason. Pay period start day and overtime threshold / multiplier are in Settings > Payroll;
+no pay is calculated. Column layout, definitions and open questions: [docs/payroll-export.md](docs/payroll-export.md).
+
 ## Asset loans (laptops, cameras, phones)
 
 Staff borrow company assets, an approver approves, admins manage stock. Same login as attendance.

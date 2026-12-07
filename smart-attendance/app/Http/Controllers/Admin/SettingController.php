@@ -41,6 +41,9 @@ class SettingController extends Controller
             'notifications_mode' => ['sometimes', 'required', 'in:instant,daily_digest'],
             'notifications_recipient_role' => ['sometimes', 'required', 'string', \Illuminate\Validation\Rule::in($this->reviewerRoles())],
             'notifications_max_per_employee_per_day' => ['sometimes', 'required', 'integer', 'min:1', 'max:20'],
+            'payroll_period_start_day' => ['sometimes', 'required', 'integer', 'min:1', 'max:28'],
+            'payroll_overtime_threshold_minutes' => ['sometimes', 'required', 'integer', 'min:0', 'max:1440'],
+            'payroll_overtime_multiplier' => ['sometimes', 'required', 'numeric', 'min:1', 'max:5'],
         ];
     }
 

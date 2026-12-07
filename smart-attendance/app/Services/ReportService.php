@@ -61,7 +61,7 @@ class ReportService
         return array_filter($f, fn ($v) => $v !== null && $v !== '');
     }
 
-    private function days(array $f): Collection
+    public function days(array $f): Collection
     {
         return AttendanceDay::with(['user.department', 'checkIn', 'checkOut'])
             ->whereBetween('work_date', [$f['from'], $f['to'].' 23:59:59'])
@@ -126,13 +126,10 @@ class ReportService
 
     private function late(array $f): array
     {
-        $schedules = [];
         $days = $this->days(['status' => 'late'] + $f)->filter(fn ($d) => $d->checkIn);
-        $rows = $days->map(function ($d) use (&$schedules) {
-            $key = $d->user_id.'|'.$d->work_date->toDateString();
-            $schedules[$key] ??= $d->user?->schedule($d->work_date);
-            $start = $schedules[$key]?->shiftOn($d->work_date)['start'];
-            $minutes = $start ? max(0, (int) $start->diffInMinutes($d->checkIn->server_time, false)) : null;
+        $rows = $days->map(function ($d) {
+            $start = $this->shiftStart($d);
+            $minutes = $this->lateMinutes($d, $start);
 
             return [$d->work_date->toDateString(), $d->user?->name, $d->user?->department?->name,
                 $start?->format('H:i'), $d->checkIn->server_time->format('H:i'), $minutes];
@@ -144,6 +141,20 @@ class ReportService
             'totals' => ['Late arrivals' => $rows->count(), 'Total minutes late' => (int) $rows->sum(5),
                 'Average minutes late' => $rows->count() ? round($rows->avg(5), 1) : 0],
         ];
+    }
+
+    /** Scheduled start of the shift this day belongs to (null without a schedule). */
+    public function shiftStart(AttendanceDay $d): ?Carbon
+    {
+        return $d->user?->schedule($d->work_date)?->shiftOn($d->work_date)['start'];
+    }
+
+    /** Minutes between the scheduled start and the check-in (the Late report's definition). */
+    public function lateMinutes(AttendanceDay $d, ?Carbon $start = null): ?int
+    {
+        $start ??= $this->shiftStart($d);
+
+        return $start && $d->checkIn ? max(0, (int) $start->diffInMinutes($d->checkIn->server_time, false)) : null;
     }
 
     private function absences(array $f): array

@@ -51,6 +51,9 @@
                         @can('view-reports')
                             <x-home-tile :href="route('admin.reports.index')" title="Reports" text="Attendance, late, absences, hours, verification failures." />
                         @endcan
+                        @can('manage-employees')
+                            <x-home-tile :href="route('admin.payroll.index')" title="Payroll export" text="Per pay period: days, late, absences, leave, hours, overtime. Lock when final." />
+                        @endcan
                     </div>
                 @endif
             </x-home-section>
