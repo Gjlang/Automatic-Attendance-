@@ -224,6 +224,14 @@
                     </label>
                 </div>
 
+                <div class="border-t pt-5">
+                    <h3 class="font-semibold">Leave requests</h3>
+                    <label class="flex items-center gap-2 text-sm mt-2">
+                        <input type="checkbox" name="leave_requests_enabled" value="1" @checked($values['leave_requests_enabled'])>
+                        Employees may request their own leave from My leave (HR approves or rejects it on Leave records)
+                    </label>
+                </div>
+
                 <div>
                     <label class="text-sm font-medium">Reason for change (saved in the audit log)</label>
                     <input name="reason" class="{{ $field }}" required>

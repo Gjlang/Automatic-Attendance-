@@ -62,6 +62,7 @@ class SettingController extends Controller
         $values['breaks_enabled'] = (bool) Setting::get('breaks_enabled');
         $values['notifications_enabled'] = (bool) Setting::get('notifications_enabled');
         $values['appeals_enabled'] = (bool) Setting::get('appeals_enabled');
+        $values['leave_requests_enabled'] = (bool) Setting::get('leave_requests_enabled');
 
         return view('admin.settings', [
             'values' => $values,
@@ -80,6 +81,7 @@ class SettingController extends Controller
         $data['breaks_enabled'] = $request->boolean('breaks_enabled');
         $data['notifications_enabled'] = $request->boolean('notifications_enabled');
         $data['appeals_enabled'] = $request->boolean('appeals_enabled');
+        $data['leave_requests_enabled'] = $request->boolean('leave_requests_enabled');
         $reason = $data['reason'];
         unset($data['reason']);
 

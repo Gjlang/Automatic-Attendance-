@@ -129,6 +129,9 @@ return [
         // Employees may appeal a pending / rejected scan from My attendance (same window as corrections). OFF by default.
         'appeals_enabled' => false,
 
+        // Employees may request their own leave at /my-leave; HR approves on Leave records. OFF by default.
+        'leave_requests_enabled' => false,
+
         // Retention in days (Phase 8). Placeholders: agree the real periods with legal / HR (see docs/retention-table.md).
         'retention_selfie_days' => 90,               // daily attendance selfies and burst frames (files)
         'retention_gps_days' => 180,                 // raw GPS readings

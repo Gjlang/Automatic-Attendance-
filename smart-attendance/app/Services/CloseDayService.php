@@ -9,6 +9,7 @@ use App\Models\Leave;
 use App\Models\User;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 
 /**
  * Nightly close of a work date (attendance:close-day).
@@ -31,6 +32,44 @@ class CloseDayService
     public function close(CarbonInterface $date): array
     {
         $date = Carbon::parse($date->toDateString());
+        [$rows, $counts] = $this->plan($date);
+
+        foreach ($rows as $row) {
+            AttendanceDay::create([
+                'user_id' => $row['user']->id,
+                'work_date' => $date,
+                'opened_at' => null,
+                'expected_end_at' => $row['expected_end_at'],
+                'status' => 'no_scan',
+                'day_status' => $row['day_status'],
+            ]);
+        }
+
+        $counts['missing_checkout'] = $this->attendance->closeStaleDays();
+
+        ActivityLogger::audit('attendance.close_day', null, null, $counts + ['date' => $date->toDateString()], 'Nightly close-day run');
+
+        return $counts;
+    }
+
+    /**
+     * What close() would do right now, without writing anything (no rows, no audit).
+     *
+     * @return array{counts: array<string,int>, rows: list<array{user: User, day_status: string, expected_end_at: Carbon}>, missing_checkout: Collection<int, AttendanceDay>}
+     */
+    public function preview(CarbonInterface $date): array
+    {
+        [$rows, $counts] = $this->plan(Carbon::parse($date->toDateString()));
+        $stale = $this->attendance->staleDaysQuery()->with('user')->get();
+        $counts['missing_checkout'] = $stale->count();
+
+        return ['counts' => $counts, 'rows' => $rows, 'missing_checkout' => $stale];
+    }
+
+    /** Read-only: decide the day_status of every employee without a row for $date. */
+    private function plan(Carbon $date): array
+    {
+        $rows = [];
         $counts = ['absent' => 0, 'holiday' => 0, 'on_leave' => 0, 'pending_review' => 0, 'skipped_shift_not_over' => 0];
 
         $users = User::permission('use-attendance')->where('status', 'active')->with('department')->get();
@@ -59,22 +98,11 @@ class CloseDayService
                 default => 'absent',
             };
 
-            AttendanceDay::create([
-                'user_id' => $user->id,
-                'work_date' => $date,
-                'opened_at' => null,
-                'expected_end_at' => $shift['end'],
-                'status' => 'no_scan',
-                'day_status' => $status,
-            ]);
+            $rows[] = ['user' => $user, 'day_status' => $status, 'expected_end_at' => $shift['end']];
             $counts[$status]++;
         }
 
-        $counts['missing_checkout'] = $this->attendance->closeStaleDays();
-
-        ActivityLogger::audit('attendance.close_day', null, null, $counts + ['date' => $date->toDateString()], 'Nightly close-day run');
-
-        return $counts;
+        return [$rows, $counts];
     }
 
     private function isHoliday(User $user, Carbon $date): bool

@@ -19,6 +19,9 @@
                     <div class="{{ $grid }}">
                         <x-home-tile primary color="indigo" :href="route('attendance.show')" title="Check in / Check out" text="Same page for morning and evening." />
                         <x-home-tile :href="route('attendance.mine')" title="My attendance" text="This month: calendar, times and totals." />
+                        @if (\App\Models\Setting::get('leave_requests_enabled'))
+                            <x-home-tile :href="route('leaves.mine')" title="My leave" text="Request leave and see HR's decision." />
+                        @endif
                         <x-home-tile :href="route('corrections.index')" title="Correction requests" text="Forgot to scan? Ask HR to fix it.">
                             @if ($user->unreadNotifications()->count()) <span class="ml-1 px-2 rounded-full bg-indigo-600 text-white text-xs">new</span> @endif
                         </x-home-tile>

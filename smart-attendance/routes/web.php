@@ -27,6 +27,7 @@ use App\Http\Controllers\AttendanceController;
 use App\Http\Controllers\CorrectionController;
 use App\Http\Controllers\HealthController;
 use App\Http\Controllers\LoanController;
+use App\Http\Controllers\MyLeaveController;
 use App\Http\Controllers\PrivacyController;
 use App\Http\Controllers\ProfileController;
 use Illuminate\Support\Facades\Route;
@@ -69,6 +70,9 @@ Route::middleware('auth')->group(function () {
 
     Route::get('/corrections', [CorrectionController::class, 'index'])->name('corrections.index');
     Route::post('/corrections', [CorrectionController::class, 'store'])->middleware('throttle:10,1')->name('corrections.store');
+    Route::get('/my-leave', [MyLeaveController::class, 'index'])->name('leaves.mine');
+    Route::post('/my-leave', [MyLeaveController::class, 'store'])->middleware('throttle:10,1')->name('leaves.store');
+    Route::post('/my-leave/{leave}/cancel', [MyLeaveController::class, 'cancel'])->middleware('throttle:10,1')->name('leaves.cancel');
     Route::get('/attendance/attempts/{attempt}/status', [AttendanceController::class, 'attemptStatus'])
         ->middleware('throttle:60,1')->name('attendance.attempt-status');
 
@@ -138,6 +142,8 @@ Route::middleware('auth')->group(function () {
         Route::post('leaves', [LeaveController::class, 'store'])->name('leaves.store');
         Route::post('leaves/{leave}/{action}', [LeaveController::class, 'transition'])
             ->whereIn('action', ['approve', 'reject', 'cancel'])->name('leaves.transition');
+        Route::post('leave-types', [LeaveController::class, 'storeType'])->name('leave-types.store');
+        Route::post('leave-types/{type}/toggle', [LeaveController::class, 'toggleType'])->name('leave-types.toggle');
 
         // Phase 1 audit viewer now lives in the Logs section.
         Route::get('audit-logs', fn () => redirect('/admin/logs/audit'))->name('audit-logs.index');

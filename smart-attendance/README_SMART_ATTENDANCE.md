@@ -276,6 +276,20 @@ scan shows "Appeal check-in at 08:55 (rejected face mismatch)" with a short reas
   by email when their address is valid. Messages and screens show date, scan type, time, decision and HR's comment
   only: never scores, photos or locations. A mail problem never fails HR's decision.
 
+## Leave requests, leave types and the close-day dry run
+
+- **Leave requests (off by default).** Admin > Settings > **Leave requests** lets employees ask for their own leave at
+  **My leave** (`/my-leave`): type, dates (from up to `corrections.max_days_back` days ago), optional note. Requests
+  that overlap a pending or approved leave are refused; an employee can withdraw only their own pending request.
+  HR approves / rejects on **Admin > Leave records** as before (reason required, audited). Approved leave is
+  `on_leave` in close-day, never `absent`.
+- **Leave types.** Until HR adds a type (Leave records > Leave types) the built-in types (annual, sick, unpaid, other)
+  are used exactly as before. Adding the first type copies the built-ins in, so each can then be switched off. Old
+  leave records keep their type even if it is switched off.
+- **Dry run.** `php artisan attendance:close-day --dry-run [--date=Y-m-d]` prints the counts and, per employee ID, the
+  `day_status` close-day would write (plus open days that would become `missing_checkout`). It writes nothing and
+  adds no audit entry. Nothing is backfilled automatically: past dates change only if you run close-day for them.
+
 ## Asset loans (laptops, cameras, phones)
 
 Staff borrow company assets, an approver approves, admins manage stock. Same login as attendance.
