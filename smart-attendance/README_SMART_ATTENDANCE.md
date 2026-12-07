@@ -221,7 +221,10 @@ Chosen `liveness_min_score`: ____ (between the highest spoof score and the lowes
 absences, working hours, verification failures (scores only with `view-verification-details`). Filters: date range,
 department, employee, status. Excel, CSV or PDF with title, filters and generation time; totals on screen and in the
 file. Above 2,000 rows the export runs on the queue (Admin > Exports). Reports read `attendance_days`, the same
-rows the dashboard and `attendance:close-day` use, so the numbers reconcile.
+rows the dashboard and `attendance:close-day` use, so the numbers reconcile. Exports read the days 500 at a time and
+**CSV is written row by row**, so memory stays flat even for a year of data: use CSV for very large ranges (XLSX
+files are still built in memory by PhpSpreadsheet; PDF stops at 1,000 rows). Text that a spreadsheet would run as a
+formula (starting with `=`, `+`, `-`, `@`) is exported with a leading apostrophe.
 
 **Logs** (`export-logs`, Admin > Logs and export): attendance, verification attempts, GPS, audit, access, login and
 security, export, correction requests. Each is a searchable, filterable, paginated table with CSV / XLSX / PDF

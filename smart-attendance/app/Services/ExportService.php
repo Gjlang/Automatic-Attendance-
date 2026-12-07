@@ -75,9 +75,12 @@ class ExportService
 
         try {
             if ($export->kind === 'report') {
-                $report = $this->reports->run($export->log_types[0], $filters, $export->requester?->can('view-verification-details') ?? false);
-                $rows = $report['rows']->count();
-                $this->writeReport($report, $export->format, $path, $disk);
+                $withScores = $export->requester?->can('view-verification-details') ?? false;
+                $type = $export->log_types[0];
+                $report = $export->format === 'pdf' // PDF needs every row at once; it is capped at pdf_max_rows
+                    ? $this->reports->run($type, $filters, $withScores)
+                    : $this->reports->stream($type, $filters, $withScores);
+                $rows = $this->writeReport($report, $export->format, $path, $disk);
             } else {
                 $rows = array_sum(array_map(fn ($t) => LogRegistry::query($t, $filters)->count(), $export->log_types));
                 $this->writeLogs($export, $path, $disk);
@@ -114,14 +117,40 @@ class ExportService
         };
     }
 
-    public function writeReport(array $report, string $format, string $path, string $disk): void
+    /** Writes a report file; returns the number of data rows. CSV is written row by row (flat memory). */
+    public function writeReport(array $report, string $format, string $path, string $disk): int
     {
         if ($format === 'pdf') {
             Storage::disk($disk)->put($path, $this->reportPdf($report)->output());
 
-            return;
+            return count($report['rows']);
         }
-        Excel::store(new ReportExport($report), $path, $disk, $format === 'csv' ? ExcelFormat::CSV : ExcelFormat::XLSX);
+        if ($format === 'csv') {
+            $tmp = fopen('php://temp/maxmemory:'.(2 * 1024 * 1024), 'w+'); // spills to a temp file above 2 MB
+            $rows = $this->writeCsv($report, $tmp);
+            rewind($tmp);
+            Storage::disk($disk)->writeStream($path, $tmp);
+            fclose($tmp);
+
+            return $rows;
+        }
+        // shortcut: PhpSpreadsheet keeps the whole XLSX sheet in memory; rows are generated lazily but the file is not.
+        // CSV is the format for very large ranges.
+        $sheet = new ReportExport($report);
+        Excel::store($sheet, $path, $disk, ExcelFormat::XLSX);
+
+        return $sheet->rows;
+    }
+
+    /** Same layout as the XLSX sheet, one line at a time. Returns the number of data rows. */
+    public function writeCsv(array $report, $stream): int
+    {
+        $sheet = new ReportExport($report);
+        foreach ($sheet->generator() as $line) {
+            fputcsv($stream, $line, ',', '"', '');
+        }
+
+        return $sheet->rows;
     }
 
     public function reportPdf(array $report)
@@ -132,16 +161,25 @@ class ExportService
         ])->setPaper('a4', 'landscape');
     }
 
-    /** Direct (small) report download: still logged like every export. */
-    public function downloadReport(User $user, array $report, string $format): Response
+    /**
+     * Direct (small) report download: still logged like every export. Accepts run() reports and stream() reports
+     * (pass $rowCount for those: a generator cannot be counted up front). CSV is streamed to the browser.
+     */
+    public function downloadReport(User $user, array $report, string $format, ?int $rowCount = null): Response
     {
-        $this->log($user, 'report', [$report['type']], $report['raw_filters'], $format, $report['rows']->count());
+        $this->log($user, 'report', [$report['type']], $report['raw_filters'], $format, $rowCount ?? count($report['rows']));
         ActivityLogger::access('report', null, 'exported:'.$report['type']);
         $name = Str::slug($report['title']).'-'.now()->format('Ymd-His').'.'.$format;
 
-        return $format === 'pdf'
-            ? $this->reportPdf($report)->download($name)
-            : Excel::download(new ReportExport($report), $name, $format === 'csv' ? ExcelFormat::CSV : ExcelFormat::XLSX);
+        return match ($format) {
+            'pdf' => $this->reportPdf($report)->download($name),
+            'csv' => response()->streamDownload(function () use ($report) {
+                $out = fopen('php://output', 'w');
+                $this->writeCsv($report, $out);
+                fclose($out);
+            }, $name, ['Content-Type' => 'text/csv; charset=UTF-8']),
+            default => Excel::download(new ReportExport($report), $name, ExcelFormat::XLSX),
+        };
     }
 
     /** Only the requester, only while ready and not expired, and only if they still have the permission. */

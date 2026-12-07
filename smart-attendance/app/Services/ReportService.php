@@ -29,8 +29,26 @@ class ReportService
 
     public const ABSENT = ['absent', 'authorized_absence', 'on_leave'];
 
-    /** @param array{from?:string,to?:string,department_id?:int,user_id?:int,status?:string} $f */
+    /**
+     * The whole report in memory (screen, PDF). Rows are a Collection, totals an array.
+     *
+     * @param  array{from?:string,to?:string,department_id?:int,user_id?:int,status?:string}  $f
+     */
     public function run(string $type, array $f, bool $withScores = false): array
+    {
+        $report = $this->stream($type, $f, $withScores);
+        $report['rows'] = collect(iterator_to_array($report['rows'], false));
+        $report['totals'] = ($report['totals'])();
+
+        return $report;
+    }
+
+    /**
+     * The same report for exports: attendance days are read in chunks and rows come out of a generator, so memory
+     * stays flat for row-per-day reports (grouped reports keep one row per employee/period). 'totals' is a closure,
+     * valid once every row has been read.
+     */
+    public function stream(string $type, array $f, bool $withScores = false): array
     {
         $f = $this->normalise($f);
 
@@ -53,6 +71,19 @@ class ReportService
         ];
     }
 
+    /** Number of rows the report has, counted without keeping them; stops counting past $limit. */
+    public function countRows(string $type, array $f, bool $withScores, int $limit): int
+    {
+        $n = 0;
+        foreach ($this->stream($type, $f, $withScores)['rows'] as $row) {
+            if (++$n > $limit) {
+                break;
+            }
+        }
+
+        return $n;
+    }
+
     public function normalise(array $f): array
     {
         $f['from'] = ! empty($f['from']) ? $f['from'] : today()->startOfMonth()->toDateString();
@@ -61,16 +92,35 @@ class ReportService
         return array_filter($f, fn ($v) => $v !== null && $v !== '');
     }
 
-    private function days(array $f): Collection
+    /**
+     * Attendance days of the filter, one date at a time, read 500 rows per query. Per person and date the first row
+     * (lowest id) counts, as before.
+     *
+     * @return \Generator<int, list<AttendanceDay>>
+     */
+    private function dayGroups(array $f): \Generator
     {
-        return AttendanceDay::with(['user.department', 'checkIn', 'checkOut'])
+        $query = AttendanceDay::with(['user.department', 'checkIn', 'checkOut'])
             ->whereBetween('work_date', [$f['from'], $f['to'].' 23:59:59'])
             ->when($f['user_id'] ?? null, fn ($q, $id) => $q->where('user_id', $id))
             ->when($f['department_id'] ?? null, fn ($q, $d) => $q->whereHas('user', fn ($u) => $u->where('department_id', $d)))
             ->when($f['status'] ?? null, fn ($q, $s) => $q->where('day_status', $s))
-            ->orderBy('work_date')->orderBy('id')
-            ->get()
-            ->unique(fn ($d) => $d->user_id.'|'.$d->work_date->toDateString()); // latest row of a date per person
+            ->orderBy('work_date')->orderBy('id'); // unique order: chunks never skip or repeat a row
+
+        $date = null;
+        $group = [];
+        foreach ($query->lazy(500) as $day) {
+            $key = $day->work_date->toDateString();
+            if ($key !== $date && $group !== []) {
+                yield array_values($group);
+                $group = [];
+            }
+            $date = $key;
+            $group[$day->user_id] ??= $day;
+        }
+        if ($group !== []) {
+            yield array_values($group);
+        }
     }
 
     private function hm(?int $minutes): string
@@ -80,132 +130,209 @@ class ReportService
 
     private function daily(array $f): array
     {
-        $days = $this->days($f)->sortBy([['work_date', 'asc'], [fn ($d) => $d->user?->name, 'asc']]);
+        $t = ['Days' => 0, 'Attended' => 0, 'Late' => 0, 'Absent' => 0, 'Leave / authorised' => 0, 'Holiday' => 0, 'Pending review' => 0];
+        $minutes = 0;
+
+        $rows = (function () use ($f, &$t, &$minutes) {
+            foreach ($this->dayGroups($f) as $days) {
+                usort($days, fn ($a, $b) => $a->user?->name <=> $b->user?->name);
+                foreach ($days as $d) {
+                    $s = $d->day_status;
+                    $t['Days']++;
+                    $t['Attended'] += (int) in_array($s, self::ATTENDED, true);
+                    $t['Late'] += (int) ($s === 'late');
+                    $t['Absent'] += (int) ($s === 'absent');
+                    $t['Leave / authorised'] += (int) in_array($s, ['on_leave', 'authorized_absence'], true);
+                    $t['Holiday'] += (int) ($s === 'holiday');
+                    $t['Pending review'] += (int) ($s === 'pending_review');
+                    $minutes += (int) $d->total_minutes;
+
+                    yield [$d->work_date->toDateString(), $d->user?->name, $d->user?->employee_id,
+                        $d->user?->department?->name, $d->checkIn?->server_time?->format('H:i'), $d->checkOut?->server_time?->format('H:i'),
+                        $this->hm($d->total_minutes), $s];
+                }
+            }
+        })();
 
         return [
             'columns' => ['Date', 'Employee', 'Employee ID', 'Department', 'Check-in', 'Check-out', 'Hours', 'Status'],
-            'rows' => $days->map(fn ($d) => [$d->work_date->toDateString(), $d->user?->name, $d->user?->employee_id,
-                $d->user?->department?->name, $d->checkIn?->server_time?->format('H:i'), $d->checkOut?->server_time?->format('H:i'),
-                $this->hm($d->total_minutes), $d->day_status])->values(),
-            'totals' => [
-                'Days' => $days->count(),
-                'Attended' => $days->whereIn('day_status', self::ATTENDED)->count(),
-                'Late' => $days->where('day_status', 'late')->count(),
-                'Absent' => $days->where('day_status', 'absent')->count(),
-                'Leave / authorised' => $days->whereIn('day_status', ['on_leave', 'authorized_absence'])->count(),
-                'Holiday' => $days->where('day_status', 'holiday')->count(),
-                'Pending review' => $days->where('day_status', 'pending_review')->count(),
-                'Hours' => $this->hm((int) $days->sum('total_minutes')),
-            ],
+            'rows' => $rows,
+            'totals' => function () use (&$t, &$minutes) {
+                return $t + ['Hours' => $this->hm($minutes)];
+            },
         ];
     }
 
     private function grouped(array $f, callable $period, string $label): array
     {
-        $rows = $this->days($f)
-            ->groupBy(fn ($d) => $period($d->work_date).'|'.$d->user_id)
-            ->map(function (Collection $g, $key) {
-                $u = $g->first()->user;
+        $sums = [0, 0, 0, 0, 0]; // attended, late, absent, leave, minutes
 
-                return [explode('|', $key)[0], $u?->name, $u?->department?->name,
-                    $g->whereIn('day_status', self::ATTENDED)->count(), $g->where('day_status', 'late')->count(),
-                    $g->where('day_status', 'absent')->count(), $g->whereIn('day_status', ['on_leave', 'authorized_absence'])->count(),
-                    $this->hm((int) $g->sum('total_minutes')), (int) $g->sum('total_minutes')];
-            })
-            ->sortBy([[0, 'asc'], [1, 'asc']])->values();
+        $rows = (function () use ($f, $period, &$sums) {
+            $acc = [];
+            foreach ($this->dayGroups($f) as $days) {
+                foreach ($days as $d) {
+                    $key = $period($d->work_date).'|'.$d->user_id;
+                    $acc[$key] ??= [$period($d->work_date), $d->user?->name, $d->user?->department?->name, 0, 0, 0, 0, 0];
+                    $s = $d->day_status;
+                    $acc[$key][3] += (int) in_array($s, self::ATTENDED, true);
+                    $acc[$key][4] += (int) ($s === 'late');
+                    $acc[$key][5] += (int) ($s === 'absent');
+                    $acc[$key][6] += (int) in_array($s, ['on_leave', 'authorized_absence'], true);
+                    $acc[$key][7] += (int) $d->total_minutes;
+                }
+            }
+            usort($acc, fn ($a, $b) => [$a[0], $a[1]] <=> [$b[0], $b[1]]);
+
+            foreach ($acc as $r) {
+                foreach ([3, 4, 5, 6, 7] as $i => $col) {
+                    $sums[$i] += $r[$col];
+                }
+                yield [$r[0], $r[1], $r[2], $r[3], $r[4], $r[5], $r[6], $this->hm($r[7])];
+            }
+        })();
 
         return [
             'columns' => [$label, 'Employee', 'Department', 'Attended', 'Late', 'Absent', 'Leave / authorised', 'Hours'],
-            'rows' => $rows->map(fn ($r) => array_slice($r, 0, 8)),
-            'totals' => [
-                'Attended' => $rows->sum(3), 'Late' => $rows->sum(4), 'Absent' => $rows->sum(5),
-                'Leave / authorised' => $rows->sum(6), 'Hours' => $this->hm((int) $rows->sum(8)),
-            ],
+            'rows' => $rows,
+            'totals' => function () use (&$sums) {
+                return ['Attended' => $sums[0], 'Late' => $sums[1], 'Absent' => $sums[2],
+                    'Leave / authorised' => $sums[3], 'Hours' => $this->hm($sums[4])];
+            },
         ];
     }
 
     private function late(array $f): array
     {
-        $schedules = [];
-        $days = $this->days(['status' => 'late'] + $f)->filter(fn ($d) => $d->checkIn);
-        $rows = $days->map(function ($d) use (&$schedules) {
-            $key = $d->user_id.'|'.$d->work_date->toDateString();
-            $schedules[$key] ??= $d->user?->schedule($d->work_date);
-            $start = $schedules[$key]?->shiftOn($d->work_date)['start'];
-            $minutes = $start ? max(0, (int) $start->diffInMinutes($d->checkIn->server_time, false)) : null;
+        $count = $total = $measured = 0;
 
-            return [$d->work_date->toDateString(), $d->user?->name, $d->user?->department?->name,
-                $start?->format('H:i'), $d->checkIn->server_time->format('H:i'), $minutes];
-        })->values();
+        $rows = (function () use ($f, &$count, &$total, &$measured) {
+            foreach ($this->dayGroups(['status' => 'late'] + $f) as $days) {
+                foreach ($days as $d) {
+                    if (! $d->checkIn) {
+                        continue;
+                    }
+                    $start = $d->user?->schedule($d->work_date)?->shiftOn($d->work_date)['start'];
+                    $minutes = $start ? max(0, (int) $start->diffInMinutes($d->checkIn->server_time, false)) : null;
+                    $count++;
+                    $total += (int) $minutes;
+                    $measured += (int) ($minutes !== null);
+
+                    yield [$d->work_date->toDateString(), $d->user?->name, $d->user?->department?->name,
+                        $start?->format('H:i'), $d->checkIn->server_time->format('H:i'), $minutes];
+                }
+            }
+        })();
 
         return [
             'columns' => ['Date', 'Employee', 'Department', 'Scheduled start', 'Check-in', 'Minutes late'],
             'rows' => $rows,
-            'totals' => ['Late arrivals' => $rows->count(), 'Total minutes late' => (int) $rows->sum(5),
-                'Average minutes late' => $rows->count() ? round($rows->avg(5), 1) : 0],
+            'totals' => function () use (&$count, &$total, &$measured) {
+                return ['Late arrivals' => $count, 'Total minutes late' => $total,
+                    'Average minutes late' => $measured ? round($total / $measured, 1) : 0];
+            },
         ];
     }
 
     private function absences(array $f): array
     {
-        $days = $this->days($f)->whereIn('day_status', self::ABSENT)->values();
+        $t = ['Absent' => 0, 'Authorised absence' => 0, 'Leave' => 0];
+        $label = ['absent' => 'Absent', 'authorized_absence' => 'Authorised absence', 'on_leave' => 'Leave'];
+
+        $rows = (function () use ($f, &$t, $label) {
+            foreach ($this->dayGroups($f) as $days) {
+                foreach ($days as $d) {
+                    if (! in_array($d->day_status, self::ABSENT, true)) {
+                        continue;
+                    }
+                    $t[$label[$d->day_status]]++;
+
+                    yield [$d->work_date->toDateString(), $d->user?->name, $d->user?->department?->name,
+                        str_replace('_', ' ', $d->day_status), $d->note];
+                }
+            }
+        })();
 
         return [
             'columns' => ['Date', 'Employee', 'Department', 'Type', 'Note'],
-            'rows' => $days->map(fn ($d) => [$d->work_date->toDateString(), $d->user?->name, $d->user?->department?->name,
-                str_replace('_', ' ', $d->day_status), $d->note]),
-            'totals' => [
-                'Absent' => $days->where('day_status', 'absent')->count(),
-                'Authorised absence' => $days->where('day_status', 'authorized_absence')->count(),
-                'Leave' => $days->where('day_status', 'on_leave')->count(),
-            ],
+            'rows' => $rows,
+            'totals' => function () use (&$t) {
+                return $t;
+            },
         ];
     }
 
     private function hours(array $f): array
     {
-        $rows = $this->days($f)->groupBy('user_id')->map(function (Collection $g) {
-            $worked = $g->whereNotNull('total_minutes');
-            $u = $g->first()->user;
+        $employees = $daysWorked = $minutes = 0;
 
-            return [$u?->name, $u?->employee_id, $u?->department?->name, $worked->count(),
-                $this->hm((int) $worked->sum('total_minutes')),
-                $worked->count() ? $this->hm((int) round($worked->avg('total_minutes'))) : '',
-                (int) $worked->sum('total_minutes')];
-        })->sortBy(0)->values();
+        $rows = (function () use ($f, &$employees, &$daysWorked, &$minutes) {
+            $acc = [];
+            foreach ($this->dayGroups($f) as $days) {
+                foreach ($days as $d) {
+                    $acc[$d->user_id] ??= [$d->user?->name, $d->user?->employee_id, $d->user?->department?->name, 0, 0];
+                    if ($d->total_minutes !== null) {
+                        $acc[$d->user_id][3]++;
+                        $acc[$d->user_id][4] += (int) $d->total_minutes;
+                    }
+                }
+            }
+            usort($acc, fn ($a, $b) => $a[0] <=> $b[0]);
+
+            foreach ($acc as $r) {
+                $employees++;
+                $daysWorked += $r[3];
+                $minutes += $r[4];
+                yield [$r[0], $r[1], $r[2], $r[3], $this->hm($r[4]), $r[3] ? $this->hm((int) round($r[4] / $r[3])) : ''];
+            }
+        })();
 
         return [
             'columns' => ['Employee', 'Employee ID', 'Department', 'Days with hours', 'Total hours', 'Average per day'],
-            'rows' => $rows->map(fn ($r) => array_slice($r, 0, 6)),
-            'totals' => ['Employees' => $rows->count(), 'Days' => $rows->sum(3), 'Total hours' => $this->hm((int) $rows->sum(6))],
+            'rows' => $rows,
+            'totals' => function () use (&$employees, &$daysWorked, &$minutes) {
+                return ['Employees' => $employees, 'Days' => $daysWorked, 'Total hours' => $this->hm($minutes)];
+            },
         ];
     }
 
     private function failures(array $f, bool $withScores): array
     {
-        $attempts = AttendanceAttempt::with('user.department')
-            ->whereBetween('server_time', [$f['from'].' 00:00:00', $f['to'].' 23:59:59'])
-            ->where(fn ($q) => $q->where('final_result', 'like', 'rejected%')->orWhere('final_result', 'like', 'pending%')
-                ->orWhere('final_result', 'location_permission_denied'))
-            ->when($f['user_id'] ?? null, fn ($q, $id) => $q->where('user_id', $id))
-            ->when($f['department_id'] ?? null, fn ($q, $d) => $q->whereHas('user', fn ($u) => $u->where('department_id', $d)))
-            ->when($f['status'] ?? null, fn ($q, $s) => $q->where('final_result', $s))
-            ->orderBy('server_time')->get();
-
         $columns = ['Time', 'Employee', 'Department', 'Type', 'Result', 'GPS', 'Face', 'Liveness'];
         if ($withScores) {
             array_push($columns, 'Distance m', 'Face score', 'Liveness score');
         }
+        $byResult = [];
+
+        $rows = (function () use ($f, $withScores, &$byResult) {
+            $attempts = AttendanceAttempt::with('user.department')
+                ->whereBetween('server_time', [$f['from'].' 00:00:00', $f['to'].' 23:59:59'])
+                ->where(fn ($q) => $q->where('final_result', 'like', 'rejected%')->orWhere('final_result', 'like', 'pending%')
+                    ->orWhere('final_result', 'location_permission_denied'))
+                ->when($f['user_id'] ?? null, fn ($q, $id) => $q->where('user_id', $id))
+                ->when($f['department_id'] ?? null, fn ($q, $d) => $q->whereHas('user', fn ($u) => $u->where('department_id', $d)))
+                ->when($f['status'] ?? null, fn ($q, $s) => $q->where('final_result', $s))
+                ->orderBy('server_time')->orderBy('id');
+
+            foreach ($attempts->lazy(500) as $a) {
+                $byResult[$a->final_result] = ($byResult[$a->final_result] ?? 0) + 1;
+
+                yield array_merge(
+                    [(string) $a->server_time, $a->user?->name, $a->user?->department?->name, $a->type, $a->final_result,
+                        $a->location_result, $a->face_result, $a->liveness_result],
+                    $withScores ? [$a->distance_m, $a->face_score, $a->liveness_score] : []
+                );
+            }
+        })();
 
         return [
             'columns' => $columns,
-            'rows' => $attempts->map(fn ($a) => array_merge(
-                [(string) $a->server_time, $a->user?->name, $a->user?->department?->name, $a->type, $a->final_result,
-                    $a->location_result, $a->face_result, $a->liveness_result],
-                $withScores ? [$a->distance_m, $a->face_score, $a->liveness_score] : []
-            ))->values(),
-            'totals' => ['Failures' => $attempts->count()]
-                + $attempts->countBy('final_result')->sortKeys()->mapWithKeys(fn ($n, $k) => [str_replace('_', ' ', $k) => $n])->all(),
+            'rows' => $rows,
+            'totals' => function () use (&$byResult) {
+                ksort($byResult);
+
+                return ['Failures' => array_sum($byResult)]
+                    + collect($byResult)->mapWithKeys(fn ($n, $k) => [str_replace('_', ' ', $k) => $n])->all();
+            },
         ];
     }
 

@@ -32,19 +32,25 @@ class ReportController extends Controller
         [$type, $filters] = $this->input($request);
         $format = $request->validate(['format' => ['required', 'in:xlsx,csv,pdf']])['format'];
 
-        $report = $reports->run($type, $filters, $request->user()->can('view-verification-details'));
-        $rows = $report['rows']->count();
+        $withScores = $request->user()->can('view-verification-details');
+        $pdfMax = (int) config('attendance.exports.pdf_max_rows');
+        $syncMax = (int) config('attendance.exports.sync_max_rows');
 
-        if ($format === 'pdf' && $rows > config('attendance.exports.pdf_max_rows')) {
+        // Counted in chunks without keeping rows, and only as far as the limits need.
+        $rows = $reports->countRows($type, $filters, $withScores, max($pdfMax, $syncMax));
+
+        if ($format === 'pdf' && $rows > $pdfMax) {
             return back()->withErrors(['format' => 'Too many rows for PDF. Use Excel.']);
         }
-        if ($rows > config('attendance.exports.sync_max_rows')) {
-            $exports->requestReport($request->user(), $type, $report['raw_filters'], $format);
+        if ($rows > $syncMax) {
+            $exports->requestReport($request->user(), $type, $reports->normalise($filters), $format);
 
             return redirect()->route('admin.exports.index')->with('status', 'Large report: it is being prepared. It will appear here when ready.');
         }
 
-        return $exports->downloadReport($request->user(), $report, $format);
+        $report = $format === 'pdf' ? $reports->run($type, $filters, $withScores) : $reports->stream($type, $filters, $withScores);
+
+        return $exports->downloadReport($request->user(), $report, $format, $rows);
     }
 
     private function input(Request $request): array
