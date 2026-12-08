@@ -26,6 +26,7 @@ use App\Http\Controllers\Admin\SettingController;
 use App\Http\Controllers\AssetCatalogController;
 use App\Http\Controllers\AttendanceController;
 use App\Http\Controllers\CorrectionController;
+use App\Http\Controllers\EmailDecisionController;
 use App\Http\Controllers\HealthController;
 use App\Http\Controllers\LoanController;
 use App\Http\Controllers\MyLeaveController;
@@ -52,6 +53,12 @@ Route::get('/manifest.webmanifest', fn () => response()->json([
         ['src' => '/icons/icon-512.png', 'sizes' => '512x512', 'type' => 'image/png', 'purpose' => 'any maskable'],
     ],
 ], 200, ['Content-Type' => 'application/manifest+json']))->name('manifest');
+
+// Approve / reject a borrow request from the email, no login: personal signed link, checked in the controller.
+Route::middleware('throttle:30,1')->whereNumber('loanRequest')->group(function () {
+    Route::get('/loan-requests/{loanRequest}/email-decision', [EmailDecisionController::class, 'show'])->name('loan-requests.email-decision');
+    Route::post('/loan-requests/{loanRequest}/email-decision', [EmailDecisionController::class, 'decide'])->name('loan-requests.email-decision.store');
+});
 
 Route::middleware('auth')->group(function () {
     Route::get('/dashboard', fn () => view('dashboard'))->name('dashboard');
@@ -91,12 +98,14 @@ Route::middleware('auth')->group(function () {
 
     Route::prefix('admin')->name('admin.')->middleware('throttle:admin')->group(function () {
         Route::middleware('can:approve-loans')->group(function () {
-            Route::get('asset-dashboard', [AdminLoanController::class, 'dashboard'])->name('asset-dashboard');
-            Route::get('loan-requests', [LoanRequestController::class, 'index'])->name('loan-requests.index');
+            // One page for requests, loans, stock and history. The three old pages redirect there (query kept, section opened).
+            Route::get('assets-loans', [AdminLoanController::class, 'page'])->name('assets-loans');
+            Route::get('asset-dashboard', [AdminLoanController::class, 'legacy'])->defaults('section', 'overview')->name('asset-dashboard');
+            Route::get('loan-requests', [AdminLoanController::class, 'legacy'])->defaults('section', 'pending')->name('loan-requests.index');
             Route::post('loan-requests/{loanRequest}/approve', [LoanRequestController::class, 'approve'])->name('loan-requests.approve');
             Route::post('loan-requests/{loanRequest}/reject', [LoanRequestController::class, 'reject'])->name('loan-requests.reject');
             Route::get('loan-requests/{loanRequest}', [LoanRequestController::class, 'show'])->whereNumber('loanRequest')->name('loan-requests.show');
-            Route::get('loans', [AdminLoanController::class, 'index'])->name('loans.index');
+            Route::get('loans', [AdminLoanController::class, 'legacy'])->defaults('section', 'history')->name('loans.index');
             Route::get('loans/export', [AdminLoanController::class, 'export'])->middleware('throttle:20,1')->name('loans.export');
         });
         Route::middleware('can:manage-assets')->group(function () {

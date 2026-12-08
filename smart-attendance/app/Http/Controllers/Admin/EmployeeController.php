@@ -127,7 +127,7 @@ class EmployeeController extends Controller
             'position' => ['nullable', 'string', 'max:255'],
             'status' => ['required', 'in:active,inactive'],
             'role' => ['required', Rule::in($roles)],
-            'password' => [$employee ? 'nullable' : 'required', User::passwordRule($request->input('role'), $employee)],
+            'password' => [$employee ? 'nullable' : 'required', \Illuminate\Validation\Rules\Password::defaults()],
             // Taken by HR / Super Admin with the employee in front of the camera. Required for new accounts, optional on edit (replaces).
             'face_photo' => [$employee ? 'nullable' : 'required', 'image', 'mimes:jpeg,png,webp', 'max:'.config('attendance.face.max_upload_kb')],
             // Face code from the phone (browser face driver); its shape is checked again in BrowserFaceVerifier.

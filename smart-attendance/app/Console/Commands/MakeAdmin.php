@@ -21,9 +21,10 @@ class MakeAdmin extends Command
             return self::FAILURE;
         }
 
-        $password = $this->option('password') ?: $this->secret('Password (min 12 characters)');
-        if (strlen((string) $password) < 12) {
-            $this->error('Password must be at least 12 characters.');
+        $min = User::passwordMinLength();
+        $password = $this->option('password') ?: $this->secret("Password (min {$min} characters)");
+        if (mb_strlen((string) $password) < $min) {
+            $this->error("Password must be at least {$min} characters.");
 
             return self::FAILURE;
         }

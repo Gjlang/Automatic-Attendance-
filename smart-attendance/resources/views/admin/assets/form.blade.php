@@ -37,6 +37,11 @@
                         <x-input-label for="asset_number" value="Number, e.g. phone (optional)" />
                         <x-text-input id="asset_number" name="asset_number" value="{{ old('asset_number', $asset->asset_number) }}" class="mt-1 block w-full" inputmode="numeric" />
                     </div>
+                    <div>
+                        <x-input-label for="price" value="Price in RM (optional)" />
+                        <x-text-input id="price" name="price" type="number" step="0.01" min="0" value="{{ old('price', $asset->price) }}" class="mt-1 block w-full" inputmode="decimal" />
+                        <x-input-error :messages="$errors->get('price')" class="mt-1" />
+                    </div>
                 </div>
                 <div>
                     <x-input-label for="notes" value="Notes (optional)" />

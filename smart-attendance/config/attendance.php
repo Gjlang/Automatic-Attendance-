@@ -80,12 +80,10 @@ return [
 
     'security' => [
         'admin_idle_minutes' => (int) env('ADMIN_IDLE_MINUTES', 30), // admin sessions end after this much inactivity
-        'password_history' => 5,                                     // last N passwords cannot be reused
+        'password_history' => 5,                                     // last N password hashes kept (no longer used to refuse a reuse)
         'max_image_pixels' => 4096 * 4096,                           // refuse to decode larger uploads (decompression bombs)
-        // Roles that need a 12+ character password.
+        // Roles with the short admin idle timeout. (Password length: setting password_min_length, the same for every role.)
         'admin_roles' => ['Super Admin', 'HR Admin'],
-        'admin_password_min' => 12,
-        'password_min' => 8,
         // Account lockout after repeated failed logins (any IP), on top of the per-IP login throttle.
         'lockout_attempts' => 10,
         'lockout_minutes' => 15,
@@ -139,8 +137,18 @@ return [
         'loan_approval_email_recipients' => 'annie@bluedale.com.my',  // who gets "new borrow request"; empty = every approver
         'loan_review_link_days' => 7,                                 // the signed review link in that email expires after this
         'loan_due_soon_days' => 1,                                    // due-soon reminder this many days before (1 = "due tomorrow")
-        'loan_overdue_reminder_interval_days' => 1,                   // days between overdue reminders
-        'loan_overdue_reminder_max' => 0,                             // overdue reminders per loan; 0 = no limit
+        'loan_overdue_reminder_interval_days' => 3,                   // days between overdue reminders (first one at once)
+        'loan_overdue_reminder_max' => 5,                             // overdue reminders per loan; 0 = no limit
+        // Extra addresses that also get the "new borrow request" email. No account needed; they get the email only
+        // (approving still needs a login with approve-loans).
+        'loan_notify_emails' => 'annie@bluedale.com.my, lyndon@bluedale.com.my, chang@bluedale.com.my, gilangeko70@gmail.com',
+        // Approve / Reject buttons in that email work without login (personal signed link, expires, works once).
+        'loan_email_approval_enabled' => true,
+        // Low-stock flag: a category is "low" when this many or fewer items stay free.
+        'loan_low_stock_at' => 1,
+
+        // Every role. Never below 8; any characters (no upper/lower/number/symbol rule, no breach lookup).
+        'password_min_length' => 8,
 
         // Payroll export (Admin > Payroll). Figures only: the multiplier is passed on, no pay is calculated.
         'payroll_period_start_day' => 1,               // 1-28: a pay period runs from this day to the day before it next month

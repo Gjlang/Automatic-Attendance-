@@ -18,20 +18,25 @@
         @vite(['resources/css/app.css', 'resources/js/app.js'])
     </head>
     <body class="font-sans antialiased">
-        <div class="min-h-screen bg-gray-100">
+        <a href="#main" class="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 btn-primary">Skip to content</a>
+        <div class="min-h-screen bg-gray-50">
             @include('layouts.navigation')
 
-            <!-- Page Heading -->
-            @isset($header)
-                <header class="bg-white shadow">
-                    <div class="max-w-7xl mx-auto py-6 px-4 sm:px-6 lg:px-8">
-                        {{ $header }}
+            <!-- Page Heading (with the shared Back button on every page except the dashboard) -->
+            @php($showBack = ! request()->routeIs('dashboard'))
+            @if (isset($header) || $showBack)
+                <header class="bg-white border-b border-gray-200">
+                    <div class="max-w-7xl mx-auto py-3 sm:py-5 px-4 sm:px-6 lg:px-8 space-y-1">
+                        @if ($showBack)
+                            <x-back-button />
+                        @endif
+                        {{ $header ?? '' }}
                     </div>
                 </header>
-            @endisset
+            @endif
 
             <!-- Page Content -->
-            <main>
+            <main id="main" tabindex="-1" class="focus:outline-none">
                 {{ $slot }}
             </main>
         </div>

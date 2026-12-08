@@ -9,11 +9,17 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Asset extends Model
 {
-    protected $fillable = ['code', 'category_id', 'name', 'location', 'asset_number', 'notes', 'is_active'];
+    protected $fillable = ['code', 'category_id', 'name', 'location', 'asset_number', 'notes', 'is_active', 'price'];
 
     protected function casts(): array
     {
-        return ['is_active' => 'boolean']; // asset_number stays a plain string on purpose
+        return ['is_active' => 'boolean', 'price' => 'decimal:2']; // asset_number stays a plain string on purpose
+    }
+
+    /** "RM 1,234.50", or null when no price is set. */
+    public static function money(float|string|null $amount): ?string
+    {
+        return $amount === null ? null : 'RM '.number_format((float) $amount, 2);
     }
 
     public function category(): BelongsTo

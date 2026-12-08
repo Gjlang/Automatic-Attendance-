@@ -14,6 +14,7 @@ use App\Models\FaceVerification;
 use App\Models\GpsReading;
 use App\Models\PrivacyRequest;
 use App\Models\SecurityLog;
+use App\Models\Setting;
 use App\Models\User;
 use App\Models\WorkSchedule;
 use App\Notifications\SystemAlert;
@@ -24,6 +25,7 @@ use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
@@ -238,17 +240,29 @@ class PrivacyHardeningTest extends TestCase
         $this->actingAs($user->fresh())->get('/dashboard')->assertOk();
     }
 
-    public function test_recent_passwords_cannot_be_reused(): void
+    /** Flexible policy: only a minimum length (setting, never below 8). Any characters, reuse allowed, no HTTP lookup. */
+    public function test_relaxed_password_rules(): void
     {
+        Http::preventStrayRequests(); // a breach lookup would be an HTTP call and fail here
         $user = $this->user();
-        $change = fn (string $from, string $to) => $this->actingAs($user->fresh())->put('/password',
-            ['current_password' => $from, 'password' => $to, 'password_confirmation' => $to]);
+        $ok = fn (string $from, string $to) => $this->actingAs($user->fresh())->put('/password',
+            ['current_password' => $from, 'password' => $to, 'password_confirmation' => $to])
+            ->assertSessionDoesntHaveErrors(['password', 'current_password'], null, 'updatePassword');
 
-        $change('password', 'password')->assertSessionHasErrorsIn('updatePassword', 'password');
-        $change('password', 'second-password-1')->assertSessionDoesntHaveErrors(['password', 'current_password'], null, 'updatePassword');
-        $change('second-password-1', 'third-password-22')->assertSessionDoesntHaveErrors(['password', 'current_password'], null, 'updatePassword');
-        $change('third-password-22', 'second-password-1')->assertSessionHasErrorsIn('updatePassword', 'password');
-        $change('third-password-22', 'password')->assertSessionHasErrorsIn('updatePassword', 'password'); // still in last 5
+        $this->actingAs($user)->put('/password', ['current_password' => 'password', 'password' => 'short77', 'password_confirmation' => 'short77'])
+            ->assertSessionHasErrorsIn('updatePassword', 'password'); // 7 characters
+        $ok('password', 'password');            // same as before: allowed now
+        $ok('password', 'alllowercase');        // no upper case / number / symbol needed
+        $ok('alllowercase', '12345678');        // digits only
+        $ok('12345678', 'with spaces & ünï');   // any characters
+        $ok('with spaces & ünï', 'password');   // reuse of an older one
+
+        Setting::put('password_min_length', 12);
+        $this->actingAs($user->fresh())->put('/password', ['current_password' => 'password', 'password' => 'elevenchars', 'password_confirmation' => 'elevenchars'])
+            ->assertSessionHasErrorsIn('updatePassword', 'password');
+        Setting::put('password_min_length', 3); // below 8 is never used
+        $this->assertSame(8, User::passwordMinLength());
+        $this->assertFalse($user->fresh()->must_change_password);
     }
 
     // ---------- access matrix ----------

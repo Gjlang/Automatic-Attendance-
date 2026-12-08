@@ -3,3 +3,46 @@
 @tailwind utilities;
 
 [x-cloak] { display: none !important; }
+
+/* Shared design tokens: one look for every page. Brand colour comes from tailwind.config.js (brand = indigo). */
+@layer base {
+    body { @apply text-gray-900; }
+    /* Visible keyboard focus everywhere (mouse clicks do not show it). */
+    a:focus-visible, button:focus-visible, summary:focus-visible, [tabindex]:not([tabindex="-1"]):focus-visible { @apply outline-none ring-2 ring-brand-500 ring-offset-2; }
+}
+
+@layer components {
+    .card { @apply bg-white rounded-2xl shadow-sm ring-1 ring-gray-200; }
+    .card-pad { @apply p-4 sm:p-5; }
+    .section-title { @apply text-base font-semibold text-gray-900; }
+    .muted { @apply text-sm text-gray-600; }
+
+    .btn { @apply inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 rounded-xl text-sm font-medium transition disabled:opacity-50; }
+    .btn-sm { @apply min-h-[36px] px-3; }
+    .btn-primary { @apply btn bg-brand-600 text-white hover:bg-brand-700; }
+    .btn-secondary { @apply btn bg-white text-gray-800 ring-1 ring-gray-300 hover:bg-gray-50; }
+    .btn-success { @apply btn bg-green-700 text-white hover:bg-green-800; }
+    .btn-danger { @apply btn bg-red-700 text-white hover:bg-red-800; }
+    .btn-ghost-danger { @apply btn bg-white text-red-700 ring-1 ring-red-300 hover:bg-red-50; }
+
+    .field { @apply block w-full min-h-[44px] rounded-xl border-gray-300 text-sm focus:border-brand-500 focus:ring-brand-500; }
+
+    .badge { @apply inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold whitespace-nowrap ring-1 ring-inset; }
+
+    .empty-state { @apply p-8 text-center text-sm text-gray-600; }
+
+    /* Tables: normal from 640px; below, each row becomes a card with "label: value" lines (td data-label). */
+    .table-stack { @apply min-w-full text-sm; }
+    .table-stack thead { @apply bg-gray-50 text-left text-gray-600; }
+    .table-stack th { @apply px-3 py-2.5 font-medium; }
+    .table-stack td { @apply px-3 py-2.5 align-top; }
+    .table-stack tbody tr { @apply border-t border-gray-100; }
+    @media (max-width: 639px) {
+        .table-stack thead { @apply sr-only; }
+        .table-stack, .table-stack tbody, .table-stack tr, .table-stack td { display: block; width: 100%; }
+        .table-stack tbody tr { @apply p-3; }
+        .table-stack td { @apply flex flex-wrap justify-between gap-x-3 px-0 py-1 text-right; }
+        .table-stack td[data-label]::before { content: attr(data-label); @apply font-medium text-gray-500 text-left; }
+        .table-stack td:not([data-label]) { @apply justify-end; }
+    }
+}

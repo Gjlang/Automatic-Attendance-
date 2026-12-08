@@ -50,6 +50,8 @@ class SettingController extends Controller
             'loan_due_soon_days' => ['sometimes', 'required', 'integer', 'min:1', 'max:14'],
             'loan_overdue_reminder_interval_days' => ['sometimes', 'required', 'integer', 'min:1', 'max:30'],
             'loan_overdue_reminder_max' => ['sometimes', 'required', 'integer', 'min:0', 'max:100'],
+            'loan_notify_emails' => ['sometimes', 'nullable', 'string', 'max:2000', $this->validEmails(...)],
+            'password_min_length' => ['sometimes', 'required', 'integer', 'min:8', 'max:64'],
         ];
     }
 
@@ -77,6 +79,15 @@ class SettingController extends Controller
         }
     }
 
+    /** Every comma-separated entry must be a valid email address (blanks and repeats are dropped on save). */
+    protected function validEmails(string $attribute, mixed $value, \Closure $fail): void
+    {
+        $bad = array_filter(LoanService::emailList($value), fn ($e) => ! filter_var($e, FILTER_VALIDATE_EMAIL));
+        if ($bad) {
+            $fail('These are not valid email addresses: '.implode(', ', $bad).'.');
+        }
+    }
+
     public function edit(Request $request)
     {
         $this->allow($request);
@@ -91,6 +102,7 @@ class SettingController extends Controller
         $values['leave_requests_enabled'] = (bool) Setting::get('leave_requests_enabled');
         $values['perf_timing_enabled'] = (bool) Setting::get('perf_timing_enabled');
         $values['loan_emails_enabled'] = (bool) Setting::get('loan_emails_enabled');
+        $values['loan_email_approval_enabled'] = (bool) Setting::get('loan_email_approval_enabled');
 
         return view('admin.settings', [
             'values' => $values,
@@ -112,11 +124,15 @@ class SettingController extends Controller
         $data['leave_requests_enabled'] = $request->boolean('leave_requests_enabled');
         $data['perf_timing_enabled'] = $request->boolean('perf_timing_enabled');
         // Only when the form sends it (hidden 0 + checkbox): an older form or API payload must not switch loan emails off.
-        if ($request->has('loan_emails_enabled')) {
-            $data['loan_emails_enabled'] = $request->boolean('loan_emails_enabled');
+        foreach (['loan_emails_enabled', 'loan_email_approval_enabled'] as $switch) {
+            if ($request->has($switch)) {
+                $data[$switch] = $request->boolean($switch);
+            }
         }
-        if (array_key_exists('loan_approval_email_recipients', $data)) {
-            $data['loan_approval_email_recipients'] = implode(', ', LoanService::emailList($data['loan_approval_email_recipients'])) ?: null;
+        foreach (['loan_approval_email_recipients', 'loan_notify_emails'] as $list) {
+            if (array_key_exists($list, $data)) {
+                $data[$list] = implode(', ', LoanService::emailList($data[$list])) ?: null;
+            }
         }
         $reason = $data['reason'];
         unset($data['reason']);

@@ -8,14 +8,17 @@ use App\Services\LoanService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Notifications\AnonymousNotifiable;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 use Illuminate\Support\Facades\URL;
 
 /**
- * Every asset-loan email (queued) + in-app notification. $kind: submitted (to the approval-email recipients), received,
- * approved, rejected, returned, due_tomorrow, due_soon, due_today, overdue (to borrower), digest (overdue list, to approvers).
- * $stock: for "submitted", the stock snapshot taken when the request was made (LoanService::stock).
+ * Every asset-loan email (queued, after commit) + in-app notification. $kind: submitted (to the approval-email
+ * recipients, users or plain addresses), received, approved, rejected, returned, due_tomorrow, due_soon, due_today,
+ * overdue (to borrower), digest (overdue list, to approvers).
+ *
+ * Queued jobs made by older versions must still run: every property has a default (never read uninitialised).
  */
 class LoanUpdate extends Notification implements ShouldQueue
 {
@@ -23,15 +26,32 @@ class LoanUpdate extends Notification implements ShouldQueue
 
     public const KINDS = ['submitted', 'received', 'approved', 'rejected', 'returned', 'due_tomorrow', 'due_soon', 'due_today', 'overdue', 'digest'];
 
+    /** Rows shown in the stock table of the "submitted" email; the rest is a "+N more" line. */
+    public const STOCK_ROWS = 100;
+
     /** Kinds that are only true while the loan still has this status (checked again when the queue sends them). */
     private const STILL = ['approved' => 'approved', 'rejected' => 'rejected', 'due_tomorrow' => 'approved',
         'due_soon' => 'approved', 'due_today' => 'approved', 'overdue' => 'approved'];
 
-    public function __construct(public string $kind, public Collection $loans, public array $stock = []) {}
+    public string $kind = '';
 
+    public ?Collection $loans = null;
+
+    /** No longer used (stock is read when the email is sent); kept so jobs queued by older versions unserialize. */
+    public array $stock = [];
+
+    public function __construct(string $kind = '', ?Collection $loans = null, array $stock = [])
+    {
+        $this->kind = $kind;
+        $this->loans = $loans ?? new Collection;
+        $this->stock = $stock;
+        $this->afterCommit();
+    }
+
+    /** A plain address (Notification::route) has no inbox in the app: mail only. */
     public function via(object $notifiable): array
     {
-        return ['database', 'mail'];
+        return $notifiable instanceof AnonymousNotifiable ? ['mail'] : ['database', 'mail'];
     }
 
     /**
@@ -41,6 +61,10 @@ class LoanUpdate extends Notification implements ShouldQueue
      */
     public function shouldSend(object $notifiable, string $channel): bool
     {
+        $this->loans ??= new Collection;
+        if (! in_array($this->kind, self::KINDS, true)) {
+            return false;
+        }
         if ($channel === 'mail' && ! Setting::get('loan_emails_enabled')) {
             return false;
         }
@@ -55,36 +79,54 @@ class LoanUpdate extends Notification implements ShouldQueue
 
     public function toMail(object $notifiable): MailMessage
     {
+        $this->loans ??= new Collection;
         [$subject, $intro] = $this->text();
-        $forApprover = in_array($this->kind, ['submitted', 'digest'], true);
+        $greeting = $notifiable instanceof AnonymousNotifiable ? 'Hello,' : 'Hello '.$notifiable->name.',';
+        $message = (new MailMessage)->subject(config('app.name').': '.$subject);
 
-        return (new MailMessage)
-            ->subject(config('app.name').': '.$subject)
-            ->markdown('mail.loans', [
-                'greeting' => 'Hello '.$notifiable->name.',',
-                'intro' => $intro,
-                'loans' => $this->loans,
-                'showBorrower' => $forApprover,
-                'details' => in_array($this->kind, ['received', 'approved'], true),
-                'reason' => $this->kind === 'rejected' ? $this->loans->first()?->loanRequest?->rejection_reason : null,
-                'stock' => $this->kind === 'submitted' ? $this->stock : [],
-                'stockProblem' => $this->kind === 'submitted' && LoanService::stockHasProblem($this->stock),
-                'actionText' => match ($this->kind) {
-                    'submitted' => 'Review request',
-                    'digest' => 'Open asset dashboard',
-                    default => 'My loans',
-                },
-                'url' => match ($this->kind) {
-                    'submitted' => $this->reviewUrl(),
-                    'digest' => route('admin.asset-dashboard'),
-                    default => route('loans.mine'),
-                },
+        if ($this->kind === 'submitted') {
+            return $message->markdown('mail.loan-request', $this->approvalData($greeting, $intro) + [
+                'decideUrl' => $this->decideUrl($notifiable instanceof AnonymousNotifiable ? $notifiable->routeNotificationFor('mail') : $notifiable->email),
             ]);
+        }
+
+        return $message->markdown('mail.loans', [
+            'greeting' => $greeting,
+            'intro' => $intro,
+            'loans' => $this->loans,
+            'showBorrower' => $this->kind === 'digest',
+            'details' => in_array($this->kind, ['received', 'approved'], true),
+            'reason' => $this->kind === 'rejected' ? $this->loans->first()?->loanRequest?->rejection_reason : null,
+            'actionText' => $this->kind === 'digest' ? 'Open Assets & Loans' : 'My loans',
+            'url' => $this->kind === 'digest' ? route('admin.assets-loans', [], true).'#overdue' : route('loans.mine'),
+        ]);
     }
 
     public function toArray(object $notifiable): array
     {
-        return ['kind' => $this->kind, 'message' => $this->text()[0], 'loan_ids' => $this->loans->modelKeys()];
+        return ['kind' => $this->kind, 'message' => $this->text()[0], 'loan_ids' => ($this->loans ?? new Collection)->modelKeys()];
+    }
+
+    /** The approver email: request details, the full stock table read now (one query set), the signed review link. */
+    private function approvalData(string $greeting, string $intro): array
+    {
+        $this->loans->loadMissing('asset.category', 'user.department', 'loanRequest');
+        $request = $this->loans->first()?->loanRequest;
+        $stock = $request ? app(LoanService::class)->stockTable(null, null, $request) : collect();
+
+        return [
+            'greeting' => $greeting,
+            'intro' => $intro,
+            'request' => $request,
+            'loans' => $this->loans,
+            'first' => $this->loans->first(),
+            'stock' => $stock->take(self::STOCK_ROWS),
+            'more' => max(0, $stock->count() - self::STOCK_ROWS),
+            'problem' => LoanService::stockHasProblem($stock->map(fn ($r) => ['free_after' => $r['after'], 'unavailable' => $r['unavailable']])->all()),
+            'unavailable' => $stock->pluck('unavailable')->flatten()->all(),
+            'url' => $this->reviewUrl(),
+            'pageUrl' => route('admin.assets-loans', [], true),
+        ];
     }
 
     /**
@@ -95,21 +137,34 @@ class LoanUpdate extends Notification implements ShouldQueue
     {
         $requestId = $this->loans->first()?->loan_request_id;
         if (! $requestId) {
-            return route('admin.loan-requests.index');
+            return route('admin.assets-loans').'#pending';
         }
         $days = max(1, (int) Setting::get('loan_review_link_days'));
 
         return url(URL::temporarySignedRoute('admin.loan-requests.show', now()->addDays($days), ['loanRequest' => $requestId], absolute: false));
     }
 
+    /** Personal no-login link (EmailDecisionController) for this recipient, or null when that switch is off. */
+    private function decideUrl(?string $email): ?string
+    {
+        $requestId = $this->loans->first()?->loan_request_id;
+        if (! $requestId || ! $email || ! Setting::get('loan_email_approval_enabled')) {
+            return null;
+        }
+        $days = max(1, (int) Setting::get('loan_review_link_days'));
+
+        return url(URL::temporarySignedRoute('loan-requests.email-decision', now()->addDays($days),
+            ['loanRequest' => $requestId, 'email' => strtolower($email)], absolute: false));
+    }
+
     private function text(): array
     {
-        $first = $this->loans->first();
+        $first = ($this->loans ?? new Collection)->first();
         $borrower = $first?->user?->name;
 
         return match ($this->kind) {
             'submitted' => ["New borrow request from {$borrower}", "{$borrower} asked to borrow these items. Please approve or reject the request."],
-            'received' => ['Borrow request received', 'We received your borrow request. You will get an email when it is approved or rejected.'],
+            'received' => ['Borrow request received, waiting for approval', 'We received your borrow request. It is waiting for approval; you will get an email when it is approved or rejected.'],
             'approved' => ['Borrow request approved', 'Your borrow request was approved. You can collect these items on Date Out.'],
             'rejected' => ['Borrow request rejected', 'Sorry, your borrow request was rejected. Contact your approver if you have questions.'],
             'returned' => ['Return confirmed', 'Thank you. We recorded this return.'.($first?->isLate() ? " It was {$first->daysLate()} day(s) late." : '')],
@@ -118,6 +173,7 @@ class LoanUpdate extends Notification implements ShouldQueue
             'due_today' => ['Reminder: return due today', 'Please return this item today.'],
             'overdue' => ['Overdue: please return '.$first?->asset?->code, "This item is {$first?->daysLate()} day(s) late. Please return it as soon as possible."],
             'digest' => ['Overdue items ('.$this->loans->count().')', 'These items are overdue and not returned yet.'],
+            default => ['Asset loan update', ''],
         };
     }
 }

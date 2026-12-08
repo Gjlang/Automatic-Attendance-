@@ -272,6 +272,16 @@
                         <input id="loan_approval_email_recipients" name="loan_approval_email_recipients" value="{{ old('loan_approval_email_recipients', $values['loan_approval_email_recipients']) }}" class="{{ $field }}">
                         <p class="text-xs text-gray-500 mt-1">Each must be an active user who can approve loans. Leave empty to email every approver. Everyone with the approve permission can still approve.</p>
                     </div>
+                    <div class="mt-3">
+                        <label class="text-sm font-medium" for="loan_notify_emails">Also email these addresses (comma separated, no account needed)</label>
+                        <textarea id="loan_notify_emails" name="loan_notify_emails" rows="2" class="{{ $field }}">{{ old('loan_notify_emails', $values['loan_notify_emails']) }}</textarea>
+                        <input type="hidden" name="loan_email_approval_enabled" value="0">
+                        <label class="flex items-center gap-2 text-sm mt-2">
+                            <input type="checkbox" name="loan_email_approval_enabled" value="1" @checked($values['loan_email_approval_enabled'])>
+                            Approve / Reject buttons in the email work without login (personal link, expires, works once; switch off if a link is forwarded)
+                        </label>
+                        <p class="text-xs text-gray-500 mt-1">They get the new-request email with the full stock table. Each address gets one email, even if listed twice or also an approver. To approve they still need to log in with approve permission.</p>
+                    </div>
                     <div class="grid sm:grid-cols-2 gap-4 mt-3">
                         <div>
                             <label class="text-sm font-medium">Review link in the email works for (days)</label>
@@ -290,6 +300,13 @@
                             <input type="number" name="loan_overdue_reminder_max" min="0" max="100" value="{{ $values['loan_overdue_reminder_max'] }}" class="{{ $field }}">
                         </div>
                     </div>
+                </div>
+
+                <div class="border-t pt-5">
+                    <h3 class="font-semibold">Passwords</h3>
+                    <label class="text-sm font-medium" for="password_min_length">Minimum password length (every role, at least 8)</label>
+                    <input id="password_min_length" type="number" name="password_min_length" min="8" max="64" value="{{ old('password_min_length', $values['password_min_length']) }}" class="{{ $field }}">
+                    <p class="text-xs text-gray-500 mt-1">Any characters are allowed. No upper / lower case, number or symbol rule, and passwords never expire. Applies to the next password change.</p>
                 </div>
 
                 <div>

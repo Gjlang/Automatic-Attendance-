@@ -20,22 +20,6 @@ Category: {{ $loan->asset->category?->name }}<br>
 
 @endforeach
 </x-mail::panel>
-@if ($stock)
-
-**Stock at the time of the request** (per category, for these dates)
-
-<x-mail::table>
-| Category | Total | Free | Requested | Free after approval |
-|:--|--:|--:|--:|--:|
-@foreach ($stock as $s)
-| {{ $s['category'] }} | {{ $s['total'] }} | {{ $s['free'] }} | {{ $s['requested'] }} | {{ $s['free_after'] }} |
-@endforeach
-</x-mail::table>
-@if ($stockProblem)
-
-**Warning:** not enough free stock for these dates, or an item is no longer available{{ collect($stock)->pluck('unavailable')->flatten()->isNotEmpty() ? ' ('.collect($stock)->pluck('unavailable')->flatten()->join(', ').')' : '' }}. Check before approving.
-@endif
-@endif
 
 <x-mail::button :url="$url">
 {{ $actionText }}

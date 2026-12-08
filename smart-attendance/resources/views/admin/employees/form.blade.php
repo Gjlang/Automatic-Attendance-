@@ -82,7 +82,7 @@
                     <label class="text-sm font-medium">
                         Password {{ $employee->exists ? '(leave empty to keep the current one)' : '' }}
                     </label>
-                    <input type="password" name="password" class="{{ $field }}" autocomplete="new-password" {{ $employee->exists ? '' : 'required' }}>
+                    <x-text-input type="password" name="password" class="{{ $field }}" autocomplete="new-password" :required="! $employee->exists" />
                     <x-input-error :messages="$errors->get('password')" class="mt-1" />
                 </div>
 

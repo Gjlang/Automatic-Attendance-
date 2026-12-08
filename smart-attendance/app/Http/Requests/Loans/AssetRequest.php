@@ -21,6 +21,7 @@ class AssetRequest extends FormRequest
             'location' => ['nullable', 'string', 'max:255'],
             'asset_number' => ['nullable', 'string', 'max:50'],
             'notes' => ['nullable', 'string', 'max:2000'],
+            'price' => ['nullable', 'numeric', 'min:0', 'max:9999999999'],
             'is_active' => ['boolean'],
         ];
     }

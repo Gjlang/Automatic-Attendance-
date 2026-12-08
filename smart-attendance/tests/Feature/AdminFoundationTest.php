@@ -184,15 +184,17 @@ class AdminFoundationTest extends TestCase
             ->assertNotFound();
     }
 
-    public function test_admin_roles_need_a_12_character_password(): void
+    public function test_every_role_only_needs_the_minimum_length_password(): void
     {
         $this->setUpFace();
         $super = $this->user('Super Admin');
-        $base = ['name' => 'A', 'status' => 'active', 'password' => 'short-pass1'];
+        $base = ['name' => 'A', 'status' => 'active'];
 
-        $this->actingAs($super)->post('/admin/employees', $base + ['email' => 'a@x.test', 'employee_id' => 'A1', 'role' => 'HR Admin'])
+        // 7 characters: too short, for any role.
+        $this->actingAs($super)->post('/admin/employees', $base + ['password' => 'abcdefg', 'email' => 'a@x.test', 'employee_id' => 'A1', 'role' => 'HR Admin', 'face_photo' => $this->selfie()])
             ->assertSessionHasErrors('password');
-        $this->actingAs($super)->post('/admin/employees', $base + ['email' => 'b@x.test', 'employee_id' => 'A2', 'role' => 'Employee', 'face_photo' => $this->selfie()])
+        // 8 plain lower-case letters: fine, even for an admin role (no 12-character admin rule any more).
+        $this->actingAs($super)->post('/admin/employees', $base + ['password' => 'abcdefgh', 'email' => 'b@x.test', 'employee_id' => 'A2', 'role' => 'HR Admin', 'face_photo' => $this->selfie()])
             ->assertSessionHasNoErrors();
     }
 

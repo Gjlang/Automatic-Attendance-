@@ -69,11 +69,9 @@
                     <p class="{{ $sub }}">Manage loans</p>
                     <div class="{{ $grid }}">
                         @can('approve-loans')
-                            <x-home-tile :href="route('admin.loan-requests.index')" title="Approve requests" text="Pending borrow requests.">
-                                @if ($pendingLoans) <span class="ml-1 px-2 rounded-full bg-amber-500 text-white text-xs">{{ $pendingLoans }} to approve</span> @endif
+                            <x-home-tile :href="route('admin.assets-loans')" title="Assets & Loans" text="Requests to approve, active and overdue loans, stock and history in one page.">
+                                @if ($pendingLoans) <span class="ml-1 px-2 rounded-full bg-amber-600 text-white text-xs">{{ $pendingLoans }} to approve</span> @endif
                             </x-home-tile>
-                            <x-home-tile :href="route('admin.asset-dashboard')" title="Asset dashboard" text="Available, borrowed, overdue and recent loans." />
-                            <x-home-tile :href="route('admin.loans.index')" title="Loan history" text="Every loan, filters and Excel export." />
                         @endcan
                         @can('manage-assets')
                             <x-home-tile :href="route('admin.assets.index')" title="Manage assets" text="Add stock, categories, CSV import." />

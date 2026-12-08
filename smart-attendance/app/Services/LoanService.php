@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Asset;
+use App\Models\Category;
 use App\Models\Loan;
 use App\Models\LoanRequest;
 use App\Models\Setting;
@@ -11,6 +12,8 @@ use App\Notifications\LoanUpdate;
 use Closure;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection as BaseCollection;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
@@ -65,14 +68,38 @@ class LoanService
         ActivityLogger::audit('loan.requested', $request, null, [
             'assets' => $request->loans->pluck('asset.code')->all(), 'date_out' => $from->toDateString(), 'expected_return' => $to->toDateString(),
         ]);
-        $stock = $this->stock($request); // snapshot: the email shows stock at the time of the request
-        $this->safely(fn () => Notification::send($this->approvalRecipients(), new LoanUpdate('submitted', $request->loans, $stock)));
-        $this->safely(fn () => $user->notify(new LoanUpdate('received', $request->loans)));
+        // One email per address: approvers first (they also get the in-app notice), then the extra addresses.
+        foreach ($this->approvalMailTo() as $email => $to) {
+            $this->notifyOnce("submitted:{$request->id}:{$email}", $to, new LoanUpdate('submitted', $request->loans));
+        }
+        $this->notifyOnce("received:{$request->id}", $user, new LoanUpdate('received', $request->loans));
 
         return $request;
     }
 
-    public function approve(LoanRequest $request, User $approver): LoanRequest
+    /**
+     * Everyone who gets the "new borrow request" email, keyed by lower-case address (so nobody gets it twice):
+     * approvalRecipients() (users) + the loan_notify_emails addresses (on-demand, no account needed).
+     *
+     * @return array<string, User|\Illuminate\Notifications\AnonymousNotifiable>
+     */
+    public function approvalMailTo(): array
+    {
+        $to = [];
+        foreach ($this->approvalRecipients() as $user) {
+            $to[Str::lower($user->email)] = $user;
+        }
+        foreach (self::emailList(Setting::get('loan_notify_emails')) as $email) {
+            if (! isset($to[$email]) && filter_var($email, FILTER_VALIDATE_EMAIL)) {
+                $to[$email] = Notification::route('mail', $email);
+            }
+        }
+
+        return $to;
+    }
+
+    /** $approver null + $viaEmail: decided from the email link by an address with no account (see EmailDecisionController). */
+    public function approve(LoanRequest $request, ?User $approver, ?string $viaEmail = null): LoanRequest
     {
         $request = DB::transaction(function () use ($request, $approver) {
             $request = $this->lockPending($request);
@@ -85,27 +112,27 @@ class LoanService
             $this->assertNoClash($assets, $loans->first()->date_out, $loans->first()->expected_return, $request->id);
 
             $request->loans()->where('status', 'pending')->update(['status' => 'approved']);
-            $request->update(['status' => 'approved', 'decided_by' => $approver->id, 'decided_at' => now()]);
+            $request->update(['status' => 'approved', 'decided_by' => $approver?->id, 'decided_at' => now()]);
 
             return $request;
         });
 
-        return $this->decided($request, 'approved');
+        return $this->decided($request, 'approved', $viaEmail);
     }
 
     /** $reason is optional (max 500 characters, checked by the controller); empty = no reason, as before. */
-    public function reject(LoanRequest $request, User $approver, ?string $reason = null): LoanRequest
+    public function reject(LoanRequest $request, ?User $approver, ?string $reason = null, ?string $viaEmail = null): LoanRequest
     {
         $reason = trim((string) $reason) ?: null;
         $request = DB::transaction(function () use ($request, $approver, $reason) {
             $request = $this->lockPending($request);
             $request->loans()->where('status', 'pending')->update(['status' => 'rejected']);
-            $request->update(['status' => 'rejected', 'decided_by' => $approver->id, 'decided_at' => now(), 'rejection_reason' => $reason]);
+            $request->update(['status' => 'rejected', 'decided_by' => $approver?->id, 'decided_at' => now(), 'rejection_reason' => $reason]);
 
             return $request;
         });
 
-        return $this->decided($request, 'rejected');
+        return $this->decided($request, 'rejected', $viaEmail);
     }
 
     /** Cancels a booking that has not started (any pending loan, or an approved one with Date Out in the future). */
@@ -150,7 +177,7 @@ class LoanService
 
         $loan->load('asset', 'user');
         ActivityLogger::audit('loan.returned', $loan, null, ['returned_on' => $loan->returned_on->toDateString(), 'late' => $loan->isLate()]);
-        $this->safely(fn () => $loan->user->notify(new LoanUpdate('returned', new Collection([$loan]))));
+        $this->notifyOnce("returned:{$loan->id}", $loan->user, new LoanUpdate('returned', new Collection([$loan])));
 
         return $loan;
     }
@@ -191,7 +218,8 @@ class LoanService
             if ($dryRun) {
                 continue;
             }
-            $this->safely(fn () => $loan->user->notify(new LoanUpdate($kind, new Collection([$loan]))));
+            // Keyed by day: a second run, or a re-run after a crash before the save below, sends nothing new.
+            $this->notifyOnce("{$kind}:{$loan->id}:{$today->toDateString()}", $loan->user, new LoanUpdate($kind, new Collection([$loan])));
             $loan->forceFill(['last_reminder_at' => now()]
                 + ($kind === 'overdue' ? ['overdue_reminders_sent' => $loan->overdue_reminders_sent + 1] : []))->save();
         }
@@ -253,28 +281,68 @@ class LoanService
      */
     public function stock(LoanRequest $request): array
     {
-        $items = $request->loans()->whereIn('status', Loan::ACTIVE)->with('asset.category')->get();
-        if ($items->isEmpty()) {
-            return [];
-        }
-        $taken = Loan::overlapping($items->first()->date_out, $items->first()->expected_return)
-            ->where('loan_request_id', '!=', $request->id)->pluck('asset_id')->unique();
+        return $this->stockTable(null, null, $request)->where('requested', '>', 0)->map(fn (array $r) => [
+            'category' => $r['item'], 'total' => $r['total'], 'free' => $r['available'], 'requested' => $r['requested'],
+            'free_after' => $r['after'], 'unavailable' => $r['unavailable'],
+        ])->values()->all();
+    }
 
-        return $items->groupBy(fn (Loan $l) => $l->asset->category_id)->map(function ($loans) use ($taken) {
-            $category = $loans->first()->asset->category;
-            $active = Asset::active()->where('category_id', $category->id)->pluck('id');
-            $free = $active->diff($taken)->count();
+    /**
+     * Stock of EVERY category (one row per category: assets have no quantity, each is one unit), for [$from, $to]
+     * (default today). With $request: its dates, and its own items are left out of on_loan/pending and shown as
+     * requested / after instead. Fixed number of queries whatever the row count. Lowest "after" first.
+     *   total      active assets
+     *   on_loan    taken by an approved loan on those dates (overdue unreturned items stay taken)
+     *   pending    taken only by a pending (open) request on those dates
+     *   available  total - on_loan - pending
+     *   requested  items of $request in the category; after = available - requested
+     *   low        after <= setting loan_low_stock_at
+     *   unavailable codes of $request's items that are inactive or taken by another request (approval would fail)
+     *
+     * @return BaseCollection<int, array{category_id: int, item: string, price: ?string, total: int, on_loan: int, pending: int, available: int, requested: int, after: int, low: bool, unavailable: list<string>}>
+     */
+    public function stockTable($from = null, $to = null, ?LoanRequest $request = null): BaseCollection
+    {
+        $mine = $request ? $request->loans()->whereIn('status', Loan::ACTIVE)->with('asset')->get() : new Collection;
+        if ($request && $mine->isEmpty()) {
+            return collect();
+        }
+        $from = $mine->first()?->date_out ?? Carbon::parse($from ?? today())->startOfDay();
+        $to = $mine->first()?->expected_return ?? Carbon::parse($to ?? $from)->startOfDay();
+
+        $assets = Asset::active()->get(['id', 'category_id', 'price']);
+        // asset_id => 'approved' | 'pending' (approved wins). Filtered in PHP: no long IN (...) list for old SQLite.
+        $taken = Loan::overlapping($from, $to)->when($request, fn ($q) => $q->where('loan_request_id', '!=', $request->id))
+            ->get(['asset_id', 'status'])->groupBy('asset_id')
+            ->map(fn ($loans) => $loans->contains('status', 'approved') ? 'approved' : 'pending');
+        $names = Category::pluck('name', 'id');
+        $byCategory = $assets->groupBy('category_id');
+        $low = (int) Setting::get('loan_low_stock_at');
+
+        return $byCategory->keys()->merge($mine->pluck('asset.category_id'))->unique()->map(function ($id) use ($byCategory, $taken, $names, $mine, $low) {
+            $states = collect($byCategory[$id] ?? [])->map(fn (Asset $a) => $taken[$a->id] ?? null);
+            $prices = collect($byCategory[$id] ?? [])->pluck('price')->filter(fn ($p) => $p !== null)->map(fn ($p) => (float) $p);
+            $total = $states->count();
+            $onLoan = $states->filter(fn ($s) => $s === 'approved')->count();
+            $pending = $states->filter(fn ($s) => $s === 'pending')->count();
+            $requested = $mine->filter(fn (Loan $l) => $l->asset->category_id == $id);
 
             return [
-                'category' => $category->name,
-                'total' => $active->count(),
-                'free' => $free,
-                'requested' => $loans->count(),
-                'free_after' => $free - $loans->count(),
-                'unavailable' => $loans->filter(fn (Loan $l) => ! $l->asset->is_active || $taken->contains($l->asset_id))
+                'category_id' => (int) $id,
+                'item' => $names[$id] ?? 'Unknown',
+                // "RM 50.00", or "RM 50.00 – RM 80.00" when units differ; null when no unit has a price.
+                'price' => $prices->isEmpty() ? null : collect([$prices->min(), $prices->max()])->unique()->map(fn ($p) => Asset::money($p))->join(' – '),
+                'total' => $total,
+                'on_loan' => $onLoan,
+                'pending' => $pending,
+                'available' => $available = $total - $onLoan - $pending,
+                'requested' => $requested->count(),
+                'after' => $after = $available - $requested->count(),
+                'low' => $after <= $low,
+                'unavailable' => $requested->filter(fn (Loan $l) => ! $l->asset->is_active || isset($taken[$l->asset_id]))
                     ->map(fn (Loan $l) => $l->asset->code)->values()->all(),
             ];
-        })->values()->all();
+        })->sortBy([['after', 'asc'], ['item', 'asc']])->values();
     }
 
     /** True when the stock block needs a warning: something would go below zero or is no longer available. */
@@ -313,6 +381,24 @@ class LoanService
         try {
             $send();
         } catch (\Throwable $e) {
+            report($e);
+        }
+    }
+
+    /**
+     * Queues $notification to $to at most once per $key (e.g. "approved:12"), so a retried action or a re-run reminder
+     * never mails twice. The marker is kept 30 days (cache add = INSERT OR IGNORE, fine on old SQLite) and removed if
+     * queueing fails, so a later try can still send. A failure is logged, never thrown at the user.
+     */
+    private function notifyOnce(string $key, object $to, LoanUpdate $notification): void
+    {
+        $key = 'loan-mail:'.$key;
+        try {
+            if (Cache::add($key, 1, now()->addDays(30))) {
+                $to->notify($notification);
+            }
+        } catch (\Throwable $e) {
+            $this->safely(fn () => Cache::forget($key));
             report($e);
         }
     }
@@ -359,12 +445,13 @@ class LoanService
         return $request;
     }
 
-    private function decided(LoanRequest $request, string $status): LoanRequest
+    private function decided(LoanRequest $request, string $status, ?string $viaEmail = null): LoanRequest
     {
         $request->load('loans.asset', 'user');
         ActivityLogger::audit("loan.{$status}", $request, ['status' => 'pending'],
-            ['status' => $status] + ($request->rejection_reason ? ['rejection_reason' => $request->rejection_reason] : []));
-        $this->safely(fn () => $request->user->notify(new LoanUpdate($status, $request->loans->where('status', $status)->values())));
+            ['status' => $status] + ($request->rejection_reason ? ['rejection_reason' => $request->rejection_reason] : [])
+            + ($viaEmail ? ['via_email_link' => $viaEmail] : []));
+        $this->notifyOnce("{$status}:{$request->id}", $request->user, new LoanUpdate($status, $request->loans->where('status', $status)->values()));
 
         return $request;
     }

@@ -108,12 +108,8 @@ class AppServiceProvider extends ServiceProvider
         Event::listen(PasswordReset::class, fn (PasswordReset $e) => SecurityLog::record('password_reset', $e->user));
         Event::listen(Lockout::class, fn (Lockout $e) => SecurityLog::record('lockout', null, (string) $e->request->input('email')));
 
-        // Used by Breeze profile password change and password reset.
-        // On reset nobody is logged in, so look the account up by the submitted email.
-        Password::defaults(function () {
-            $user = auth()->user() ?? User::where('email', (string) request('email'))->first();
-
-            return User::passwordRule($user?->hasAdminRole() ?? false, $user);
-        });
+        // Profile change, reset and admin-set passwords: one flexible rule for every role. Only a minimum length
+        // (Admin > Settings, never below 8); any characters, no complexity, reuse or breach (HTTP) checks.
+        Password::defaults(fn () => Password::min(User::passwordMinLength()));
     }
 }

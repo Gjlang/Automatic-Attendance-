@@ -9,45 +9,51 @@ use App\Models\Loan;
 use App\Models\LoanRequest;
 use App\Models\User;
 use App\Services\ActivityLogger;
+use App\Services\LoanService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Maatwebsite\Excel\Excel as ExcelFormat;
 use Maatwebsite\Excel\Facades\Excel;
 
-/** Route group: can:approve-loans. Asset dashboard, full loan history, export. */
+/** Route group: can:approve-loans. Assets & Loans page (requests, active loans, overdue, stock, history), export. */
 class LoanController extends Controller
 {
     public const FILTER_STATUSES = ['pending', 'approved', 'borrowed', 'overdue', 'returned', 'late', 'rejected', 'cancelled'];
 
-    public function dashboard()
-    {
-        // shortcut: statuses are worked out in PHP over all assets; fine for hundreds, move to SQL if stock reaches thousands.
-        $statuses = Asset::active()->with('approvedLoans')->get()->map->status()->countBy();
-
-        return view('admin.loans.dashboard', [
-            'cards' => [
-                'Total' => $statuses->sum(),
-                'Available' => $statuses['available'] ?? 0,
-                'Borrowed' => $statuses['borrowed'] ?? 0,
-                'Overdue' => $statuses['overdue'] ?? 0,
-            ],
-            'overdue' => Loan::with(['asset', 'user'])->where('status', 'approved')->whereDate('expected_return', '<', today())->orderBy('expected_return')->get(),
-            'recent' => Loan::with(['asset', 'user'])->latest()->limit(10)->get(),
-            'pendingRequests' => LoanRequest::where('status', 'pending')->count(),
-        ]);
-    }
-
-    public function index(Request $request)
+    /** Everything on one page. History keeps its filters, paging and export; the other sections show every open row. */
+    public function page(Request $request, LoanService $service)
     {
         $filters = $this->filters($request);
+        $active = Loan::with(['asset', 'user'])->where('status', 'approved')->orderBy('expected_return')->get();
+        $overdue = $active->filter->isOverdue()->values();
+        $pending = LoanRequest::with(['user', 'loans.asset'])->where('status', 'pending')->oldest()->get();
+        $stock = $service->stockTable();
 
-        return view('admin.loans.index', [
-            'loans' => $this->query($filters)->paginate(25)->withQueryString(),
+        return view('admin.loans.page', [
+            'cards' => [
+                'Total items' => $stock->sum('total'),
+                'Available' => $stock->sum('available'),
+                'On loan' => $stock->sum('on_loan'),
+                'Overdue' => $overdue->count(),
+                'Pending requests' => $pending->count(),
+                'Low stock' => $stock->where('low', true)->count(),
+            ],
+            'pending' => $pending,
+            'active' => $active,
+            'overdue' => $overdue,
+            'stock' => $stock,
+            'loans' => $this->query($filters)->paginate(25)->withQueryString()->fragment('history'),
             'filters' => $filters,
             'users' => User::whereHas('loans')->orderBy('name')->get(['id', 'name']),
             'assets' => Asset::orderBy('code')->get(['id', 'code', 'name']),
         ]);
+    }
+
+    /** Old URLs (/admin/asset-dashboard, /admin/loan-requests, /admin/loans): same query string, matching section. */
+    public function legacy(Request $request, string $section)
+    {
+        return redirect()->to(route('admin.assets-loans', $request->query()).'#'.$section);
     }
 
     public function export(Request $request)

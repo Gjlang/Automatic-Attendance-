@@ -10,13 +10,6 @@ use Illuminate\Http\Request;
 /** Route group: can:approve-loans. */
 class LoanRequestController extends Controller
 {
-    public function index()
-    {
-        return view('admin.loans.requests', [
-            'requests' => LoanRequest::with(['user', 'loans.asset'])->where('status', 'pending')->oldest()->get(),
-        ]);
-    }
-
     /**
      * One request with live stock. Read only: approving / rejecting are the POST routes below. The email link is signed
      * and expires (loan_review_link_days); a link with a bad or expired signature is refused. Login + approve-loans are

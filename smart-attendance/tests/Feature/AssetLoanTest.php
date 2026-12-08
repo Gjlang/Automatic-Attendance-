@@ -249,11 +249,11 @@ class AssetLoanTest extends TestCase
         $this->actingAs($this->staff)->get('/assets/'.$this->asset('L01')->id)->assertOk()->assertSee('not returned yet');
         $this->actingAs($this->staff)->get('/borrow')->assertOk();
         $this->actingAs($this->staff)->get('/my-loans')->assertOk()->assertSee('Lenovo Y50');
-        foreach (['/admin/loan-requests', '/admin/loans?status=overdue', '/admin/asset-dashboard', '/admin/assets', '/admin/assets/create',
+        foreach (['/admin/assets-loans', '/admin/assets-loans?status=overdue', '/admin/assets', '/admin/assets/create',
             '/admin/assets/'.$this->asset('L01')->id.'/edit', '/admin/assets/import', '/admin/categories', '/dashboard'] as $url) {
             $this->actingAs($admin)->get($url)->assertOk();
         }
-        $this->actingAs($admin)->get('/admin/asset-dashboard')->assertSee('3d late');
+        $this->actingAs($admin)->get('/admin/assets-loans')->assertSee('3d late');
     }
 
     public function test_export_downloads_csv(): void
@@ -338,7 +338,7 @@ class AssetLoanTest extends TestCase
         $this->assertSame(3, $loan->daysLate());
         $this->assertSame('late', $loan->displayStatus());
         $this->actingAs($this->staff)->get('/my-loans')->assertSee('3 day(s) late');
-        $this->actingAs($this->approver)->get('/admin/loans?status=late')->assertSee('Lenovo Y50');
+        $this->actingAs($this->approver)->get('/admin/assets-loans?status=late')->assertSee('Lenovo Y50');
     }
 
     // ---------- asset status ----------
@@ -449,9 +449,9 @@ class AssetLoanTest extends TestCase
         $this->artisan('loans:remind')->expectsOutputToContain('Reminders sent: 0. Items in overdue digest: 0.');
         Notification::assertSentTimes(LoanUpdate::class, 4);
 
-        // Next day: overdue + (now due today/overdue) loans get one more each.
+        // Next day: L01 is due today, L02 is overdue for the first time; L03 waits (overdue reminders every 3 days by default).
         Carbon::setTestNow('2026-12-04 09:00:00');
-        $this->assertSame(3, app(LoanService::class)->sendReminders()[0]);
+        $this->assertSame(2, app(LoanService::class)->sendReminders()[0]);
     }
 
     public function test_reminder_mail_renders_with_days_late(): void

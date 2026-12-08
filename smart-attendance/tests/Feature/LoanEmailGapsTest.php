@@ -230,7 +230,7 @@ class LoanEmailGapsTest extends TestCase
 
         $this->assertStringContainsString("/admin/loan-requests/{$req->id}?expires=".now()->addDays(3)->getTimestamp(), $html);
         $this->assertStringContainsString('signature=', $html);
-        $this->assertStringContainsString('Review request', $html);
+        $this->assertStringContainsString('review in the app', $html);
     }
 
     public function test_approve_and_reject_from_review_page_and_no_double_decision(): void
@@ -274,8 +274,8 @@ class LoanEmailGapsTest extends TestCase
         $this->borrow($this->staff, ['L01']);
         $req = $this->lastRequest();
 
-        $this->actingAs($this->hr)->get(route('admin.loan-requests.index'))->assertOk()
-            ->assertSee(route('admin.loan-requests.show', $req))->assertSee('Reason (optional)');
+        $this->actingAs($this->hr)->get(route('admin.assets-loans'))->assertOk()
+            ->assertSee(route('admin.loan-requests.show', $req))->assertSee('Reason (shown to the borrower)');
     }
 
     // ---------- Task 3: stock ----------
@@ -314,14 +314,15 @@ class LoanEmailGapsTest extends TestCase
         $this->assertSame(6, $service->stock($second)[0]['free']);
     }
 
-    public function test_unavailable_asset_gives_a_warning_on_page_and_in_email_snapshot(): void
+    public function test_unavailable_asset_gives_a_warning_on_page_and_in_email(): void
     {
         $this->borrow($this->staff, ['L01', 'L02'])->assertSessionHasNoErrors();
         $req = $this->lastRequest();
 
-        // Snapshot taken at request time and passed to the email.
+        // The email reads stock when it is sent: no problem yet.
         $sent = Notification::sent($this->annie, LoanUpdate::class)->first(fn ($n) => $n->kind === 'submitted');
-        $this->assertSame(['category' => 'Laptop', 'total' => 6, 'free' => 6, 'requested' => 2, 'free_after' => 4, 'unavailable' => []], $sent->stock[0]);
+        $this->assertStringNotContainsString('Warning', (string) $sent->toMail($this->annie)->render());
+        $this->assertSame(['category' => 'Laptop', 'total' => 6, 'free' => 6, 'requested' => 2, 'free_after' => 4, 'unavailable' => []], app(LoanService::class)->stock($req)[0]);
 
         $this->asset('L01')->update(['is_active' => false]);
         $live = app(LoanService::class)->stock($req);
@@ -332,12 +333,10 @@ class LoanEmailGapsTest extends TestCase
         $this->actingAs($this->annie)->get(route('admin.loan-requests.show', $req))->assertOk()
             ->assertSee('Warning: not enough free stock')->assertSee('(L01)');
 
-        // The email still shows the snapshot (no warning), labelled as such.
-        $html = (string) $sent->toMail($this->annie)->render();
-        $this->assertStringContainsString('Stock at the time of the request', $html);
-        $this->assertStringNotContainsString('Warning', $html);
-        $warned = (string) (new LoanUpdate('submitted', $req->loans, $live))->toMail($this->annie)->render();
+        // Sent (or retried) after the change: the email warns too.
+        $warned = (string) $sent->toMail($this->annie)->render();
         $this->assertStringContainsString('Warning', $warned);
+        $this->assertStringContainsString('(L01)', $warned);
     }
 
     public function test_negative_free_after_is_a_problem(): void
@@ -449,24 +448,26 @@ class LoanEmailGapsTest extends TestCase
         $this->assertSame(1, $first->fresh()->overdue_reminders_sent);
     }
 
-    public function test_overdue_interval_default_is_every_day(): void
+    public function test_overdue_interval_default_is_every_three_days(): void
     {
-        $loan = $this->loan($this->staff, 'C01', '2026-11-20', '2026-11-25');
-        $loan->forceFill(['last_reminder_at' => '2026-12-02 09:00:00', 'overdue_reminders_sent' => 5])->save();
+        $waits = $this->loan($this->staff, 'C01', '2026-11-20', '2026-11-25');
+        $waits->forceFill(['last_reminder_at' => '2026-12-01 09:00:00', 'overdue_reminders_sent' => 1])->save();
+        $due = $this->loan($this->staff, 'C02', '2026-11-20', '2026-11-25');
+        $due->forceFill(['last_reminder_at' => '2026-11-30 09:00:00', 'overdue_reminders_sent' => 1])->save();
 
         $this->assertSame(1, app(LoanService::class)->sendReminders()[0]);
+        $this->assertSame(2, $due->fresh()->overdue_reminders_sent);
     }
 
-    public function test_overdue_max_setting_and_unlimited_default(): void
+    public function test_overdue_max_default_is_five_and_zero_means_no_limit(): void
     {
         $loan = $this->loan($this->staff, 'C01', '2026-11-20', '2026-11-25');
-        $loan->forceFill(['last_reminder_at' => '2026-12-02 09:00:00', 'overdue_reminders_sent' => 50])->save();
-        $this->assertSame(1, app(LoanService::class)->sendReminders()[0]); // default 0 = no limit
+        $loan->forceFill(['last_reminder_at' => '2026-11-20 09:00:00', 'overdue_reminders_sent' => 5])->save();
+        $this->assertSame(0, app(LoanService::class)->sendReminders()[0]); // capped at 5
 
-        Carbon::setTestNow('2026-12-04 10:00:00');
-        Setting::put('loan_overdue_reminder_max', 51);
-        $this->assertSame(0, app(LoanService::class)->sendReminders()[0]);
-        $this->assertSame(51, $loan->fresh()->overdue_reminders_sent);
+        Setting::put('loan_overdue_reminder_max', 0);
+        $this->assertSame(1, app(LoanService::class)->sendReminders()[0]);
+        $this->assertSame(6, $loan->fresh()->overdue_reminders_sent);
     }
 
     public function test_dry_run_lists_and_sends_nothing(): void
@@ -584,8 +585,12 @@ class LoanEmailGapsTest extends TestCase
     {
         $this->assertSame(7, Setting::get('loan_review_link_days'));
         $this->assertSame(1, Setting::get('loan_due_soon_days'));
-        $this->assertSame(1, Setting::get('loan_overdue_reminder_interval_days'));
-        $this->assertSame(0, Setting::get('loan_overdue_reminder_max'));
+        $this->assertSame(3, Setting::get('loan_overdue_reminder_interval_days'));
+        $this->assertSame(5, Setting::get('loan_overdue_reminder_max'));
+        $this->assertTrue(Setting::get('loan_email_approval_enabled'));
+        $this->assertSame(8, Setting::get('password_min_length'));
+        $this->assertSame(['annie@bluedale.com.my', 'lyndon@bluedale.com.my', 'chang@bluedale.com.my', 'gilangeko70@gmail.com'],
+            LoanService::emailList(Setting::get('loan_notify_emails')));
     }
 
     public function test_mail_failure_never_breaks_a_request(): void

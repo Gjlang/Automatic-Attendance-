@@ -2,14 +2,12 @@
 
 namespace App\Models;
 
-use App\Rules\NotRecentlyUsedPassword;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Carbon;
-use Illuminate\Validation\Rules\Password;
 use Spatie\Permission\Traits\HasRoles;
 
 class User extends Authenticatable
@@ -151,16 +149,10 @@ class User extends Authenticatable
         return $this->hasAnyRole(config('attendance.security.admin_roles'));
     }
 
-    /** Admin roles need a longer password (config attendance.security). With $user, recent passwords are refused too. */
-    public static function passwordRule(bool|string|null $adminOrRole, ?User $user = null): Password
+    /** Minimum password length for every role (setting password_min_length, never below 8). */
+    public static function passwordMinLength(): int
     {
-        $admin = is_string($adminOrRole)
-            ? in_array($adminOrRole, config('attendance.security.admin_roles'), true)
-            : (bool) $adminOrRole;
-
-        $rule = Password::min(config($admin ? 'attendance.security.admin_password_min' : 'attendance.security.password_min'));
-
-        return $user?->exists ? $rule->rules([new NotRecentlyUsedPassword($user)]) : $rule;
+        return max(8, (int) Setting::get('password_min_length'));
     }
 
     public function isActive(): bool
