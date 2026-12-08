@@ -17,7 +17,8 @@
             @endif
             @if ($errors->any())
                 <div class="mb-4 rounded-xl p-4 text-sm bg-red-100 text-red-800" role="alert">
-                    {{ $errors->has('selfie') ? 'The selfie could not be used. Please try again.' : 'Something went wrong with the location data. Please reload the page and try again.' }}
+                    {{-- Burst frames are part of the photo: their errors must not read as a location problem. --}}
+                    {{ $errors->hasAny(['selfie', 'frames', 'frames.*']) ? 'The selfie could not be used. Please try again.' : 'Something went wrong with the location data. Please reload the page and try again.' }}
                 </div>
             @endif
 

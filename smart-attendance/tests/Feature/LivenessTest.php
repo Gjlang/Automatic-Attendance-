@@ -89,6 +89,19 @@ class LivenessTest extends TestCase
         return AttendanceAttempt::latest('id')->firstOrFail();
     }
 
+    public function test_an_unusable_burst_frame_is_reported_as_a_photo_problem_not_a_location_problem(): void
+    {
+        $user = $this->employee();
+        $tooBig = UploadedFile::fake()->image('frame1.jpg', 640, 480)->size(config('attendance.face.max_upload_kb') + 1);
+
+        $this->scanViaPage($user, ['frames' => [$tooBig]])->assertSessionHasErrors('frames.0');
+
+        $this->actingAs($user)->get('/attendance')
+            ->assertSee('The selfie could not be used')
+            ->assertDontSee('location data');
+        $this->assertSame(0, AttendanceAttempt::count());
+    }
+
     // ---------- fake driver ----------
 
     public function test_fake_driver_pass_fail_borderline_and_outage(): void
