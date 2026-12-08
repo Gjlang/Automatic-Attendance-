@@ -33,6 +33,7 @@ class AttendanceController extends Controller
             'gpsMaxAttempts' => Setting::get('gps_max_attempts'),
             'shift' => $service->currentShift($user),
             'graceMinutes' => (int) ($user->schedule(today())?->grace_minutes ?? 0),
+            'perfTiming' => (bool) Setting::get('perf_timing_enabled'),
         ]);
     }
 
@@ -58,6 +59,8 @@ class AttendanceController extends Controller
             'face_descriptor' => ['nullable', 'string', 'max:6000'],
             'face_count' => ['nullable', 'integer', 'between:0,20'],
             'face_score' => ['nullable', 'numeric', 'between:0,1'],
+            // Page timings (only sent when perf_timing_enabled is on); whitelisted numbers are kept, see PerfTimer.
+            'client_timing' => ['nullable', 'string', 'max:500'],
         ]);
 
         // Readings arrive as JSON from the browser. Only lat/lng/accuracy/mocked are kept;
@@ -90,12 +93,15 @@ class AttendanceController extends Controller
             ));
         }
 
-        return redirect()->route('attendance.show')->with('attendance_flash', [
+        $response = redirect()->route('attendance.show')->with('attendance_flash', [
             'kind' => $result['kind'],
             'message' => $result['message'],
             // The page polls this attempt while the face check is retried in the background.
             'verify_attempt' => ! empty($result['verifying']) ? $result['attempt_id'] : null,
         ]);
+
+        // Durations only (perf_timing_enabled): visible in DevTools > Network > the POST > Timing.
+        return empty($result['timing']) ? $response : $response->header('Server-Timing', $result['timing']);
     }
 
     /** Polled by the "Verifying..." screen. Only the owner of the attempt can read it. */

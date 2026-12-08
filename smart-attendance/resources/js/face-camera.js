@@ -40,20 +40,52 @@ export function setFiles(input, files) {
 }
 
 // ---------- Face code (runs on the phone; the server compares and decides) ----------
-// Models (~7 MB) are served from /models/face and cached by the browser after the first download.
+// Models (~7 MB) are cached long-term (public/.htaccess, public/sw.js). Changing a model file: put the new set in a
+// NEW folder (v2), point this at it and bump MODELS in sw.js. Never overwrite files in place: browsers keep them a year.
+const MODEL_URI = '/models/face/v1';
+const DETECTOR = { inputSize: 416, scoreThreshold: 0.5 };
 let faceApi = null;
 
 function loadFaceApi() {
     faceApi ??= (async () => {
         const api = await import('@vladmandic/face-api');
         await Promise.all([
-            api.nets.tinyFaceDetector.loadFromUri('/models/face'),
-            api.nets.faceLandmark68Net.loadFromUri('/models/face'),
-            api.nets.faceRecognitionNet.loadFromUri('/models/face'),
+            api.nets.tinyFaceDetector.loadFromUri(MODEL_URI),
+            api.nets.faceLandmark68Net.loadFromUri(MODEL_URI),
+            api.nets.faceRecognitionNet.loadFromUri(MODEL_URI),
         ]);
+        mark('models_ready');
+        setTimeout(() => warmUp(api), 0); // not awaited: the real check never waits for it
         return api;
     })().catch((e) => { faceApi = null; throw e; });
     return faceApi;
+}
+
+// The first run of each network compiles its WebGL shaders (seconds on low-end phones). Running them once on a blank
+// canvas moves that cost to while the employee lines up the photo. Results are thrown away; errors are ignored.
+async function warmUp(api) {
+    try {
+        const c = document.createElement('canvas');
+        c.width = 160; c.height = 160;
+        await api.detectAllFaces(c, new api.TinyFaceDetectorOptions(DETECTOR)); // same input size as the real check
+        await api.detectFaceLandmarks(c); // a blank canvas has no face, so the two other networks are run directly
+        await api.computeFaceDescriptor(c);
+    } catch (e) { /* warm-up only */ }
+}
+
+// ---------- Timing marks (numbers only: ms since the page opened) ----------
+const marks = {};
+
+export function mark(name) {
+    marks[name] = Math.round(performance.now());
+}
+
+/** Fills the hidden field client_timing if the page has one (only when Admin > Settings turned timing on). */
+export function fillTiming(form) {
+    const input = form.querySelector('input[name="client_timing"]');
+    if (!input) return;
+    mark('submit');
+    input.value = JSON.stringify(marks);
 }
 
 /** Starts the model download early (while GPS and the camera warm up). */
@@ -72,7 +104,7 @@ export async function describeFace(file) {
         const c = document.createElement('canvas');
         c.width = bitmap.width; c.height = bitmap.height;
         c.getContext('2d').drawImage(bitmap, 0, 0);
-        const faces = await api.detectAllFaces(c, new api.TinyFaceDetectorOptions({ inputSize: 416, scoreThreshold: 0.5 }))
+        const faces = await api.detectAllFaces(c, new api.TinyFaceDetectorOptions(DETECTOR))
             .withFaceLandmarks().withFaceDescriptors();
         if (faces.length !== 1) return { count: faces.length, score: 0, descriptor: null };
         return { count: 1, score: faces[0].detection.score, descriptor: Array.from(faces[0].descriptor) };

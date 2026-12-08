@@ -367,7 +367,8 @@ to Claude Code or Claude to fix before continuing with Phase 3.
 ## Deploy on cPanel (shared hosting)
 
 No Docker or Python needed: face recognition runs in the employee's browser (`FACE_DRIVER=browser`, models in
-`public/models/face`, ~7 MB, cached after the first load) and the server compares the face codes.
+`public/models/face/v1`, ~7 MB, cached for a year by the browser and the service worker; a model change goes into a
+new folder, see `resources/js/face-camera.js`) and the server compares the face codes.
 
 1. **PHP**: cPanel > Select PHP Version: 8.2 or newer, with the `gd`, `pdo_sqlite`, `mbstring`, `openssl`, `fileinfo` extensions.
 2. **Upload** the project (with `vendor/` and `public/build/`: run `composer install --no-dev` and `npm run build` locally first)
@@ -393,10 +394,12 @@ No Docker or Python needed: face recognition runs in the employee's browser (`FA
    "database is locked". Add to `.env`, then `php artisan config:cache`:
 
        DB_JOURNAL_MODE=WAL      # readers no longer block the writer
-       DB_BUSY_TIMEOUT=5000     # wait up to 5 s for a lock instead of failing at once
+       DB_BUSY_TIMEOUT=5000     # wait at most 5 s for a lock, then fail with "database is locked"
        DB_SYNCHRONOUS=NORMAL    # optional; safe with WAL, faster writes
 
-   Unset (the default) keeps SQLite's own behaviour. WAL needs a local disk (not NFS) and creates
+   Unset (the default) keeps PHP's own behaviour: PDO waits up to **60 s** for a lock (PRAGMA busy_timeout = 60000),
+   so a busy morning shows up as scans that hang for many seconds, not as errors. Set DB_BUSY_TIMEOUT=5000 together
+   with WAL (with WAL, readers no longer wait for the writer, so 5 s is rarely reached). WAL needs a local disk (not NFS) and creates
    `database.sqlite-wal` / `-shm` next to the database: back up all three files together, or run
    `sqlite3 database.sqlite ".backup copy.sqlite"`. To undo: remove the lines, `config:cache`, then
    `sqlite3 database/database.sqlite "PRAGMA journal_mode=DELETE;"` (WAL mode is stored in the file).

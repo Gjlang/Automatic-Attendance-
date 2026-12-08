@@ -66,6 +66,7 @@ class SettingController extends Controller
         $values['notifications_enabled'] = (bool) Setting::get('notifications_enabled');
         $values['appeals_enabled'] = (bool) Setting::get('appeals_enabled');
         $values['leave_requests_enabled'] = (bool) Setting::get('leave_requests_enabled');
+        $values['perf_timing_enabled'] = (bool) Setting::get('perf_timing_enabled');
 
         return view('admin.settings', [
             'values' => $values,
@@ -85,6 +86,7 @@ class SettingController extends Controller
         $data['notifications_enabled'] = $request->boolean('notifications_enabled');
         $data['appeals_enabled'] = $request->boolean('appeals_enabled');
         $data['leave_requests_enabled'] = $request->boolean('leave_requests_enabled');
+        $data['perf_timing_enabled'] = $request->boolean('perf_timing_enabled');
         $reason = $data['reason'];
         unset($data['reason']);
 
