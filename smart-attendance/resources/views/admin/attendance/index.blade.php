@@ -8,6 +8,15 @@
                 @foreach (['xlsx' => 'Excel', 'csv' => 'CSV', 'pdf' => 'PDF'] as $fmt => $name)
                     <a href="{{ route('admin.attendance.export', array_filter($filters, fn ($v) => $v !== null && $v !== '') + ['from' => $from->toDateString(), 'to' => $to->toDateString(), 'format' => $fmt]) }}" class="px-3 py-2 bg-white border rounded-lg hover:bg-gray-50">{{ $name }}</a>
                 @endforeach
+                {{-- Print = the whole chosen month for the people matching the filters on screen (opens a print page). --}}
+                <form method="GET" action="{{ route('admin.attendance.print') }}" target="_blank" class="flex flex-wrap items-center gap-2">
+                    @foreach ($keep as $k => $v)<input type="hidden" name="{{ $k }}" value="{{ $v }}">@endforeach
+                    <input type="hidden" name="autoprint" value="1">
+                    <label class="sr-only" for="print-month">Month to print</label>
+                    <input id="print-month" type="month" name="month" value="{{ $month->format('Y-m') }}" required class="rounded-lg border-gray-300 text-sm">
+                    <button class="px-3 py-2 bg-indigo-600 text-white rounded-lg">Print month</button>
+                    <button name="format" value="xlsx" formaction="{{ route('admin.attendance.export-month') }}" formtarget="_self" class="px-3 py-2 bg-white border rounded-lg hover:bg-gray-50">Month Excel</button>
+                </form>
                 @can('review-attendance')
                     <a href="{{ route('admin.review.index') }}" class="px-3 py-2 bg-amber-500 text-white rounded-lg">Review queue ({{ $overview['pending'] }} pending today)</a>
                 @endcan
@@ -69,15 +78,18 @@
             {{-- Quick dates: one click, other filters kept --}}
             @php
                 $range = fn ($a, $b) => request()->fullUrlWithQuery(['from' => $a->toDateString(), 'to' => $b->toDateString(), 'page' => null]);
-                $quick = [
-                    'Today' => [today(), today()],
-                    'Yesterday' => [today()->subDay(), today()->subDay()],
-                    'This week' => [today()->startOfWeek(), today()],
-                    'Last 7 days' => [today()->subDays(6), today()],
-                    'This month' => [today()->startOfMonth(), today()],
-                    'Last month' => [today()->subMonthNoOverflow()->startOfMonth(), today()->subMonthNoOverflow()->endOfMonth()->startOfDay()],
-                ];
+                $quick = $presets; // DashboardService::presets(): the same ranges everywhere
                 $single = $from->eq($to);
+                $deptName = ($filters['department_id'] ?? null) ? $departments->firstWhere('id', $filters['department_id'])?->name : null;
+                // Active filters as removable chips (dates only when not the default "today").
+                $chips = array_filter([
+                    'from' => ! ($single && $from->isToday()) ? ['Dates', $single ? $from->format('d M Y') : $from->format('d M').' – '.$to->format('d M Y')] : null,
+                    'q' => ($filters['q'] ?? null) ? ['Search', $filters['q']] : null,
+                    'department_id' => $deptName ? ['Department', $deptName] : null,
+                    'status' => ($filters['status'] ?? null) ? ['Status', str_replace('_', ' ', $filters['status'])] : null,
+                    'verification' => ($filters['verification'] ?? null) ? ['Verification', str_replace('_', ' ', $filters['verification'])] : null,
+                    'needs_review' => ! empty($filters['needs_review']) ? ['Needs review', 'yes'] : null,
+                ]);
             @endphp
             <nav class="flex flex-wrap items-center gap-2 text-sm" aria-label="Quick date filter">
                 @if ($single)
@@ -105,12 +117,12 @@
                 </select>
                 {{-- Picking a date reloads at once (no need to press Filter) --}}
                 <label class="flex flex-col"><span class="text-xs text-gray-500">From</span>
-                    <input type="date" name="from" value="{{ $from->toDateString() }}" class="{{ $field }}" onchange="this.form.requestSubmit()"></label>
+                    <input type="date" name="from" value="{{ $from->toDateString() }}" class="{{ $field }}" onchange="if (this.form.to.value < this.value) this.form.to.value = this.value; this.form.requestSubmit()"></label>
                 <label class="flex flex-col"><span class="text-xs text-gray-500">To</span>
                     <input type="date" name="to" value="{{ $to->toDateString() }}" class="{{ $field }}" onchange="this.form.requestSubmit()"></label>
                 <select name="status" class="{{ $field }}" aria-label="Status">
                     <option value="">Any status</option>
-                    @foreach (['present', 'late', 'absent', 'not_checked_in', 'checked_out', 'pending', 'on_leave', 'holiday', 'missing_checkout', 'off'] as $s)
+                    @foreach (\App\Services\DashboardService::STATUS_FILTERS as $s)
                         <option value="{{ $s }}" @selected(($filters['status'] ?? null) === $s)>{{ str_replace('_', ' ', $s) }}</option>
                     @endforeach
                 </select>
@@ -123,8 +135,22 @@
                     </select>
                 @endif
                 <label class="flex items-center gap-1"><input type="checkbox" name="needs_review" value="1" @checked(! empty($filters['needs_review']))> Needs review</label>
-                <button class="px-3 py-2 bg-gray-800 text-white rounded-lg">Filter</button>
+                <div class="flex gap-2 col-span-2 md:col-span-1">
+                    <button class="flex-1 px-3 py-2 bg-gray-800 text-white rounded-lg">Apply</button>
+                    <a href="{{ route('admin.attendance.index') }}" class="flex-1 px-3 py-2 border rounded-lg text-center">Reset</a>
+                </div>
             </form>
+
+            @if ($chips)
+                <div class="flex flex-wrap items-center gap-2 text-sm" aria-label="Active filters">
+                    <span class="text-gray-500">Showing:</span>
+                    @foreach ($chips as $key => [$label, $value])
+                        <a href="{{ request()->fullUrlWithQuery($key === 'from' ? ['from' => null, 'to' => null, 'page' => null] : [$key => null, 'page' => null]) }}"
+                           class="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-indigo-50 text-indigo-800 border border-indigo-200"
+                           title="Remove this filter">{{ $label }}: {{ $value }} <span aria-hidden="true">&times;</span><span class="sr-only">(remove)</span></a>
+                    @endforeach
+                </div>
+            @endif
 
             {{-- Table (cards on phones). Today's view refreshes itself every 60 s, so late arrivals turn red without a reload. --}}
             <div id="attendance-table" data-live="{{ $to->isToday() ? '1' : '0' }}">

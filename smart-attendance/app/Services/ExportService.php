@@ -144,6 +144,13 @@ class ExportService
             : Excel::download(new ReportExport($report), $name, $format === 'csv' ? ExcelFormat::CSV : ExcelFormat::XLSX);
     }
 
+    /** A report opened as a print page (browser print): logged like a download, format "print". */
+    public function logPrint(User $user, string $type, array $filters, int $rows): void
+    {
+        $this->log($user, 'report', [$type], $filters, 'print', $rows);
+        ActivityLogger::access('report', null, 'printed:'.$type);
+    }
+
     /** Only the requester, only while ready and not expired, and only if they still have the permission. */
     public function download(Export $export, User $user): Response
     {

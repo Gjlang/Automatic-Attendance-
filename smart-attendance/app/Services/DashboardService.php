@@ -25,7 +25,8 @@ use Illuminate\Support\Facades\DB;
  */
 class DashboardService
 {
-    public const MAX_RANGE_DAYS = 31;
+    /** Longest date range for the page, print and export (validated in AttendanceFilterRequest, capped here too). */
+    public const MAX_RANGE_DAYS = 62;
 
     /** Card / filter groups. present = attended (on time, late, or forgot to check out). */
     public const STATUS_GROUPS = [
@@ -38,6 +39,9 @@ class DashboardService
         'holiday' => ['holiday'],
         'missing_checkout' => ['missing_checkout'],
     ];
+
+    /** Every value the Status filter accepts. rejected = the check-in scan was rejected (the day waits for review). */
+    public const STATUS_FILTERS = ['present', 'late', 'absent', 'not_checked_in', 'checked_out', 'pending', 'rejected', 'on_leave', 'holiday', 'missing_checkout', 'off'];
 
     public const VERIFICATION_FILTERS = ['location_failed', 'face_failed', 'liveness_failed', 'any_failed'];
 
@@ -78,19 +82,7 @@ class DashboardService
     public function table(array $f, int $perPage = 25): LengthAwarePaginator
     {
         [$from, $to] = $this->range($f);
-        $rows = $this->rows($from, $to, $f);
-
-        $rows = $rows
-            ->when($f['status'] ?? null, fn ($c, $s) => $s === 'checked_out'
-                ? $c->where('checked_out', true)
-                : $c->whereIn('status', self::STATUS_GROUPS[$s] ?? [$s]))
-            ->when($f['verification'] ?? null, fn ($c, $v) => $c->filter(fn ($r) => match ($v) {
-                'location_failed' => $r['location_failed'],
-                'face_failed' => $r['face_failed'],
-                'liveness_failed' => $r['liveness_failed'],
-                default => $r['location_failed'] || $r['face_failed'] || $r['liveness_failed'],
-            }))
-            ->when(! empty($f['needs_review']), fn ($c) => $c->where('needs_review', true));
+        $rows = $this->filterRows($this->rows($from, $to, $f), $f);
 
         $sort = in_array($f['sort'] ?? null, self::SORTS, true) ? $f['sort'] : 'name';
         $rows = $rows->sortBy([[$sort === 'department' ? 'department_name' : $sort, ($f['dir'] ?? 'asc') === 'desc' ? 'desc' : 'asc'], ['name', 'asc']])->values();
@@ -101,6 +93,95 @@ class DashboardService
             'path' => LengthAwarePaginator::resolveCurrentPath(),
             'query' => array_filter($f, fn ($v) => $v !== null && $v !== ''),
         ]);
+    }
+
+    /** Status / verification / needs-review filters on built rows (search and department are applied in rows()). */
+    public function filterRows(Collection $rows, array $f): Collection
+    {
+        return $rows
+            ->when($f['status'] ?? null, fn ($c, $s) => match ($s) {
+                'checked_out' => $c->where('checked_out', true),
+                'rejected' => $c->where('record_status', 'rejected'),
+                default => $c->whereIn('status', self::STATUS_GROUPS[$s] ?? [$s]),
+            })
+            ->when($f['verification'] ?? null, fn ($c, $v) => $c->filter(fn ($r) => match ($v) {
+                'location_failed' => $r['location_failed'],
+                'face_failed' => $r['face_failed'],
+                'liveness_failed' => $r['liveness_failed'],
+                default => $r['location_failed'] || $r['face_failed'] || $r['liveness_failed'],
+            }))
+            ->when(! empty($f['needs_review']), fn ($c) => $c->where('needs_review', true));
+    }
+
+    /**
+     * Quick date ranges, label => [from, to]. Weeks start on Monday; "this" ranges end today.
+     *
+     * @return array<string, array{0: Carbon, 1: Carbon}>
+     */
+    public static function presets(?Carbon $today = null): array
+    {
+        $t = ($today ?? today())->copy()->startOfDay();
+        $lastWeek = $t->copy()->subWeek()->startOfWeek();
+        $lastMonth = $t->copy()->subMonthNoOverflow()->startOfMonth();
+
+        return [
+            'Today' => [$t->copy(), $t->copy()],
+            'Yesterday' => [$t->copy()->subDay(), $t->copy()->subDay()],
+            'This week' => [$t->copy()->startOfWeek(), $t->copy()],
+            'Last week' => [$lastWeek, $lastWeek->copy()->endOfWeek()->startOfDay()],
+            'Last 7 days' => [$t->copy()->subDays(6), $t->copy()],
+            'This month' => [$t->copy()->startOfMonth(), $t->copy()],
+            'Last month' => [$lastMonth, $lastMonth->copy()->endOfMonth()->startOfDay()],
+        ];
+    }
+
+    /**
+     * One month as a grid for the print / month export: employees matching the filters, a cell per day, and the
+     * Monthly report's counts (ReportService::tally, so the numbers match Reports). With a status / verification /
+     * needs-review filter, employees with at least one matching day that month are included (all their days shown).
+     * Queries: the same fixed set as rows() plus one for the stored days.
+     *
+     * @return array{from: Carbon, to: Carbon, dates: list<Carbon>, employees: Collection, totals: array<string, int>}
+     */
+    public function month(array $f, Carbon $month, ReportService $reports): array
+    {
+        $from = $month->copy()->startOfMonth()->startOfDay();
+        $to = $month->copy()->endOfMonth()->startOfDay();
+        $rows = $this->rows($from, $to, $f);
+        $ids = $this->filterRows($rows, $f)->pluck('user_id')->unique()->flip();
+        $stored = $reports->days(['from' => $from->toDateString(), 'to' => $to->toDateString()]
+            + array_filter(['department_id' => $f['department_id'] ?? null]))->groupBy('user_id');
+
+        $employees = $rows->filter(fn ($r) => $ids->has($r['user_id']))->groupBy('user_id')
+            ->map(function (Collection $days, $userId) use ($stored, $reports) {
+                $first = $days->first();
+
+                return [
+                    'name' => $first['name'], 'employee_id' => $first['employee_id'], 'department' => $first['department_name'],
+                    'cells' => $days->keyBy('date')->map(fn ($r) => [
+                        'in' => $r['check_in'], 'out' => $r['check_out'],
+                        'mark' => match ($r['status']) { 'on_leave', 'authorized_absence' => 'L', 'holiday' => 'H', default => null },
+                        'shade' => in_array($r['status'], ['off', 'on_leave', 'authorized_absence', 'holiday'], true)
+                            || Carbon::parse($r['date'])->isWeekend(),
+                    ])->all(),
+                    'summary' => $reports->tally($stored->get($userId, collect())),
+                ];
+            })
+            ->sortBy([['name', 'asc'], ['employee_id', 'asc']])->values();
+
+        $inScope = $rows->filter(fn ($r) => $ids->has($r['user_id']) && $r['date'] <= today()->toDateString());
+
+        return [
+            'from' => $from,
+            'to' => $to,
+            'dates' => collect(CarbonPeriod::create($from, $to))->map(fn ($d) => $d->copy())->all(),
+            'employees' => $employees,
+            'totals' => [
+                'Employees' => $employees->count(),
+                'Present (employee-days)' => $employees->sum(fn ($e) => $e['summary']['attended']),
+                'Not checked in (employee-days up to today)' => $inScope->where('status', 'not_checked_in')->count(),
+            ],
+        ];
     }
 
     /** @return array{0: Carbon, 1: Carbon} */

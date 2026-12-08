@@ -175,6 +175,8 @@ Route::middleware('auth')->group(function () {
         Route::get('attendance', [AttendanceDashboardController::class, 'index'])->name('attendance.index');
         Route::get('attendance/overview', [AttendanceDashboardController::class, 'overview'])->name('attendance.overview');
         Route::get('attendance/export', [AttendanceDashboardController::class, 'export'])->middleware('throttle:20,1')->name('attendance.export');
+        Route::get('attendance/print', [AttendanceDashboardController::class, 'print'])->middleware('throttle:20,1')->name('attendance.print');
+        Route::get('attendance/export-month', [AttendanceDashboardController::class, 'exportMonth'])->middleware('throttle:20,1')->name('attendance.export-month');
         Route::get('employees/{employee}/attendance', [EmployeeAttendanceController::class, 'show'])->name('employees.attendance');
         Route::get('review', [ReviewController::class, 'index'])->name('review.index');
         Route::post('review/bulk', [ReviewController::class, 'bulk'])->name('review.bulk');

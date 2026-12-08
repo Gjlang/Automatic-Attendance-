@@ -73,6 +73,23 @@ class ReportService
             ->unique(fn ($d) => $d->user_id.'|'.$d->work_date->toDateString()); // latest row of a date per person
     }
 
+    /**
+     * The weekly / monthly report counts for a set of stored days (one person's month, say). Shared with the
+     * dashboard's monthly print so both show the same numbers.
+     *
+     * @return array{attended: int, late: int, absent: int, leave: int, minutes: int}
+     */
+    public function tally(Collection $days): array
+    {
+        return [
+            'attended' => $days->whereIn('day_status', self::ATTENDED)->count(),
+            'late' => $days->where('day_status', 'late')->count(),
+            'absent' => $days->where('day_status', 'absent')->count(),
+            'leave' => $days->whereIn('day_status', ['on_leave', 'authorized_absence'])->count(),
+            'minutes' => (int) $days->sum('total_minutes'),
+        ];
+    }
+
     private function hm(?int $minutes): string
     {
         return $minutes === null ? '' : sprintf('%d:%02d', intdiv($minutes, 60), $minutes % 60);
@@ -106,11 +123,10 @@ class ReportService
             ->groupBy(fn ($d) => $period($d->work_date).'|'.$d->user_id)
             ->map(function (Collection $g, $key) {
                 $u = $g->first()->user;
+                $t = $this->tally($g);
 
                 return [explode('|', $key)[0], $u?->name, $u?->department?->name,
-                    $g->whereIn('day_status', self::ATTENDED)->count(), $g->where('day_status', 'late')->count(),
-                    $g->where('day_status', 'absent')->count(), $g->whereIn('day_status', ['on_leave', 'authorized_absence'])->count(),
-                    $this->hm((int) $g->sum('total_minutes')), (int) $g->sum('total_minutes')];
+                    $t['attended'], $t['late'], $t['absent'], $t['leave'], $this->hm($t['minutes']), $t['minutes']];
             })
             ->sortBy([[0, 'asc'], [1, 'asc']])->values();
 
