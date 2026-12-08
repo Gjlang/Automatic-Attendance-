@@ -17,7 +17,8 @@
             @endif
             @if ($errors->any())
                 <div class="mb-4 rounded-xl p-4 text-sm bg-red-100 text-red-800" role="alert">
-                    {{ $errors->has('selfie') ? 'The selfie could not be used. Please try again.' : 'Something went wrong with the location data. Please reload the page and try again.' }}
+                    {{-- Burst frames are part of the photo: their errors must not read as a location problem. --}}
+                    {{ $errors->hasAny(['selfie', 'frames', 'frames.*']) ? 'The selfie could not be used. Please try again.' : 'Something went wrong with the location data. Please reload the page and try again.' }}
                 </div>
             @endif
 
@@ -66,9 +67,13 @@
 
                 @if ($state['mode'] !== 'done' || $state['can_update'])
                     <form method="POST" action="{{ route('attendance.store') }}" class="space-y-3" enctype="multipart/form-data"
-                        x-data="gpsCapture({{ (int) $gpsMaxAccuracy }})">
+                        x-data="gpsCapture({{ (int) $gpsMaxAccuracy }})" @if ($perfTiming) @submit="window.FaceCamera.fillTiming($el)" @endif>
                         @csrf
                         <input type="hidden" name="nonce" value="{{ $nonce }}">
+                        @if ($perfTiming)
+                            {{-- Admin > Settings > timing: page timings in ms, numbers only (no photo, score or location). --}}
+                            <input type="hidden" name="client_timing">
+                        @endif
                         <input type="hidden" name="device_time" id="device_time">
                         <input type="hidden" name="gps_readings" :value="JSON.stringify(readings)">
                         <input type="hidden" name="gps_error" :value="error">
@@ -271,6 +276,7 @@
                 async snap() {
                     const C = window.FaceCamera;
                     this.snapping = true;
+                    C.mark('tap');
                     const size = [this.$refs.video.videoWidth, this.$refs.video.videoHeight];
                     const frames = [await C.grab(this.$refs.video, 'selfie.jpg', size)];
                     if (burst) {
@@ -280,9 +286,11 @@
                             frames.push(await C.grab(this.$refs.video, 'frame' + i + '.jpg', size));
                         }
                     }
+                    C.mark('burst_done');
                     // Face code made on the phone; the server compares it with the registered one and decides.
                     this.message = 'Checking your face...';
                     const face = await C.describeFace(frames[0]);
+                    C.mark('face_done');
                     if (face.count !== 1 && this.misses < 2) {
                         this.misses++;
                         this.snapping = false;

@@ -5,6 +5,7 @@ namespace App\Jobs;
 use App\Models\AttendanceAttempt;
 use App\Models\FaceProfile;
 use App\Services\AttendanceService;
+use App\Services\Face\FaceMatchResult;
 use App\Services\Face\FaceServiceUnavailable;
 use App\Services\Face\FaceVerifier;
 use App\Services\Liveness\LivenessServiceUnavailable;
@@ -47,7 +48,11 @@ class RetryFaceVerification implements ShouldQueue
         $burst = array_map(fn ($p) => $disk->path($p), array_merge([$first->selfie_path], (array) $first->frame_paths));
 
         try {
-            $match = $faces->compare($profile->embedding_encrypted, $burst[0]);
+            // Face already matched during the scan (only liveness was down): reuse that result. The browser driver
+            // could not compare again here anyway: its face code came with the scan request, not with the stored photo.
+            $match = $attempt->face_result === 'face_verified'
+                ? new FaceMatchResult((float) $first->match_score, true, (int) $first->face_count, (float) $first->quality, (string) $first->model_version)
+                : $faces->compare($profile->embedding_encrypted, $burst[0]);
             $live = null;
             if ($match->matched && $attempt->liveness_result !== 'not_required') {
                 $live = $liveness->check($burst[0], ['frames' => $burst, 'challenge' => $attempt->flags['challenge'] ?? 'none']);

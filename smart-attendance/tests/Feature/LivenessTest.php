@@ -7,11 +7,13 @@ use App\Models\AccessLog;
 use App\Models\AttendanceAttempt;
 use App\Models\AttendanceDay;
 use App\Models\AttendanceRecord;
+use App\Models\FaceProfile;
 use App\Models\LivenessCheck;
 use App\Models\LivenessLabTest;
 use App\Models\Setting;
 use App\Models\User;
 use App\Models\WorkSchedule;
+use App\Services\Face\BrowserFaceVerifier;
 use App\Services\Liveness\FakeLivenessVerifier;
 use App\Services\Liveness\HttpLivenessVerifier;
 use App\Services\Liveness\LivenessServiceUnavailable;
@@ -20,6 +22,7 @@ use Carbon\Carbon;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request as HttpRequest;
+use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
@@ -87,6 +90,19 @@ class LivenessTest extends TestCase
     private function lastAttempt(): AttendanceAttempt
     {
         return AttendanceAttempt::latest('id')->firstOrFail();
+    }
+
+    public function test_an_unusable_burst_frame_is_reported_as_a_photo_problem_not_a_location_problem(): void
+    {
+        $user = $this->employee();
+        $tooBig = UploadedFile::fake()->image('frame1.jpg', 640, 480)->size(config('attendance.face.max_upload_kb') + 1);
+
+        $this->scanViaPage($user, ['frames' => [$tooBig]])->assertSessionHasErrors('frames.0');
+
+        $this->actingAs($user)->get('/attendance')
+            ->assertSee('The selfie could not be used')
+            ->assertDontSee('location data');
+        $this->assertSame(0, AttendanceAttempt::count());
     }
 
     // ---------- fake driver ----------
@@ -182,6 +198,36 @@ class LivenessTest extends TestCase
 
         $this->assertSame('rejected', AttendanceRecord::firstOrFail()->status);
         $this->assertSame('rejected_liveness', $attempt->fresh()->final_result);
+    }
+
+    public function test_retry_with_the_browser_face_driver_keeps_the_face_match_of_the_scan(): void
+    {
+        Queue::fake();
+        config(['attendance.face.driver' => 'browser']);
+        $code = array_fill(0, 128, 0.0);
+        $code[0] = 0.3;
+        $user = User::factory()->create()->assignRole('Employee');
+        FaceProfile::create(['user_id' => $user->id, 'embedding_encrypted' => $code,
+            'model_version' => BrowserFaceVerifier::MODEL, 'quality' => 0.9]);
+
+        // Face matches (code made on the phone), liveness service down (fake driver: height 23).
+        $this->scanViaPage($user, ['selfie' => $this->selfie(640, 23),
+            'face_descriptor' => json_encode($code), 'face_count' => 1, 'face_score' => 0.9]);
+        $attempt = $this->lastAttempt();
+        $this->assertSame('face_verified', $attempt->face_result);
+        $this->assertSame('pending_liveness_service_unavailable', $attempt->final_result);
+
+        // Service back. The job runs in the queue worker, where there is no scan request (and so no face code).
+        $path = $attempt->faceVerifications()->first()->selfie_path;
+        $live = $this->selfie(640);
+        Storage::disk(config('attendance.face.disk'))->put($path, file_get_contents($live->getRealPath()));
+        $this->app->instance('request', Request::create('/'));
+        app()->call([new RetryFaceVerification($attempt->id), 'handle']);
+
+        $attempt->refresh();
+        $this->assertSame('face_verified', $attempt->face_result);
+        $this->assertSame('liveness_passed', $attempt->liveness_result);
+        $this->assertSame('present_on_time', AttendanceRecord::firstOrFail()->status);
     }
 
     // ---------- challenge ----------

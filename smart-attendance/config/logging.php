@@ -75,6 +75,15 @@ return [
             'replace_placeholders' => true,
         ],
 
+        // Scan timings (setting perf_timing_enabled, off by default). Own file and level, so LOG_LEVEL=warning keeps it.
+        'perf' => [
+            'driver' => 'daily',
+            'tap' => [\App\Logging\RedactSensitiveData::class],
+            'path' => storage_path('logs/perf.log'),
+            'level' => 'info',
+            'days' => 14,
+        ],
+
         'slack' => [
             'driver' => 'slack',
             'url' => env('LOG_SLACK_WEBHOOK_URL'),

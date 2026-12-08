@@ -43,6 +43,9 @@ class AttendanceService
 {
     private const MAX_FACE_MISMATCHES = 2;
 
+    /** Set during submit() when perf_timing_enabled is on. */
+    protected ?PerfTimer $perf = null;
+
     public function __construct(
         protected LocationVerifier $locationVerifier,
         protected GpsFlagDetector $gpsFlags,
@@ -181,11 +184,13 @@ class AttendanceService
      */
     public function submit(User $user, Request $request): array
     {
+        $this->perf = Setting::get('perf_timing_enabled') ? new PerfTimer : null;
+
         if (! $this->nonceValid($request->input('nonce'))) {
             return $this->result(false, 'error', 'This page expired. Please scan again.');
         }
 
-        $state = $this->state($user);
+        $state = $this->timed('state', fn () => $this->state($user));
         $action = $request->input('action', 'scan');
 
         if ($state['mode'] === 'checkout' && $state['needs_confirm'] && ! $request->boolean('confirm')) {
@@ -220,14 +225,15 @@ class AttendanceService
                 .'Please see HR: they can approve your attendance or let you scan again.');
         }
 
-        $location = $this->checkLocation($user, $request, $type);
+        $location = $this->timed('location', fn () => $this->checkLocation($user, $request, $type));
         $face = in_array($location['result'], ['location_permission_denied', 'retry_low_accuracy'], true)
             ? $this->faceNotRun()
             : $this->checkFace($user, $request, $type);
         // Order: GPS, then face, then liveness.
-        $live = $this->checkLiveness($user, $type, $face, $challenge, $state['day'] ?? null);
+        $live = $this->timed('liveness', fn () => $this->checkLiveness($user, $type, $face, $challenge, $state['day'] ?? null));
 
-        $result = DB::transaction(function () use ($user, $request, $state, $type, $location, $face, $live, $challenge) {
+        $attemptId = null; // for the timing log: some branches below return without attempt_id
+        $transaction = function () use ($user, $request, $state, $type, $location, $face, $live, $challenge, &$attemptId) {
             [$device, $newToken, $flagNewDevice] = $this->resolveDevice($user, $request);
 
             $attempt = AttendanceAttempt::create([
@@ -260,6 +266,7 @@ class AttendanceService
                     'challenge' => $challenge,
                 ],
             ]);
+            $attemptId = $attempt->id;
 
             if (! in_array($live['result'], ['not_required', 'not_run'], true)) {
                 $attempt->livenessChecks()->create([
@@ -351,7 +358,8 @@ class AttendanceService
 
             return $this->result($outcome !== 'rejected', $outcome === 'verified' ? 'success' : ($outcome === 'pending' ? 'pending' : 'rejected'),
                 $message, $newToken) + ['attempt_id' => $attempt->id, 'verifying' => $verifying];
-        });
+        };
+        $result = $this->timed('transaction', fn () => DB::transaction($transaction));
 
         // The face service was down or slow: check again from the queue, the page polls for the result.
         if (! empty($result['verifying'])) {
@@ -368,7 +376,22 @@ class AttendanceService
             }
         }
 
+        // Timing (off by default) must never fail a saved scan either.
+        if ($this->perf && $attemptId) {
+            try {
+                $result['timing'] = $this->perf->finish($attemptId, $request->input('client_timing'));
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        }
+
         return $result;
+    }
+
+    /** Runs $fn, timed as $stage when perf_timing_enabled is on. */
+    protected function timed(string $stage, callable $fn): mixed
+    {
+        return $this->perf ? $this->perf->time($stage, $fn) : $fn();
     }
 
     /** Check-in always; check-out unless checkout_verification_mode is gps_only. */
@@ -405,14 +428,14 @@ class AttendanceService
         $out['checked'] = true;
         $dir = 'face/selfies/'.now()->format('Y/m');
         $sanitizer = app(ImageSanitizer::class); // re-encoded copies: no EXIF / GPS metadata is stored
-        $out['path'] = $sanitizer->store($selfie, $dir);
+        $out['path'] = $this->timed('sanitize', fn () => $sanitizer->store($selfie, $dir));
 
         // Rest of the liveness burst. Stored too, so an outage re-check can run liveness later.
         $extra = array_slice((array) $request->file('frames', []), 0, (int) config('attendance.liveness.burst_max_frames') - 1);
-        $out['frame_paths'] = array_map(fn ($f) => $sanitizer->store($f, $dir), $extra);
+        $out['frame_paths'] = $this->timed('sanitize', fn () => array_map(fn ($f) => $sanitizer->store($f, $dir), $extra));
         $out['burst'] = array_merge([$selfie->getRealPath()], array_map(fn ($f) => $f->getRealPath(), $extra));
 
-        $replay = $this->replayGuard->check($user, $out['burst']);
+        $replay = $this->timed('replay', fn () => $this->replayGuard->check($user, $out['burst']));
         $out['phash'] = $replay['phash'];
         $out['replay'] = $replay['reason'];
 
@@ -422,7 +445,7 @@ class AttendanceService
         $out['profile_id'] = $profile->id;
 
         try {
-            $match = $this->faces->compare($profile->embedding_encrypted, $selfie->getRealPath());
+            $match = $this->timed('compare', fn () => $this->faces->compare($profile->embedding_encrypted, $selfie->getRealPath()));
         } catch (FaceServiceUnavailable) {
             return ['result' => 'pending_face_service_unavailable', 'failure_reason' => 'service_unavailable'] + $out;
         }

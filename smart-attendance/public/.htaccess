@@ -23,3 +23,20 @@
     RewriteCond %{REQUEST_FILENAME} !-f
     RewriteRule ^ index.php [L]
 </IfModule>
+
+# Long browser cache for files whose URL changes when their content changes: hashed Vite assets (/build/assets/)
+# and the face models (/models/face/v1/: a model change goes into a new folder, see resources/js/face-camera.js).
+# Never sw.js or pages. Each block is skipped if its module is missing, so the site keeps working without them.
+<IfModule mod_setenvif.c>
+    SetEnvIf Request_URI "^/(build/assets|models/face)/" LONG_CACHE
+</IfModule>
+<IfModule mod_headers.c>
+    Header set Cache-Control "public, max-age=31536000, immutable" env=LONG_CACHE
+</IfModule>
+
+# Compress text (JS, JSON). Not HTML pages (they carry the CSRF token) and not the .bin models (they barely compress).
+<IfModule mod_deflate.c>
+    <IfModule mod_filter.c>
+        AddOutputFilterByType DEFLATE text/javascript application/javascript application/x-javascript application/json application/manifest+json
+    </IfModule>
+</IfModule>

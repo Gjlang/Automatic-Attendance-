@@ -132,6 +132,9 @@ return [
         // Employees may request their own leave at /my-leave; HR approves on Leave records. OFF by default.
         'leave_requests_enabled' => false,
 
+        // Per-stage scan timings in storage/logs/perf.log + Server-Timing header (durations only). OFF by default.
+        'perf_timing_enabled' => false,
+
         // Payroll export (Admin > Payroll). Figures only: the multiplier is passed on, no pay is calculated.
         'payroll_period_start_day' => 1,               // 1-28: a pay period runs from this day to the day before it next month
         'payroll_overtime_threshold_minutes' => 480,   // worked minutes per day above this count as overtime

@@ -233,6 +233,15 @@
                 </div>
 
                 <div class="border-t pt-5">
+                    <h3 class="font-semibold">Scan timing (troubleshooting)</h3>
+                    <label class="flex items-center gap-2 text-sm mt-2">
+                        <input type="checkbox" name="perf_timing_enabled" value="1" @checked($values['perf_timing_enabled'])>
+                        Record how long each step of a scan takes (storage/logs/perf.log and the Server-Timing header).
+                        Durations only: no photos, scores, locations or names. Switch off when done measuring.
+                    </label>
+                </div>
+
+                <div class="border-t pt-5">
                     <h3 class="font-semibold">Payroll</h3>
                     <div class="grid sm:grid-cols-3 gap-4 mt-2">
                         <div>
