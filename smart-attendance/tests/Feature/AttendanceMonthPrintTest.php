@@ -232,6 +232,41 @@ class AttendanceMonthPrintTest extends TestCase
         $this->actingAs($this->viewer())->get('/admin/attendance/export-month?format=pdf&month=2026-12')->assertSessionHasErrors('format');
     }
 
+    public function test_month_excel_is_a_coloured_table(): void
+    {
+        $aisha = $this->person('Aisha');
+        $this->day($aisha, '2026-12-07', 'present', '08:51:00', '18:01:00');
+        Leave::create(['user_id' => $aisha->id, 'type' => 'annual', 'start_date' => '2026-12-08', 'end_date' => '2026-12-08', 'status' => 'approved']);
+        Holiday::create(['date' => '2026-12-25', 'name' => 'Christmas']);
+        $response = $this->actingAs($this->viewer())->get('/admin/attendance/export-month?format=xlsx&month=2026-12')->assertOk();
+        $sheet = \PhpOffice\PhpSpreadsheet\IOFactory::load($response->baseResponse->getFile()->getPathname())->getActiveSheet();
+
+        $head = 4; // title, Generated, Month, blank
+        $this->assertSame('Employee', $sheet->getCell("A{$head}")->getValue());
+        $this->assertSame('3730A3', $sheet->getStyle("A{$head}")->getFill()->getStartColor()->getRGB());
+        $this->assertTrue($sheet->getStyle("A{$head}")->getFont()->getBold());
+        $this->assertTrue($sheet->getStyle("D{$head}")->getAlignment()->getWrapText());
+        $this->assertSame('D'.($head + 1), $sheet->getFreezePane());
+        $this->assertNotSame('', $sheet->getAutoFilter()->getRange());
+
+        $aishaRow = collect(range($head + 1, $head + 2))->first(fn ($r) => $sheet->getCell("A{$r}")->getValue() === 'Aisha');
+        $labels = $sheet->rangeToArray("A{$head}:BV{$head}")[0];
+        $col = fn (string $label) => \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex(array_search($label, $labels, true) + 1);
+        $this->assertSame('E5E7EB', $sheet->getStyle($col('06 Sun In').$aishaRow)->getFill()->getStartColor()->getRGB());   // weekend grey
+        $this->assertSame('BAE6FD', $sheet->getStyle($col('08 Tue In').$aishaRow)->getFill()->getStartColor()->getRGB());   // L blue
+        $this->assertSame('L', $sheet->getCell($col('08 Tue In').$aishaRow)->getValue());
+        $this->assertSame('DDD6FE', $sheet->getStyle($col('25 Fri In').$aishaRow)->getFill()->getStartColor()->getRGB());   // H violet
+        $this->assertSame('FEF3C7', $sheet->getStyle($col('Present').$aishaRow)->getFill()->getStartColor()->getRGB());     // summary amber
+        $this->assertSame(\PhpOffice\PhpSpreadsheet\Style\Border::BORDER_THIN, $sheet->getStyle("B{$aishaRow}")->getBorders()->getTop()->getBorderStyle());
+
+        $legend = collect(range($head, $sheet->getHighestRow()))->first(fn ($r) => str_starts_with((string) $sheet->getCell("A{$r}")->getValue(), 'Legend:'));
+        $this->assertNotNull($legend);
+
+        // CSV stays plain (no legend row added by the styling).
+        $csv = $this->csv($this->viewer(), '/admin/attendance/export-month?format=csv&month=2026-12');
+        $this->assertEmpty(array_filter($csv, fn ($r) => str_starts_with($r[0] ?? '', 'Legend:')));
+    }
+
     // ---------- Task 2: summary matches ReportService ----------
 
     public function test_monthly_summary_matches_report_service_per_employee(): void

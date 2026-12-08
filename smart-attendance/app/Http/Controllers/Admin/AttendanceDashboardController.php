@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Exports\AttendanceMonthExport;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\AttendanceFilterRequest;
 use App\Models\Department;
@@ -105,6 +106,7 @@ class AttendanceDashboardController extends Controller
 
         return $exports->downloadReport($request->user(), [
             'type' => 'attendance_month',
+            'sheet' => $format === 'xlsx' ? AttendanceMonthExport::class : null, // coloured table; CSV stays plain
             'title' => 'Monthly attendance '.$month->format('F Y'),
             'generated_at' => now()->toDateTimeString(),
             'raw_filters' => $this->rawFilters($filters, $month),
