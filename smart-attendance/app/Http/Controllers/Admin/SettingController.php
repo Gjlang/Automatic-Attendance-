@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Setting;
 use App\Services\ActivityLogger;
+use App\Services\LoanService;
 use App\Services\Face\FaceVerifier;
 use Illuminate\Http\Request;
 
@@ -44,6 +45,11 @@ class SettingController extends Controller
             'payroll_period_start_day' => ['sometimes', 'required', 'integer', 'min:1', 'max:28'],
             'payroll_overtime_threshold_minutes' => ['sometimes', 'required', 'integer', 'min:0', 'max:1440'],
             'payroll_overtime_multiplier' => ['sometimes', 'required', 'numeric', 'min:1', 'max:5'],
+            'loan_approval_email_recipients' => ['sometimes', 'nullable', 'string', 'max:1000', $this->approverEmails(...)],
+            'loan_review_link_days' => ['sometimes', 'required', 'integer', 'min:1', 'max:30'],
+            'loan_due_soon_days' => ['sometimes', 'required', 'integer', 'min:1', 'max:14'],
+            'loan_overdue_reminder_interval_days' => ['sometimes', 'required', 'integer', 'min:1', 'max:30'],
+            'loan_overdue_reminder_max' => ['sometimes', 'required', 'integer', 'min:0', 'max:100'],
         ];
     }
 
@@ -52,6 +58,23 @@ class SettingController extends Controller
     {
         return \Spatie\Permission\Models\Role::whereHas('permissions', fn ($q) => $q->where('name', 'review-attendance'))
             ->orderBy('name')->pluck('name')->all();
+    }
+
+    /**
+     * Every address must belong to an active user who may approve loans (a typo would silently mail nobody).
+     * Checked only when the list changes, so an unrelated save is never blocked by someone who has since left
+     * (LoanService::approvalRecipients falls back to every approver then).
+     */
+    protected function approverEmails(string $attribute, mixed $value, \Closure $fail): void
+    {
+        if (LoanService::emailList($value) == LoanService::emailList(Setting::get($attribute))) {
+            return;
+        }
+        $approvers = app(LoanService::class)->approvers()->map(fn ($u) => strtolower($u->email))->all();
+        $unknown = array_diff(LoanService::emailList($value), $approvers);
+        if ($unknown) {
+            $fail('These addresses are not active users who can approve loans: '.implode(', ', $unknown).'.');
+        }
     }
 
     public function edit(Request $request)
@@ -67,6 +90,7 @@ class SettingController extends Controller
         $values['appeals_enabled'] = (bool) Setting::get('appeals_enabled');
         $values['leave_requests_enabled'] = (bool) Setting::get('leave_requests_enabled');
         $values['perf_timing_enabled'] = (bool) Setting::get('perf_timing_enabled');
+        $values['loan_emails_enabled'] = (bool) Setting::get('loan_emails_enabled');
 
         return view('admin.settings', [
             'values' => $values,
@@ -87,6 +111,13 @@ class SettingController extends Controller
         $data['appeals_enabled'] = $request->boolean('appeals_enabled');
         $data['leave_requests_enabled'] = $request->boolean('leave_requests_enabled');
         $data['perf_timing_enabled'] = $request->boolean('perf_timing_enabled');
+        // Only when the form sends it (hidden 0 + checkbox): an older form or API payload must not switch loan emails off.
+        if ($request->has('loan_emails_enabled')) {
+            $data['loan_emails_enabled'] = $request->boolean('loan_emails_enabled');
+        }
+        if (array_key_exists('loan_approval_email_recipients', $data)) {
+            $data['loan_approval_email_recipients'] = implode(', ', LoanService::emailList($data['loan_approval_email_recipients'])) ?: null;
+        }
         $reason = $data['reason'];
         unset($data['reason']);
 

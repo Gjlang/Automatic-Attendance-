@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 /** One borrow request: up to config('loans.max_items_per_user') assets with the same dates, one loans row each. */
 class LoanRequest extends Model
 {
-    protected $fillable = ['user_id', 'status', 'decided_by', 'decided_at'];
+    protected $fillable = ['user_id', 'status', 'decided_by', 'decided_at', 'rejection_reason'];
 
     protected function casts(): array
     {

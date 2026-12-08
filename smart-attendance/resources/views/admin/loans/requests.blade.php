@@ -18,7 +18,7 @@
                 <div class="bg-white shadow rounded-xl p-4 space-y-3">
                     <div class="flex flex-wrap items-center justify-between gap-2 text-sm">
                         <div>
-                            <span class="font-medium">#{{ $req->id }} · {{ $req->user->name }}</span>
+                            <a href="{{ route('admin.loan-requests.show', $req) }}" class="font-medium text-indigo-600">#{{ $req->id }} · {{ $req->user->name }}</a>
                             <span class="text-gray-500">asked {{ $req->created_at->diffForHumans() }}</span>
                         </div>
                         @if ($first)
@@ -33,15 +33,18 @@
                             </li>
                         @endforeach
                     </ul>
-                    <div class="flex gap-2">
+                    <div class="flex flex-wrap items-center gap-2">
                         <form method="POST" action="{{ route('admin.loan-requests.approve', $req) }}">
                             @csrf
                             <button class="px-4 py-2 bg-green-600 text-white rounded-lg text-sm">Approve</button>
                         </form>
-                        <form method="POST" action="{{ route('admin.loan-requests.reject', $req) }}" onsubmit="return confirm('Reject this request?')">
+                        <form method="POST" action="{{ route('admin.loan-requests.reject', $req) }}" onsubmit="return confirm('Reject this request?')" class="flex flex-wrap items-center gap-2">
                             @csrf
+                            <input type="text" name="reason" maxlength="500" placeholder="Reason (optional)" aria-label="Reason for request #{{ $req->id }} (optional)"
+                                   class="rounded-lg border-gray-300 text-sm">
                             <button class="px-4 py-2 bg-red-600 text-white rounded-lg text-sm">Reject</button>
                         </form>
+                        <a href="{{ route('admin.loan-requests.show', $req) }}" class="text-sm text-indigo-600">Details and stock</a>
                     </div>
                 </div>
             @empty

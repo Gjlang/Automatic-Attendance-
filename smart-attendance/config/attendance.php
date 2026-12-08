@@ -134,6 +134,13 @@ return [
 
         // Per-stage scan timings in storage/logs/perf.log + Server-Timing header (durations only). OFF by default.
         'perf_timing_enabled' => false,
+        // Asset-loan emails (Admin > Settings > Asset loans). Every default keeps the behaviour from before these settings.
+        'loan_emails_enabled' => true,                                // OFF: in-app notices only, no loan email
+        'loan_approval_email_recipients' => 'annie@bluedale.com.my',  // who gets "new borrow request"; empty = every approver
+        'loan_review_link_days' => 7,                                 // the signed review link in that email expires after this
+        'loan_due_soon_days' => 1,                                    // due-soon reminder this many days before (1 = "due tomorrow")
+        'loan_overdue_reminder_interval_days' => 1,                   // days between overdue reminders
+        'loan_overdue_reminder_max' => 0,                             // overdue reminders per loan; 0 = no limit
 
         // Payroll export (Admin > Payroll). Figures only: the multiplier is passed on, no pay is calculated.
         'payroll_period_start_day' => 1,               // 1-28: a pay period runs from this day to the day before it next month

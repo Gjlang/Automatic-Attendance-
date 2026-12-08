@@ -30,7 +30,7 @@ class LoanController extends Controller
 
     public function mine(Request $request)
     {
-        $base = Loan::with('asset')->where('user_id', $request->user()->id);
+        $base = Loan::with(['asset', 'loanRequest'])->where('user_id', $request->user()->id);
 
         return view('loans.mine', [
             'active' => (clone $base)->whereIn('status', Loan::ACTIVE)->orderBy('date_out')->get(),

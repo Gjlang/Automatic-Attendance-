@@ -95,6 +95,7 @@ Route::middleware('auth')->group(function () {
             Route::get('loan-requests', [LoanRequestController::class, 'index'])->name('loan-requests.index');
             Route::post('loan-requests/{loanRequest}/approve', [LoanRequestController::class, 'approve'])->name('loan-requests.approve');
             Route::post('loan-requests/{loanRequest}/reject', [LoanRequestController::class, 'reject'])->name('loan-requests.reject');
+            Route::get('loan-requests/{loanRequest}', [LoanRequestController::class, 'show'])->whereNumber('loanRequest')->name('loan-requests.show');
             Route::get('loans', [AdminLoanController::class, 'index'])->name('loans.index');
             Route::get('loans/export', [AdminLoanController::class, 'export'])->middleware('throttle:20,1')->name('loans.export');
         });

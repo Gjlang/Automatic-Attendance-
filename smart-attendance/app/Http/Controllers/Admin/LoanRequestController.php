@@ -17,6 +17,26 @@ class LoanRequestController extends Controller
         ]);
     }
 
+    /**
+     * One request with live stock. Read only: approving / rejecting are the POST routes below. The email link is signed
+     * and expires (loan_review_link_days); a link with a bad or expired signature is refused. Login + approve-loans are
+     * still required either way (route group), so the signature only proves the link came from us.
+     */
+    public function show(Request $request, LoanRequest $loanRequest, LoanService $loans)
+    {
+        if ($request->has('signature') && ! $request->hasValidRelativeSignature()) {
+            abort(403, 'This review link is invalid or has expired. Open the request from Borrow requests.');
+        }
+        $loanRequest->load(['user.department', 'loans.asset.category', 'decider']);
+        $stock = $loanRequest->status === 'pending' ? $loans->stock($loanRequest) : [];
+
+        return view('admin.loans.show', [
+            'req' => $loanRequest,
+            'stock' => $stock,
+            'stockProblem' => LoanService::stockHasProblem($stock),
+        ]);
+    }
+
     public function approve(Request $request, LoanRequest $loanRequest, LoanService $loans)
     {
         $loans->approve($loanRequest, $request->user());
@@ -26,7 +46,8 @@ class LoanRequestController extends Controller
 
     public function reject(Request $request, LoanRequest $loanRequest, LoanService $loans)
     {
-        $loans->reject($loanRequest, $request->user());
+        $data = $request->validate(['reason' => ['nullable', 'string', 'max:500']]);
+        $loans->reject($loanRequest, $request->user(), $data['reason'] ?? null);
 
         return back()->with('status', "Request #{$loanRequest->id} rejected.");
     }

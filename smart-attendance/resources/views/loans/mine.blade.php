@@ -58,6 +58,9 @@
                                 <span class="text-gray-500">Returned {{ $loan->returned_on->format('d M Y') }}@if ($loan->isLate()) ({{ $loan->daysLate() }} day(s) late)@endif</span>
                             @endif
                             <x-asset-status :status="$loan->displayStatus()" />
+                            @if ($loan->status === 'rejected' && $loan->loanRequest?->rejection_reason)
+                                <span class="basis-full text-gray-600">Reason: {{ $loan->loanRequest->rejection_reason }}</span>
+                            @endif
                         </li>
                     @empty
                         <li class="p-4 text-sm text-gray-500">No history yet.</li>
