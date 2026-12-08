@@ -10,11 +10,25 @@ use Illuminate\Validation\Validator;
 
 /**
  * Filters of the admin attendance page, shared by its print and exports so all three show the same people and days.
- * A bad query string sends the admin back to the unfiltered page with a message (never a redirect loop).
+ * A bad value sends the admin back to the page with the rest of the filters kept and a message (never a redirect loop).
  */
 class AttendanceFilterRequest extends FormRequest
 {
-    protected $redirectRoute = 'admin.attendance.index';
+    /**
+     * Back to the page with every valid filter kept; only what failed is dropped (both dates if the range is wrong).
+     * The page shows the message next to the dates and refills them from the old input. Never loops: the target is valid.
+     */
+    protected function getRedirectUrl()
+    {
+        $bad = $this->validator->errors()->keys();
+        if (array_intersect($bad, ['from', 'to'])) {
+            $bad = [...$bad, 'from', 'to'];
+        }
+        $keep = collect($this->query())->only(array_keys($this->rules()))->except($bad)
+            ->filter(fn ($v) => is_string($v) && $v !== '')->all();
+
+        return route('admin.attendance.index', $keep);
+    }
 
     public function authorize(): bool
     {

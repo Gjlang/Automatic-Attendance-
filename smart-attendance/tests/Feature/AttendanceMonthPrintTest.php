@@ -179,11 +179,12 @@ class AttendanceMonthPrintTest extends TestCase
         $this->assertMatchesRegularExpression('/<span>09:40<\/span><span>18:10<\/span>/', $html);
         $this->assertMatchesRegularExpression('/<td class="d shade">\s*<span class="mark">L<\/span>/', $html);
         $this->assertMatchesRegularExpression('/<td class="d shade">\s*<span class="mark">H<\/span>/', $html);
-        $this->assertSame(3, substr_count($html, '<span class="mark">H</span>'));   // every employee (viewer included) on Christmas
-        $this->assertStringContainsString('Not checked in (employee-days up to today)', $html);
+        $this->assertSame(2, substr_count($html, '<span class="mark">H</span>'));   // both employees on Christmas (the HR viewer has no data: left out)
+        $this->assertStringContainsString('Days not checked in (up to today)', $html);
+        $this->assertStringContainsString('Back to attendance', $html);
 
         $log = ExportLog::latest('id')->firstOrFail();
-        $this->assertSame(['print', ['attendance_month'], 3], [$log->format, $log->log_types, $log->row_count]);
+        $this->assertSame(['print', ['attendance_month'], 2], [$log->format, $log->log_types, $log->row_count]);
     }
 
     public function test_print_defaults_to_the_current_month_and_handles_february(): void
@@ -227,7 +228,7 @@ class AttendanceMonthPrintTest extends TestCase
         $row = $this->rowFor($csv, 'Aisha');
         $this->assertSame(['08:51', '18:01', 'L', ''], array_slice($row, 3 + 6 * 2, 4));
         $this->assertContains(['Month', 'December 2026'], $csv);
-        $this->assertContains(['Total: Employees', '2'], $csv); // Aisha + the HR viewer
+        $this->assertContains(['Total: Employees', '1'], $csv); // Aisha (the HR viewer has no attendance: left out)
         $this->actingAs($this->viewer())->get('/admin/attendance/export-month?format=xlsx&month=2026-12')->assertOk();
         $this->actingAs($this->viewer())->get('/admin/attendance/export-month?format=pdf&month=2026-12')->assertSessionHasErrors('format');
     }
@@ -241,21 +242,26 @@ class AttendanceMonthPrintTest extends TestCase
         $response = $this->actingAs($this->viewer())->get('/admin/attendance/export-month?format=xlsx&month=2026-12')->assertOk();
         $sheet = \PhpOffice\PhpSpreadsheet\IOFactory::load($response->baseResponse->getFile()->getPathname())->getActiveSheet();
 
-        $head = 4; // title, Generated, Month, blank
-        $this->assertSame('Employee', $sheet->getCell("A{$head}")->getValue());
-        $this->assertSame('3730A3', $sheet->getStyle("A{$head}")->getFill()->getStartColor()->getRGB());
-        $this->assertTrue($sheet->getStyle("A{$head}")->getFont()->getBold());
-        $this->assertTrue($sheet->getStyle("D{$head}")->getAlignment()->getWrapText());
+        $top = 4;  // title, Generated, Month, then two header rows
+        $head = 5;
+        $this->assertSame('Employee', $sheet->getCell("A{$top}")->getValue());
+        $this->assertTrue($sheet->getCell("A{$top}")->isMergeRangeValueCell());
+        $this->assertSame(['In', 'Out'], [$sheet->getCell("D{$head}")->getValue(), $sheet->getCell("E{$head}")->getValue()]);
+        $this->assertSame('01 Tue', $sheet->getCell("D{$top}")->getValue());
+        $this->assertArrayHasKey("D{$top}:E{$top}", $sheet->getMergeCells());
+        $this->assertSame('3730A3', $sheet->getStyle("A{$top}")->getFill()->getStartColor()->getRGB());
+        $this->assertSame('3730A3', $sheet->getStyle("D{$head}")->getFill()->getStartColor()->getRGB());
+        $this->assertTrue($sheet->getStyle("A{$top}")->getFont()->getBold());
         $this->assertSame('D'.($head + 1), $sheet->getFreezePane());
         $this->assertNotSame('', $sheet->getAutoFilter()->getRange());
 
         $aishaRow = collect(range($head + 1, $head + 2))->first(fn ($r) => $sheet->getCell("A{$r}")->getValue() === 'Aisha');
-        $labels = $sheet->rangeToArray("A{$head}:BV{$head}")[0];
+        $labels = $sheet->rangeToArray("A{$top}:BV{$top}")[0];   // day labels sit on the In column of each pair
         $col = fn (string $label) => \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex(array_search($label, $labels, true) + 1);
-        $this->assertSame('E5E7EB', $sheet->getStyle($col('06 Sun In').$aishaRow)->getFill()->getStartColor()->getRGB());   // weekend grey
-        $this->assertSame('BAE6FD', $sheet->getStyle($col('08 Tue In').$aishaRow)->getFill()->getStartColor()->getRGB());   // L blue
-        $this->assertSame('L', $sheet->getCell($col('08 Tue In').$aishaRow)->getValue());
-        $this->assertSame('DDD6FE', $sheet->getStyle($col('25 Fri In').$aishaRow)->getFill()->getStartColor()->getRGB());   // H violet
+        $this->assertSame('E5E7EB', $sheet->getStyle($col('06 Sun').$aishaRow)->getFill()->getStartColor()->getRGB());   // weekend grey
+        $this->assertSame('BAE6FD', $sheet->getStyle($col('08 Tue').$aishaRow)->getFill()->getStartColor()->getRGB());   // L blue
+        $this->assertSame('L', $sheet->getCell($col('08 Tue').$aishaRow)->getValue());
+        $this->assertSame('DDD6FE', $sheet->getStyle($col('25 Fri').$aishaRow)->getFill()->getStartColor()->getRGB());   // H violet
         $this->assertSame('FEF3C7', $sheet->getStyle($col('Present').$aishaRow)->getFill()->getStartColor()->getRGB());     // summary amber
         $this->assertSame(\PhpOffice\PhpSpreadsheet\Style\Border::BORDER_THIN, $sheet->getStyle("B{$aishaRow}")->getBorders()->getTop()->getBorderStyle());
 
@@ -289,7 +295,7 @@ class AttendanceMonthPrintTest extends TestCase
             $this->assertSame([$r[3], $r[4], $r[5], $r[6]], [$s['attended'], $s['late'], $s['absent'], $s['leave']], $name);
         }
         $this->assertSame(['attended' => 4, 'late' => 2, 'absent' => 1, 'leave' => 2], array_intersect_key($grid['employees']->firstWhere('name', 'Aisha')['summary'], array_flip(['attended', 'late', 'absent', 'leave'])));
-        $this->assertSame(5, $grid['totals']['Present (employee-days)']);
+        $this->assertSame(5, $grid['totals']['Days present (all employees)']);
         $this->assertSame(2, $grid['totals']['Employees']);
     }
 
@@ -355,7 +361,7 @@ class AttendanceMonthPrintTest extends TestCase
         $query = 'q=A&department_id='.$this->sales->id.'&status=late';
 
         $page = $this->actingAs($hr)->get("/admin/attendance?$query&from=2026-12-01&to=2026-12-15")->assertOk()
-            ->assertSee('Showing:')->assertSee('Department: Sales')->assertSee('Status: late')->assertSee('Search: A');
+            ->assertSee('Showing:')->assertSee('Department: Sales')->assertSee('Status: Late')->assertSee('Search: A');
         $this->assertSame(['Aisha'], $page->viewData('rows')->pluck('name')->unique()->values()->all());
         $page->assertSee('name="department_id" value="'.$this->sales->id.'"', false)->assertSee('name="status" value="late"', false);
 
@@ -407,6 +413,83 @@ class AttendanceMonthPrintTest extends TestCase
         }
         auth()->logout();
         $this->get('/admin/attendance/print')->assertRedirect(route('login'));
+    }
+
+    // ---------- UI / UX review fixes ----------
+
+    public function test_a_bad_range_keeps_the_other_filters_and_marks_the_dates(): void
+    {
+        $hr = $this->viewer();
+        $query = 'department_id='.$this->sales->id.'&status=late&q=Ai';
+        $kept = route('admin.attendance.index', ['department_id' => (string) $this->sales->id, 'status' => 'late', 'q' => 'Ai']);
+
+        $this->actingAs($hr)->get("/admin/attendance?$query&from=2026-09-01&to=2026-12-15")->assertRedirect($kept);
+        $this->actingAs($hr)->get("/admin/attendance/print?$query&month=2026-13")->assertRedirect($kept);
+
+        // Following the redirect: message next to the dates, both date fields red, the bad dates refilled.
+        $this->actingAs($hr)->followingRedirects()
+            ->get("/admin/attendance?$query&from=2026-09-01&to=2026-12-15")->assertOk()
+            ->assertSee('id="date-error"', false)->assertSee('Your other filters were kept.')
+            ->assertSee('aria-invalid="true"', false)->assertSee('value="2026-09-01"', false)
+            ->assertSee('Department: Sales')->assertSee('Status: Late');
+    }
+
+    public function test_cards_are_highlighted_only_while_the_table_shows_today(): void
+    {
+        $hr = $this->viewer();
+        $ring = 'ring-2 ring-indigo-500';
+
+        $this->actingAs($hr)->get('/admin/attendance?status=late')->assertSee($ring)->assertDontSee('These cards count today.');
+        $this->actingAs($hr)->get('/admin/attendance?status=late&from=2026-11-02&to=2026-11-06')->assertDontSee($ring)
+            ->assertSee('These cards count today. The table below shows 02 Nov – 06 Nov 2026.');
+    }
+
+    public function test_review_queue_button_is_neutral_when_nothing_is_pending(): void
+    {
+        $hr = $this->viewer();
+        $this->actingAs($hr)->get('/admin/attendance')->assertSee('Review queue (0 pending today)')->assertDontSee('bg-amber-500 text-white');
+
+        $this->day($this->person('Dina'), '2026-12-15', 'pending_review', '08:55:00', null, 'rejected');
+        \Illuminate\Support\Facades\Cache::flush(); // the overview counts are cached for 30 s
+        $this->actingAs($hr)->get('/admin/attendance')->assertSee('Review queue (1 pending today)')->assertSee('bg-amber-500 text-white');
+    }
+
+    public function test_header_groups_and_table_display(): void
+    {
+        $this->day($this->person('Aisha'), '2026-12-14', 'present', '08:55:00', '18:00:00');
+        $html = $this->actingAs($this->viewer('Super Admin'))->get('/admin/attendance?from=2026-12-14&to=2026-12-15')->assertOk()
+            ->assertSee('This table:')->assertSee('Whole month:')->assertSee('Download / Print')
+            ->assertSee('<time datetime="2026-12-14">Mon 14 Dec</time>', false)   // readable date, ISO kept for machines
+            ->assertSee('>Present</span>', false)->assertSee('Not checked in')       // Title-case badges
+            ->assertSee('in / out')->assertSee('Check photo')
+            ->getContent();
+        $this->assertStringNotContainsString('bg-red-50', $html);
+        $this->assertStringContainsString('onchange="this.form.requestSubmit()"', $html); // choices apply at once
+    }
+
+    public function test_month_leaves_out_admins_without_attendance_but_keeps_every_employee(): void
+    {
+        $this->person('Absent All Month');                                // Employee, nothing recorded: still listed
+        $scanningAdmin = $this->person('Scanning Admin', null, 'HR Admin');
+        $this->day($scanningAdmin, '2026-12-03', 'present', '08:50:00', '18:00:00');
+        $this->person('Office Admin', null, 'Super Admin');               // never scans: left out
+
+        $names = app(DashboardService::class)->month([], Carbon::parse('2026-12-01'), app(ReportService::class))['employees']->pluck('name');
+
+        $this->assertContains('Absent All Month', $names);
+        $this->assertContains('Scanning Admin', $names);
+        $this->assertNotContains('Office Admin', $names);
+        // The on-screen table still lists everyone who may scan.
+        $rows = $this->actingAs($this->viewer())->get('/admin/attendance')->viewData('rows');
+        $this->assertContains('Office Admin', $rows->pluck('name'));
+    }
+
+    public function test_print_page_back_link_keeps_filters_and_scrolls_on_small_screens(): void
+    {
+        $html = $this->actingAs($this->viewer())->get('/admin/attendance/print?month=2026-12&department_id='.$this->sales->id)->assertOk()->getContent();
+
+        $this->assertStringContainsString('href="'.e(route('admin.attendance.index', ['department_id' => (string) $this->sales->id])).'">Back to attendance</a>', $html);
+        $this->assertStringContainsString('@media screen { table.grid { min-width: 1100px; } }', $html);
     }
 
     public function test_page_has_print_month_form_with_month_picker_and_reset(): void

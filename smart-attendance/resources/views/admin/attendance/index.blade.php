@@ -2,23 +2,28 @@
     <x-slot name="header">
         <div class="flex flex-wrap items-center justify-between gap-2">
             <h2 class="font-semibold text-xl text-gray-800 leading-tight">Attendance dashboard</h2>
-            <div class="flex flex-wrap items-center gap-2 text-sm">
-                {{-- Export = the table below with the same dates and filters, all rows. (Kept inline on purpose: a short php directive here breaks the php block below.) --}}
-                <span class="text-gray-500">Export:</span>
-                @foreach (['xlsx' => 'Excel', 'csv' => 'CSV', 'pdf' => 'PDF'] as $fmt => $name)
-                    <a href="{{ route('admin.attendance.export', array_filter($filters, fn ($v) => $v !== null && $v !== '') + ['from' => $from->toDateString(), 'to' => $to->toDateString(), 'format' => $fmt]) }}" class="px-3 py-2 bg-white border rounded-lg hover:bg-gray-50">{{ $name }}</a>
-                @endforeach
-                {{-- Print = the whole chosen month for the people matching the filters on screen (opens a print page). --}}
-                <form method="GET" action="{{ route('admin.attendance.print') }}" target="_blank" class="flex flex-wrap items-center gap-2">
-                    @foreach ($keep as $k => $v)<input type="hidden" name="{{ $k }}" value="{{ $v }}">@endforeach
-                    <input type="hidden" name="autoprint" value="1">
-                    <label class="sr-only" for="print-month">Month to print</label>
-                    <input id="print-month" type="month" name="month" value="{{ $month->format('Y-m') }}" required class="rounded-lg border-gray-300 text-sm">
-                    <button class="px-3 py-2 bg-indigo-600 text-white rounded-lg">Print month</button>
-                    <button name="format" value="xlsx" formaction="{{ route('admin.attendance.export-month') }}" formtarget="_self" class="px-3 py-2 bg-white border rounded-lg hover:bg-gray-50">Month Excel</button>
-                </form>
+            {{-- Two groups: the table on screen, and a whole month. One "Download / Print" button on phones. (Kept inline on purpose: a short php directive here breaks the php block below.) --}}
+            <div x-data="{ open: false }" class="flex flex-wrap items-center gap-2 text-sm">
+                <button type="button" @click="open = !open" :aria-expanded="open" class="sm:hidden px-3 py-2 bg-white border rounded-lg">Download / Print <span aria-hidden="true">&#9662;</span></button>
+                <div :class="open ? '!flex' : ''" class="hidden sm:flex flex-wrap items-center gap-x-4 gap-y-2 w-full sm:w-auto">
+                    <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Download this table">
+                        <span class="text-gray-500">This table:</span>
+                        @foreach (['xlsx' => 'Excel', 'csv' => 'CSV', 'pdf' => 'PDF'] as $fmt => $name)
+                            <a href="{{ route('admin.attendance.export', array_filter($filters, fn ($v) => $v !== null && $v !== '') + ['from' => $from->toDateString(), 'to' => $to->toDateString(), 'format' => $fmt]) }}" class="px-3 py-2 bg-white border rounded-lg hover:bg-gray-50">{{ $name }}</a>
+                        @endforeach
+                    </div>
+                    {{-- Whole month for the people matching the filters on screen (Print opens a print page). --}}
+                    <form method="GET" action="{{ route('admin.attendance.print') }}" target="_blank" class="flex flex-wrap items-center gap-2" role="group" aria-label="Whole month">
+                        @foreach ($keep as $k => $v)<input type="hidden" name="{{ $k }}" value="{{ $v }}">@endforeach
+                        <input type="hidden" name="autoprint" value="1">
+                        <label class="text-gray-500" for="print-month">Whole month:</label>
+                        <input id="print-month" type="month" name="month" value="{{ $month->format('Y-m') }}" required class="rounded-lg border-gray-300 text-sm">
+                        <button class="px-3 py-2 bg-indigo-600 text-white rounded-lg">Print month</button>
+                        <button name="format" value="xlsx" formaction="{{ route('admin.attendance.export-month') }}" formtarget="_self" class="px-3 py-2 bg-white border rounded-lg hover:bg-gray-50" aria-label="Month Excel">Excel</button>
+                    </form>
+                </div>
                 @can('review-attendance')
-                    <a href="{{ route('admin.review.index') }}" class="px-3 py-2 bg-amber-500 text-white rounded-lg">Review queue ({{ $overview['pending'] }} pending today)</a>
+                    <a href="{{ route('admin.review.index') }}" @class(['px-3 py-2 rounded-lg', 'bg-amber-500 text-white' => $overview['pending'] > 0, 'bg-white border text-gray-700 hover:bg-gray-50' => $overview['pending'] == 0])>Review queue ({{ $overview['pending'] }} pending today)</a>
                 @endcan
             </div>
         </div>
@@ -62,8 +67,9 @@
                 </div>
                 <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
                     @foreach ($cards as $key => [$label, $filter])
+                        {{-- Cards always count today, so they link to today and are highlighted only while the table shows today. --}}
                         <a href="{{ $filter ? route('admin.attendance.index', ['status' => $filter]) : route('admin.attendance.index') }}"
-                            class="block bg-white shadow rounded-xl p-4 hover:ring-2 hover:ring-indigo-300 {{ ($filters['status'] ?? null) === $filter && $filter ? 'ring-2 ring-indigo-500' : '' }}">
+                            class="block bg-white shadow rounded-xl p-4 hover:ring-2 hover:ring-indigo-300 {{ ($filters['status'] ?? null) === $filter && $filter && $from->isToday() && $to->isToday() ? 'ring-2 ring-indigo-500' : '' }}">
                             <div class="text-2xl font-semibold" x-text="data.{{ $key }}">{{ $overview[$key] }}</div>
                             <div class="text-sm text-gray-600">{{ $label }}</div>
                         </a>
@@ -73,6 +79,9 @@
                         <div class="text-sm opacity-90">Attendance (leave and holidays excluded)</div>
                     </div>
                 </div>
+                @unless ($from->isToday() && $to->isToday())
+                    <p class="mt-2 text-xs text-gray-500">These cards count today. The table below shows {{ $from->eq($to) ? $from->format('D d M Y') : $from->format('d M').' – '.$to->format('d M Y') }}.</p>
+                @endunless
             </section>
 
             {{-- Quick dates: one click, other filters kept --}}
@@ -86,8 +95,8 @@
                     'from' => ! ($single && $from->isToday()) ? ['Dates', $single ? $from->format('d M Y') : $from->format('d M').' – '.$to->format('d M Y')] : null,
                     'q' => ($filters['q'] ?? null) ? ['Search', $filters['q']] : null,
                     'department_id' => $deptName ? ['Department', $deptName] : null,
-                    'status' => ($filters['status'] ?? null) ? ['Status', str_replace('_', ' ', $filters['status'])] : null,
-                    'verification' => ($filters['verification'] ?? null) ? ['Verification', str_replace('_', ' ', $filters['verification'])] : null,
+                    'status' => ($filters['status'] ?? null) ? ['Status', ucfirst(str_replace('_', ' ', $filters['status']))] : null,
+                    'verification' => ($filters['verification'] ?? null) ? ['Verification', ucfirst(str_replace('_', ' ', $filters['verification']))] : null,
                     'needs_review' => ! empty($filters['needs_review']) ? ['Needs review', 'yes'] : null,
                 ]);
             @endphp
@@ -107,38 +116,45 @@
             </nav>
 
             {{-- Filters --}}
-            <form method="GET" class="bg-white shadow rounded-xl p-4 grid grid-cols-2 md:grid-cols-4 lg:grid-cols-8 gap-2 text-sm">
-                <input type="search" name="q" value="{{ $filters['q'] ?? '' }}" placeholder="Name or ID" class="{{ $field }} col-span-2" aria-label="Search name or employee ID">
-                <select name="department_id" class="{{ $field }}" aria-label="Department">
+            {{-- Every choice applies at once; typing a name applies on Enter or Apply. Fields wrap instead of being cut off. --}}
+            @php($dateError = $errors->first('to') ?: $errors->first('from'))
+            <form method="GET" class="bg-white shadow rounded-xl p-4 flex flex-wrap items-end gap-2 text-sm">
+                <input type="search" name="q" value="{{ $filters['q'] ?? '' }}" placeholder="Name or ID" class="{{ $field }} flex-1 min-w-[12rem]" aria-label="Search name or employee ID">
+                <select name="department_id" class="{{ $field }} min-w-[11rem]" aria-label="Department" onchange="this.form.requestSubmit()">
                     <option value="">All departments</option>
                     @foreach ($departments as $d)
                         <option value="{{ $d->id }}" @selected(($filters['department_id'] ?? null) == $d->id)>{{ $d->name }}</option>
                     @endforeach
                 </select>
-                {{-- Picking a date reloads at once (no need to press Filter) --}}
                 <label class="flex flex-col"><span class="text-xs text-gray-500">From</span>
-                    <input type="date" name="from" value="{{ $from->toDateString() }}" class="{{ $field }}" onchange="if (this.form.to.value < this.value) this.form.to.value = this.value; this.form.requestSubmit()"></label>
+                    <input type="date" name="from" value="{{ old('from', $from->toDateString()) }}" @class([$field, 'border-red-500 ring-1 ring-red-500' => $dateError])
+                           @if ($dateError) aria-invalid="true" aria-describedby="date-error" @endif
+                           onchange="if (this.form.to.value < this.value) this.form.to.value = this.value; this.form.requestSubmit()"></label>
                 <label class="flex flex-col"><span class="text-xs text-gray-500">To</span>
-                    <input type="date" name="to" value="{{ $to->toDateString() }}" class="{{ $field }}" onchange="this.form.requestSubmit()"></label>
-                <select name="status" class="{{ $field }}" aria-label="Status">
+                    <input type="date" name="to" value="{{ old('to', $to->toDateString()) }}" @class([$field, 'border-red-500 ring-1 ring-red-500' => $dateError])
+                           @if ($dateError) aria-invalid="true" aria-describedby="date-error" @endif onchange="this.form.requestSubmit()"></label>
+                <select name="status" class="{{ $field }} min-w-[10rem]" aria-label="Status" onchange="this.form.requestSubmit()">
                     <option value="">Any status</option>
                     @foreach (\App\Services\DashboardService::STATUS_FILTERS as $s)
-                        <option value="{{ $s }}" @selected(($filters['status'] ?? null) === $s)>{{ str_replace('_', ' ', $s) }}</option>
+                        <option value="{{ $s }}" @selected(($filters['status'] ?? null) === $s)>{{ ucfirst(str_replace('_', ' ', $s)) }}</option>
                     @endforeach
                 </select>
                 @if ($showDetails)
-                    <select name="verification" class="{{ $field }}" aria-label="Verification result">
+                    <select name="verification" class="{{ $field }} min-w-[11rem]" aria-label="Verification result" onchange="this.form.requestSubmit()">
                         <option value="">Any verification</option>
                         @foreach (\App\Services\DashboardService::VERIFICATION_FILTERS as $v)
-                            <option value="{{ $v }}" @selected(($filters['verification'] ?? null) === $v)>{{ str_replace('_', ' ', $v) }}</option>
+                            <option value="{{ $v }}" @selected(($filters['verification'] ?? null) === $v)>{{ ucfirst(str_replace('_', ' ', $v)) }}</option>
                         @endforeach
                     </select>
                 @endif
-                <label class="flex items-center gap-1"><input type="checkbox" name="needs_review" value="1" @checked(! empty($filters['needs_review']))> Needs review</label>
-                <div class="flex gap-2 col-span-2 md:col-span-1">
-                    <button class="flex-1 px-3 py-2 bg-gray-800 text-white rounded-lg">Apply</button>
-                    <a href="{{ route('admin.attendance.index') }}" class="flex-1 px-3 py-2 border rounded-lg text-center">Reset</a>
+                <label class="flex items-center gap-1 py-2"><input type="checkbox" name="needs_review" value="1" @checked(! empty($filters['needs_review'])) onchange="this.form.requestSubmit()"> Needs review</label>
+                <div class="flex gap-2 ms-auto">
+                    <button class="px-4 py-2 bg-gray-800 text-white rounded-lg">Apply</button>
+                    <a href="{{ route('admin.attendance.index') }}" class="px-4 py-2 border rounded-lg text-center">Reset</a>
                 </div>
+                @if ($dateError)
+                    <p id="date-error" class="basis-full text-red-700" role="alert">{{ $dateError }} Your other filters were kept.</p>
+                @endif
             </form>
 
             @if ($chips)
@@ -165,9 +181,9 @@
                             <th class="px-3 py-2"><a href="{{ $sortLink('check_in') }}">In</a></th>
                             <th class="px-3 py-2"><a href="{{ $sortLink('check_out') }}">Out</a></th>
                             @if ($showDetails)
-                                <th class="px-3 py-2 hidden lg:table-cell" title="check-in / check-out">Location</th>
-                                <th class="px-3 py-2 hidden lg:table-cell">Face</th>
-                                <th class="px-3 py-2 hidden lg:table-cell">Liveness</th>
+                                @foreach (['Location', 'Face', 'Liveness'] as $h)
+                                    <th class="px-3 py-2 hidden lg:table-cell">{{ $h }}<span class="block text-[11px] font-normal text-gray-400">in / out</span></th>
+                                @endforeach
                             @endif
                             <th class="px-3 py-2"><a href="{{ $sortLink('status') }}">Status</a></th>
                             <th class="px-3 py-2"><span class="sr-only">Review</span></th>
@@ -175,17 +191,17 @@
                     </thead>
                     <tbody class="divide-y">
                         @forelse ($rows as $row)
-                            {{-- Late = checked in after start + grace of their schedule (09:10 for 09:00 with 10 min grace) --}}
-                            <tr class="{{ $row['status'] === 'late' ? 'bg-red-50 text-red-900 border-l-4 border-red-500' : '' }}"
+                            {{-- Late = checked in after start + grace of their schedule (09:10 for 09:00 with 10 min grace). Marked by the red bar + badge only, so a bad day is not a wall of red. --}}
+                            <tr class="{{ $row['status'] === 'late' ? 'border-l-4 border-red-500' : '' }}"
                                 @if ($row['status'] === 'late') data-late="1" @endif>
                                 <td class="px-3 py-2">
                                     <a class="font-medium text-indigo-700" href="{{ route('admin.employees.attendance', $row['user_id']) }}">{{ $row['name'] }}</a>
                                     <div class="text-xs text-gray-500">{{ $row['employee_id'] }}</div>
                                 </td>
                                 <td class="px-3 py-2 hidden md:table-cell">{{ $row['department_name'] }}</td>
-                                @if ($from->ne($to)) <td class="px-3 py-2 whitespace-nowrap">{{ $row['date'] }}</td> @endif
+                                @if ($from->ne($to)) <td class="px-3 py-2 whitespace-nowrap"><time datetime="{{ $row['date'] }}">{{ \Illuminate\Support\Carbon::parse($row['date'])->format($from->year === $to->year ? 'D d M' : 'D d M Y') }}</time></td> @endif
                                 <td class="px-3 py-2">{{ $row['check_in'] ?? '–' }}</td>
-                                <td class="px-3 py-2">{{ $row['check_out'] ?? '–' }} <span class="text-xs text-gray-400">{{ $hm($row['total_minutes']) }}</span></td>
+                                <td class="px-3 py-2">{{ $row['check_out'] ?? '–' }} <span class="block sm:inline text-xs text-gray-500 whitespace-nowrap">{{ $hm($row['total_minutes']) }}</span></td>
                                 @if ($showDetails)
                                     @foreach (['location', 'face', 'liveness'] as $check)
                                         <td class="px-3 py-2 hidden lg:table-cell whitespace-nowrap">
@@ -197,7 +213,7 @@
                                     @endforeach
                                 @endif
                                 <td class="px-3 py-2">
-                                    <span class="px-2 py-0.5 rounded-full text-xs whitespace-nowrap {{ $badge[$row['status']] ?? 'bg-gray-100' }}">{{ str_replace('_', ' ', $row['status']) }}</span>
+                                    <span class="px-2 py-0.5 rounded-full text-xs whitespace-nowrap {{ $badge[$row['status']] ?? 'bg-gray-100' }}">{{ ucfirst(str_replace('_', ' ', $row['status'])) }}</span>
                                 </td>
                                 <td class="px-3 py-2 whitespace-nowrap space-y-1">
                                     @if ($row['needs_review'] && $row['day_id'] && $canReview)
@@ -207,11 +223,11 @@
                                     @elseif ($row['needs_review'])
                                         <span class="text-amber-600" title="Needs review">&#9873;</span><span class="sr-only">Needs review</span>
                                     @elseif ($row['day_id'] && $canPhotos)
-                                        <a href="{{ route('admin.days.photos', $row['day_id']) }}" class="inline-block px-2 py-1 rounded-md bg-indigo-600 text-white text-xs font-semibold">Check photo</a>
+                                        <a href="{{ route('admin.days.photos', $row['day_id']) }}" class="inline-block text-xs font-semibold text-indigo-700 hover:underline">Check photo</a>
                                     @endif
                                     @if ($canChange)
                                         <div x-data="{ open: false }">
-                                            <button type="button" @click="open = !open" class="px-2 py-1 rounded-md border text-xs">Change status</button>
+                                            <button type="button" @click="open = !open" :aria-expanded="open" class="text-xs text-gray-600 hover:text-gray-900 hover:underline">Change status</button>
                                             {{-- Inline, not a popover: the table box scrolls sideways and would clip it --}}
                                             <form x-show="open" x-cloak data-status-form method="POST" action="{{ route('admin.attendance.status') }}"
                                                   class="mt-1 w-60 bg-gray-50 border rounded-xl p-3 space-y-2 text-left">
@@ -221,7 +237,7 @@
                                                 <div class="text-xs text-gray-500">{{ $row['name'] }} · {{ $row['date'] }}</div>
                                                 <select name="status" class="{{ $field }} w-full" aria-label="New status">
                                                     @foreach (\App\Services\CorrectionService::MANUAL_STATUSES as $s)
-                                                        <option value="{{ $s }}" @selected($row['status'] === $s)>{{ str_replace('_', ' ', $s) }}</option>
+                                                        <option value="{{ $s }}" @selected($row['status'] === $s)>{{ ucfirst(str_replace('_', ' ', $s)) }}</option>
                                                     @endforeach
                                                 </select>
                                                 <input name="reason" required minlength="3" placeholder="Reason (required)" class="{{ $field }} w-full" aria-label="Reason">

@@ -11,7 +11,8 @@ use PhpOffice\PhpSpreadsheet\Style\Fill;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
 /**
- * The month grid (AttendanceDashboardController::exportMonth) as a formatted table: coloured header, borders,
+ * The month grid (AttendanceDashboardController::exportMonth) as a formatted table: two header rows (the day merged
+ * above its In / Out), coloured header, borders,
  * each day's In / Out as a shaded pair, grey weekends, coloured L / H, frozen names + header, filter arrows.
  * Same rows as ReportExport (CSV ignores the styling). Columns: Employee, ID, Department, (day In, day Out)..., 4 summary.
  */
@@ -33,7 +34,9 @@ class AttendanceMonthExport extends ReportExport implements WithEvents
     private function style(Worksheet $sheet): void
     {
         $r = $this->report;
-        $head = count($r['filters']) + 3;                 // title, Generated, filters, then the header (empty spacer rows are dropped on write)
+        $top = count($r['filters']) + 3;                  // title, Generated, filters, then the header (empty spacer rows are dropped on write)
+        $sheet->insertNewRowBefore($top, 1);              // second header row: day on top, In / Out below
+        $head = $top + 1;
         $last = $head + count($r['rows']);
         $cols = count($r['columns']);
         $lastCol = Coordinate::stringFromColumnIndex($cols);
@@ -42,15 +45,28 @@ class AttendanceMonthExport extends ReportExport implements WithEvents
         $fill = fn (string $range, string $rgb) => $sheet->getStyle($range)->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB($rgb);
 
         $sheet->getStyle('A1')->getFont()->setBold(true)->setSize(14);
-        $sheet->getStyle('A2:A'.($head - 1))->getFont()->setBold(true);
+        $sheet->getStyle('A2:A'.($top - 1))->getFont()->setBold(true);
 
-        // Header: white on indigo, wrapped so "01 Tue In" is never cut off.
-        $sheet->getStyle("A{$head}:{$lastCol}{$head}")->applyFromArray([
+        // Two header rows: Employee / ID / Department and the summary span both; each day spans its In + Out.
+        for ($c = 1; $c <= $cols; $c++) {
+            if ($c >= 4 && $c < $firstSummary) {
+                continue;
+            }
+            $sheet->setCellValue($col($c).$top, $r['columns'][$c - 1]);
+            $sheet->setCellValue($col($c).$head, null);
+            $sheet->mergeCells($col($c).$top.':'.$col($c).$head);
+        }
+        for ($c = 4; $c < $firstSummary; $c += 2) {
+            $sheet->setCellValue($col($c).$top, trim(substr((string) $r['columns'][$c - 1], 0, -3))); // "01 Tue In" -> "01 Tue"
+            $sheet->mergeCells($col($c).$top.':'.$col($c + 1).$top);
+            $sheet->setCellValue($col($c).$head, 'In');
+            $sheet->setCellValue($col($c + 1).$head, 'Out');
+        }
+        $sheet->getStyle("A{$top}:{$lastCol}{$head}")->applyFromArray([
             'font' => ['bold' => true, 'color' => ['rgb' => 'FFFFFF']],
             'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER, 'vertical' => Alignment::VERTICAL_CENTER, 'wrapText' => true],
         ]);
-        $fill("A{$head}:{$lastCol}{$head}", self::HEADER);
-        $sheet->getRowDimension($head)->setRowHeight(30);
+        $fill("A{$top}:{$lastCol}{$head}", self::HEADER);
 
         // Day columns: alternate bands per day, grey weekends, L / H cells coloured.
         for ($c = 4; $c < $firstSummary; $c += 2) {
@@ -58,12 +74,12 @@ class AttendanceMonthExport extends ReportExport implements WithEvents
             $label = (string) $r['columns'][$c - 1];
             if (str_contains($label, ' Sat ') || str_contains($label, ' Sun ')) {
                 $fill($pair, self::WEEKEND);
-                $fill($col($c).$head.':'.$col($c + 1).$head, '6B7280');
+                $fill($col($c).$top.':'.$col($c + 1).$head, '6B7280');
             } elseif ((($c - 4) / 2) % 2 === 1) {
                 $fill($pair, self::PAIR);
             }
-            $sheet->getStyle($col($c).($head).':'.$col($c + 1).$last)->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
-            $sheet->getStyle($col($c).($head).':'.$col($c).$last)->getBorders()->getLeft()->setBorderStyle(Border::BORDER_MEDIUM);
+            $sheet->getStyle($col($c).$top.':'.$col($c + 1).$last)->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+            $sheet->getStyle($col($c).$top.':'.$col($c).$last)->getBorders()->getLeft()->setBorderStyle(Border::BORDER_MEDIUM);
             $sheet->getColumnDimension($col($c))->setWidth(7.5);
             $sheet->getColumnDimension($col($c + 1))->setWidth(7.5);
         }
@@ -81,14 +97,14 @@ class AttendanceMonthExport extends ReportExport implements WithEvents
         $summary = $col($firstSummary).($head + 1).':'.$lastCol.$last;
         $fill($summary, self::SUMMARY);
         $sheet->getStyle($summary)->getFont()->setBold(true);
-        $sheet->getStyle($col($firstSummary).$head.':'.$lastCol.$last)->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
-        $sheet->getStyle($col($firstSummary).$head.':'.$col($firstSummary).$last)->getBorders()->getLeft()->setBorderStyle(Border::BORDER_MEDIUM);
+        $sheet->getStyle($col($firstSummary).$top.':'.$lastCol.$last)->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+        $sheet->getStyle($col($firstSummary).$top.':'.$col($firstSummary).$last)->getBorders()->getLeft()->setBorderStyle(Border::BORDER_MEDIUM);
         for ($c = $firstSummary; $c <= $cols; $c++) {
             $sheet->getColumnDimension($col($c))->setWidth(9);
         }
 
         // Thin grid on the whole table, names readable, names + header stay visible, filter arrows.
-        $sheet->getStyle("A{$head}:{$lastCol}{$last}")->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_THIN)->getColor()->setRGB('9CA3AF');
+        $sheet->getStyle("A{$top}:{$lastCol}{$last}")->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_THIN)->getColor()->setRGB('9CA3AF');
         $sheet->getColumnDimension('A')->setWidth(24);
         $sheet->getColumnDimension('B')->setWidth(11);
         $sheet->getColumnDimension('C')->setWidth(15);
@@ -105,6 +121,6 @@ class AttendanceMonthExport extends ReportExport implements WithEvents
         $sheet->getStyle("A{$legend}")->getFont()->setItalic(true)->getColor()->setRGB('4B5563');
 
         $sheet->getPageSetup()->setOrientation('landscape')->setFitToWidth(1)->setFitToHeight(0);
-        $sheet->getPageSetup()->setRowsToRepeatAtTopByStartAndEnd($head, $head);
+        $sheet->getPageSetup()->setRowsToRepeatAtTopByStartAndEnd($top, $head);
     }
 }

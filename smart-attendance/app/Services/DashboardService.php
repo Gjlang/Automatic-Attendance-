@@ -139,7 +139,9 @@ class DashboardService
      * One month as a grid for the print / month export: employees matching the filters, a cell per day, and the
      * Monthly report's counts (ReportService::tally, so the numbers match Reports). With a status / verification /
      * needs-review filter, employees with at least one matching day that month are included (all their days shown).
-     * Queries: the same fixed set as rows() plus one for the stored days.
+     * Accounts without the Employee role (admins who may scan) are left out when they have no attendance that month,
+     * so the sheet has no rows of zeros for office staff who never scan. Employees are always listed.
+     * Queries: the same fixed set as rows() plus one for the stored days and one for the Employee role.
      *
      * @return array{from: Carbon, to: Carbon, dates: list<Carbon>, employees: Collection, totals: array<string, int>}
      */
@@ -148,9 +150,11 @@ class DashboardService
         $from = $month->copy()->startOfMonth()->startOfDay();
         $to = $month->copy()->endOfMonth()->startOfDay();
         $rows = $this->rows($from, $to, $f);
-        $ids = $this->filterRows($rows, $f)->pluck('user_id')->unique()->flip();
         $stored = $reports->days(['from' => $from->toDateString(), 'to' => $to->toDateString()]
             + array_filter(['department_id' => $f['department_id'] ?? null]))->groupBy('user_id');
+        $matching = $this->filterRows($rows, $f)->pluck('user_id')->unique();
+        $employeeRole = User::whereIn('id', $matching)->whereHas('roles', fn ($q) => $q->where('name', 'Employee'))->pluck('id')->flip();
+        $ids = $matching->filter(fn ($id) => $employeeRole->has($id) || $stored->has($id))->flip();
 
         $employees = $rows->filter(fn ($r) => $ids->has($r['user_id']))->groupBy('user_id')
             ->map(function (Collection $days, $userId) use ($stored, $reports) {
@@ -178,8 +182,8 @@ class DashboardService
             'employees' => $employees,
             'totals' => [
                 'Employees' => $employees->count(),
-                'Present (employee-days)' => $employees->sum(fn ($e) => $e['summary']['attended']),
-                'Not checked in (employee-days up to today)' => $inScope->where('status', 'not_checked_in')->count(),
+                'Days present (all employees)' => $employees->sum(fn ($e) => $e['summary']['attended']),
+                'Days not checked in (up to today)' => $inScope->where('status', 'not_checked_in')->count(),
             ],
         ];
     }

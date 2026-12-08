@@ -92,6 +92,8 @@ class AttendanceDashboardController extends Controller
             'month' => $month,
             'filters' => $this->describe($filters, $request->user()->can('view-verification-details')),
             'generatedAt' => now(),
+            // Opened in a new tab, so "Back" is a real link to the page with the same filters.
+            'backUrl' => route('admin.attendance.index', array_filter(collect($filters)->except(['from', 'to'])->all(), fn ($v) => $v !== null && $v !== '')),
         ]);
     }
 

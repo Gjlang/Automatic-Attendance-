@@ -32,13 +32,14 @@
         .toolbar { padding: 8px; background: #f5f5f5; border-bottom: 1px solid #ddd; display: flex; gap: 8px; align-items: center; font-size: 13px; }
         .toolbar button, .toolbar a { padding: 6px 12px; border: 1px solid #999; border-radius: 6px; background: #fff; color: #111; text-decoration: none; cursor: pointer; }
         .page { padding: 4mm; overflow-x: auto; }
+        @media screen { table.grid { min-width: 1100px; } } /* on a phone the preview scrolls sideways instead of squashing the days */
         @media print { .toolbar { display: none; } .page { padding: 0; overflow: visible; } }
     </style>
 </head>
 <body>
     <div class="toolbar">
         <button type="button" onclick="window.print()">Print</button>
-        <a href="{{ url()->previous() }}">Back</a>
+        <a href="{{ $backUrl }}">Back to attendance</a>
         <span>In Chrome: Layout "Landscape", and tick "Background graphics" under More settings for the grey days.</span>
     </div>
 
