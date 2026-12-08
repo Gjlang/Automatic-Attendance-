@@ -85,7 +85,7 @@ class AttendanceMonthPrintTest extends TestCase
     private function csv(User $as, string $url): array
     {
         $response = $this->actingAs($as)->get($url)->assertOk();
-        $lines = file($response->baseResponse->getFile()->getPathname(), FILE_IGNORE_NEW_LINES);
+        $lines = preg_split('/\R/', rtrim($response->streamedContent(), "\r\n")); // CSV is streamed
 
         // The sheet pads every row to the widest one: drop trailing empty cells.
         return array_map(function ($line) {
