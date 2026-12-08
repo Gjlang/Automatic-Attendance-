@@ -48,6 +48,7 @@ class AttendanceFilterRequest extends FormRequest
             'needs_review' => ['nullable', 'boolean'],
             'sort' => ['nullable', Rule::in(DashboardService::SORTS)],
             'dir' => ['nullable', 'in:asc,desc'],
+            'view' => ['nullable', 'in:grid,list'], // page layout for several days; not a filter
         ];
     }
 
@@ -69,10 +70,16 @@ class AttendanceFilterRequest extends FormRequest
         }];
     }
 
-    /** Validated filters without the month (the month only drives the print / month export). */
+    /** Validated filters without the month (the month only drives the print / month export) and the layout. */
     public function filters(): array
     {
-        return collect($this->validated())->except('month')->all();
+        return collect($this->validated())->except(['month', 'view'])->all();
+    }
+
+    /** Several days show as a grid (one row per employee, like the Excel) unless the admin picks the list. */
+    public function layout(): string
+    {
+        return $this->validated('view') ?? 'grid';
     }
 
     /** The month to print: ?month=YYYY-MM, else the current month. */

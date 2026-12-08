@@ -10,17 +10,31 @@ use App\Services\DashboardService;
 use App\Services\ExportService;
 use App\Services\ReportService;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Carbon;
 
 /** Page, print and exports all take AttendanceFilterRequest (which also checks view-all-attendance). */
 class AttendanceDashboardController extends Controller
 {
-    public function index(AttendanceFilterRequest $request, DashboardService $dashboard)
+    public function index(AttendanceFilterRequest $request, DashboardService $dashboard, ReportService $reports)
     {
         $filters = $request->filters();
         [$from, $to] = $dashboard->range($filters);
+        $layout = $from->eq($to) ? 'list' : $request->layout();
+        $query = array_filter($filters, fn ($v) => $v !== null && $v !== '');
+
+        // Several days: one row per employee with a column per day (like the month Excel), 25 employees a page.
+        $grid = null;
+        if ($layout === 'grid') {
+            $grid = $dashboard->grid($filters, $from, $to, $reports);
+            $page = LengthAwarePaginator::resolveCurrentPage();
+            $grid['employees'] = new LengthAwarePaginator($grid['employees']->forPage($page, 25)->values(), $grid['employees']->count(), 25, $page,
+                ['path' => LengthAwarePaginator::resolveCurrentPath(), 'query' => $query]);
+        }
 
         return view('admin.attendance.index', [
+            'layout' => $layout,
+            'grid' => $grid,
             'filters' => $filters,
             'from' => $from,
             'to' => $to,
@@ -29,7 +43,7 @@ class AttendanceDashboardController extends Controller
             // Non-date filters, carried into Print month / Month Excel so they use exactly the filters on screen.
             'keep' => array_filter(collect($filters)->except(['from', 'to', 'sort', 'dir'])->all(), fn ($v) => $v !== null && $v !== ''),
             'overview' => $dashboard->overview(),
-            'rows' => $dashboard->table($filters),
+            'rows' => $grid ? null : $dashboard->table($filters)->appends($from->eq($to) ? [] : ['view' => 'list']),
             'departments' => Department::orderBy('name')->get(['id', 'name']),
             'rateChart' => $dashboard->attendanceRateByDay(),
             'lateChart' => $dashboard->lateByDepartment(),

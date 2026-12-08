@@ -119,6 +119,7 @@
             {{-- Every choice applies at once; typing a name applies on Enter or Apply. Fields wrap instead of being cut off. --}}
             @php($dateError = $errors->first('to') ?: $errors->first('from'))
             <form method="GET" class="bg-white shadow rounded-xl p-4 flex flex-wrap items-end gap-2 text-sm">
+                @if ($layout === 'list' && ! $single) <input type="hidden" name="view" value="list"> @endif
                 <input type="search" name="q" value="{{ $filters['q'] ?? '' }}" placeholder="Name or ID" class="{{ $field }} flex-1 min-w-[12rem]" aria-label="Search name or employee ID">
                 <select name="department_id" class="{{ $field }} min-w-[11rem]" aria-label="Department" onchange="this.form.requestSubmit()">
                     <option value="">All departments</option>
@@ -169,7 +170,23 @@
             @endif
 
             {{-- Table (cards on phones). Today's view refreshes itself every 60 s, so late arrivals turn red without a reload. --}}
+            @unless ($single)
+                <div class="flex flex-wrap items-center gap-2 text-sm">
+                    <span class="text-gray-500">Layout:</span>
+                    <div class="inline-flex rounded-lg border bg-white overflow-hidden" role="group" aria-label="Layout">
+                        @foreach (['grid' => 'Grid · one row per person', 'list' => 'List · one row per day'] as $key => $label)
+                            <a href="{{ request()->fullUrlWithQuery(['view' => $key === 'grid' ? null : 'list', 'page' => null]) }}"
+                               @class(['px-3 py-1.5', 'bg-indigo-600 text-white' => $layout === $key, 'text-gray-700 hover:bg-gray-50' => $layout !== $key])
+                               @if ($layout === $key) aria-current="true" @endif>{{ $label }}</a>
+                        @endforeach
+                    </div>
+                </div>
+            @endunless
+
             <div id="attendance-table" data-live="{{ $to->isToday() ? '1' : '0' }}">
+            @if ($layout === 'grid')
+                @include('admin.attendance.partials.grid')
+            @else
             <div class="bg-white shadow rounded-xl overflow-x-auto">
                 <table class="min-w-full text-sm">
                     <caption class="sr-only">Employee attendance {{ $from->toDateString() }} to {{ $to->toDateString() }}</caption>
@@ -254,6 +271,7 @@
                 </table>
             </div>
             {{ $rows->links() }}
+            @endif
             </div>
 
             <div class="grid lg:grid-cols-2 gap-4">

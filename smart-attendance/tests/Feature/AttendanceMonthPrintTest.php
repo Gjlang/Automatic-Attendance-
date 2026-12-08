@@ -360,7 +360,7 @@ class AttendanceMonthPrintTest extends TestCase
         $hr = $this->viewer();
         $query = 'q=A&department_id='.$this->sales->id.'&status=late';
 
-        $page = $this->actingAs($hr)->get("/admin/attendance?$query&from=2026-12-01&to=2026-12-15")->assertOk()
+        $page = $this->actingAs($hr)->get("/admin/attendance?$query&from=2026-12-01&to=2026-12-15&view=list")->assertOk()
             ->assertSee('Showing:')->assertSee('Department: Sales')->assertSee('Status: Late')->assertSee('Search: A');
         $this->assertSame(['Aisha'], $page->viewData('rows')->pluck('name')->unique()->values()->all());
         $page->assertSee('name="department_id" value="'.$this->sales->id.'"', false)->assertSee('name="status" value="late"', false);
@@ -457,7 +457,7 @@ class AttendanceMonthPrintTest extends TestCase
     public function test_header_groups_and_table_display(): void
     {
         $this->day($this->person('Aisha'), '2026-12-14', 'present', '08:55:00', '18:00:00');
-        $html = $this->actingAs($this->viewer('Super Admin'))->get('/admin/attendance?from=2026-12-14&to=2026-12-15')->assertOk()
+        $html = $this->actingAs($this->viewer('Super Admin'))->get('/admin/attendance?from=2026-12-14&to=2026-12-15&view=list')->assertOk()
             ->assertSee('This table:')->assertSee('Whole month:')->assertSee('Download / Print')
             ->assertSee('<time datetime="2026-12-14">Mon 14 Dec</time>', false)   // readable date, ISO kept for machines
             ->assertSee('>Present</span>', false)->assertSee('Not checked in')       // Title-case badges
@@ -465,6 +465,37 @@ class AttendanceMonthPrintTest extends TestCase
             ->getContent();
         $this->assertStringNotContainsString('bg-red-50', $html);
         $this->assertStringContainsString('onchange="this.form.requestSubmit()"', $html); // choices apply at once
+    }
+
+    public function test_several_days_show_as_a_grid_one_row_per_person(): void
+    {
+        $aisha = $this->person('Aisha');
+        $this->person('Bob');
+        $this->day($aisha, '2026-12-14', 'late', '09:40:00', '18:00:00', 'present_late');
+        $this->day($aisha, '2026-12-15', 'present', '08:50:00', '17:30:00');
+        $hr = $this->viewer();
+
+        $page = $this->actingAs($hr)->get('/admin/attendance?from=2026-12-14&to=2026-12-16&department_id='.$this->sales->id)->assertOk();
+        $this->assertSame('grid', $page->viewData('layout'));
+        $this->assertNull($page->viewData('rows'));
+        $grid = $page->viewData('grid');
+        $this->assertSame(['Aisha', 'Bob'], collect($grid['employees']->items())->pluck('name')->all()); // one row each, not one per day
+        $this->assertCount(3, $grid['dates']);
+        $this->assertSame(['attended' => 2, 'late' => 1], array_intersect_key($grid['employees'][0]['summary'], ['attended' => 0, 'late' => 0]));
+
+        $page->assertSee('Grid · one row per person')->assertSee('<time datetime="2026-12-14">14 Dec', false)
+            ->assertSee('text-red-700 font-bold">09:40</span>', false)   // late time in red
+            ->assertSee('data-late="1"', false)->assertSee('Not in')->assertSee('Hours')
+            ->assertSee('title="Mon 14 Dec: Late · 9h 5m"', false)          // status and hours stay on screen
+            ->assertSee('view=list', false);                                // switch to the list keeps the filters
+        // Pagination by employee keeps the filters; the list layout survives Apply and paging.
+        $this->assertStringContainsString('department_id='.$this->sales->id, $grid['employees']->url(2));
+        $list = $this->actingAs($hr)->get('/admin/attendance?from=2026-12-14&to=2026-12-16&view=list')->assertOk()
+            ->assertSee('name="view" value="list"', false);
+        $this->assertStringContainsString('view=list', $list->viewData('rows')->url(2));
+        // One day is always the list (it has the actions); a bad layout value is rejected.
+        $this->assertSame('list', $this->actingAs($hr)->get('/admin/attendance?view=grid')->viewData('layout'));
+        $this->actingAs($hr)->get('/admin/attendance?view=bogus')->assertRedirect(route('admin.attendance.index'));
     }
 
     public function test_month_leaves_out_admins_without_attendance_but_keeps_every_employee(): void

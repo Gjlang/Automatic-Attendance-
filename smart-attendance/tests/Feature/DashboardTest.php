@@ -199,7 +199,7 @@ class DashboardTest extends TestCase
         $this->day($user, 'late', ['date' => '2026-12-01', 'in' => '09:30:00', 'in_status' => 'present_late']);
         $this->day($user, 'present');
 
-        $response = $this->actingAs($this->viewer())->get('/admin/attendance?from=2026-12-01&to=2026-12-02&q=Aisha')->assertOk();
+        $response = $this->actingAs($this->viewer())->get('/admin/attendance?from=2026-12-01&to=2026-12-02&q=Aisha&view=list')->assertOk();
         $rows = collect($response->viewData('rows')->items());
 
         $this->assertSame(['2026-12-01' => 'late', '2026-12-02' => 'present'], $rows->sortBy('date')->pluck('status', 'date')->all());

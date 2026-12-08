@@ -147,8 +147,26 @@ class DashboardService
      */
     public function month(array $f, Carbon $month, ReportService $reports): array
     {
-        $from = $month->copy()->startOfMonth()->startOfDay();
-        $to = $month->copy()->endOfMonth()->startOfDay();
+        $grid = $this->grid($f, $month->copy()->startOfMonth()->startOfDay(), $month->copy()->endOfMonth()->startOfDay(), $reports);
+
+        return $grid + [
+            'totals' => [
+                'Employees' => $grid['employees']->count(),
+                'Days present (all employees)' => $grid['employees']->sum(fn ($e) => $e['summary']['attended']),
+                'Days not checked in (up to today)' => $grid['employees']->sum(fn ($e) => collect($e['cells'])
+                    ->filter(fn ($c, $date) => $c['status'] === 'not_checked_in' && $date <= today()->toDateString())->count()),
+            ],
+        ];
+    }
+
+    /**
+     * Any date range as a grid (month print / export, and the page's grid view): one row per employee, a cell per day.
+     * Same employee rules as month() describes.
+     *
+     * @return array{from: Carbon, to: Carbon, dates: list<Carbon>, employees: Collection}
+     */
+    public function grid(array $f, Carbon $from, Carbon $to, ReportService $reports): array
+    {
         $rows = $this->rows($from, $to, $f);
         $stored = $reports->days(['from' => $from->toDateString(), 'to' => $to->toDateString()]
             + array_filter(['department_id' => $f['department_id'] ?? null]))->groupBy('user_id');
@@ -162,8 +180,10 @@ class DashboardService
 
                 return [
                     'name' => $first['name'], 'employee_id' => $first['employee_id'], 'department' => $first['department_name'],
+                    'user_id' => $userId,
                     'cells' => $days->keyBy('date')->map(fn ($r) => [
                         'in' => $r['check_in'], 'out' => $r['check_out'],
+                        'status' => $r['status'], 'minutes' => $r['total_minutes'], 'needs_review' => $r['needs_review'],
                         'mark' => match ($r['status']) { 'on_leave', 'authorized_absence' => 'L', 'holiday' => 'H', default => null },
                         'shade' => in_array($r['status'], ['off', 'on_leave', 'authorized_absence', 'holiday'], true)
                             || Carbon::parse($r['date'])->isWeekend(),
@@ -173,18 +193,11 @@ class DashboardService
             })
             ->sortBy([['name', 'asc'], ['employee_id', 'asc']])->values();
 
-        $inScope = $rows->filter(fn ($r) => $ids->has($r['user_id']) && $r['date'] <= today()->toDateString());
-
         return [
             'from' => $from,
             'to' => $to,
             'dates' => collect(CarbonPeriod::create($from, $to))->map(fn ($d) => $d->copy())->all(),
             'employees' => $employees,
-            'totals' => [
-                'Employees' => $employees->count(),
-                'Days present (all employees)' => $employees->sum(fn ($e) => $e['summary']['attended']),
-                'Days not checked in (up to today)' => $inScope->where('status', 'not_checked_in')->count(),
-            ],
         ];
     }
 
