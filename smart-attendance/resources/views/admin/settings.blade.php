@@ -251,6 +251,38 @@
                     <p class="text-xs text-gray-500 mt-1">Change the start day only between pay periods; periods that are already locked keep their dates.</p>
                 </div>
 
+                <div class="border-t pt-5">
+                    <h3 class="font-semibold">Asset loans</h3>
+                    <input type="hidden" name="loan_emails_enabled" value="0">
+                    <label class="flex items-center gap-2 text-sm mt-2">
+                        <input type="checkbox" name="loan_emails_enabled" value="1" @checked($values['loan_emails_enabled'])>
+                        Send loan emails (when off, no loan email is sent; in-app notices and the borrow flow still work)
+                    </label>
+                    <div class="mt-3">
+                        <label class="text-sm font-medium" for="loan_approval_email_recipients">New-request email goes to (comma separated)</label>
+                        <input id="loan_approval_email_recipients" name="loan_approval_email_recipients" value="{{ old('loan_approval_email_recipients', $values['loan_approval_email_recipients']) }}" class="{{ $field }}">
+                        <p class="text-xs text-gray-500 mt-1">Each must be an active user who can approve loans. Leave empty to email every approver. Everyone with the approve permission can still approve.</p>
+                    </div>
+                    <div class="grid sm:grid-cols-2 gap-4 mt-3">
+                        <div>
+                            <label class="text-sm font-medium">Review link in the email works for (days)</label>
+                            <input type="number" name="loan_review_link_days" min="1" max="30" value="{{ $values['loan_review_link_days'] }}" class="{{ $field }}">
+                        </div>
+                        <div>
+                            <label class="text-sm font-medium">"Due soon" reminder, days before return</label>
+                            <input type="number" name="loan_due_soon_days" min="1" max="14" value="{{ $values['loan_due_soon_days'] }}" class="{{ $field }}">
+                        </div>
+                        <div>
+                            <label class="text-sm font-medium">Overdue reminder every (days)</label>
+                            <input type="number" name="loan_overdue_reminder_interval_days" min="1" max="30" value="{{ $values['loan_overdue_reminder_interval_days'] }}" class="{{ $field }}">
+                        </div>
+                        <div>
+                            <label class="text-sm font-medium">Max overdue reminders per loan (0 = no limit)</label>
+                            <input type="number" name="loan_overdue_reminder_max" min="0" max="100" value="{{ $values['loan_overdue_reminder_max'] }}" class="{{ $field }}">
+                        </div>
+                    </div>
+                </div>
+
                 <div>
                     <label class="text-sm font-medium">Reason for change (saved in the audit log)</label>
                     <input name="reason" class="{{ $field }}" required>

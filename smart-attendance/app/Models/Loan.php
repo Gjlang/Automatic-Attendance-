@@ -13,7 +13,7 @@ class Loan extends Model
 
     public const STATUSES = ['pending', 'approved', 'rejected', 'cancelled', 'returned'];
 
-    protected $fillable = ['loan_request_id', 'asset_id', 'user_id', 'date_out', 'expected_return', 'returned_on', 'status', 'last_reminder_at'];
+    protected $fillable = ['loan_request_id', 'asset_id', 'user_id', 'date_out', 'expected_return', 'returned_on', 'status', 'last_reminder_at', 'overdue_reminders_sent'];
 
     protected function casts(): array
     {
