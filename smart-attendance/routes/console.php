@@ -15,3 +15,6 @@ Schedule::command('queue:work --stop-when-empty --max-time=50')->everyMinute()->
 
 // Asset loan reminders + approver overdue digest. One reminder per loan per day (loans.last_reminder_at).
 Schedule::command('loans:remind')->dailyAt('09:00')->timezone(config('app.timezone'))->withoutOverlapping();
+
+// HR digest of scans waiting for review. Does nothing unless notifications are on and in daily_digest mode.
+Schedule::command('attendance:alert-digest')->dailyAt(config('attendance.notifications.digest_at'))->withoutOverlapping();

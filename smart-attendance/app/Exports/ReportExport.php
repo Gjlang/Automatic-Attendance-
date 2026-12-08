@@ -8,7 +8,7 @@ use Maatwebsite\Excel\Concerns\WithTitle;
 /** A report as one sheet: title, filters, generation time, table, totals. */
 class ReportExport implements FromArray, WithTitle
 {
-    public function __construct(private array $report) {}
+    public function __construct(protected array $report) {}
 
     public function array(): array
     {

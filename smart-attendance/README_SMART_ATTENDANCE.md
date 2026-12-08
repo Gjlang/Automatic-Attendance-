@@ -243,6 +243,60 @@ lockouts, account creation, role changes and device revocations.
 
 **Queue worker needed** for exports and face re-checks: `php artisan queue:work` (supervisor in production).
 
+## HR notifications (off by default)
+
+Admin > Settings > **HR notifications** tells HR when a scan ends **pending** (face unclear, face service down, face
+not registered, GPS / camera unavailable) or **rejected** (face mismatch, GPS invalid, liveness failed).
+
+- **Right away**: one message per scan, sent from the queue. Scans pending only because the face service was down
+  are re-checked first; HR hears about them after 10 minutes only if they are still pending.
+- **One digest a day**: `attendance:alert-digest` runs at `NOTIFY_DIGEST_AT` (default 17:30) with the day's scans.
+- **Send to**: active members of one role that has `review-attendance` (default HR Admin).
+- **Max per employee per day** (default 1): more scans of the same person that day are not sent (still in the queue).
+- Messages hold only name, employee ID, date, time, status and a link to the review queue. Never photos, templates,
+  scores or coordinates. A notification problem never affects the scan (it is saved first, delivery is queued).
+- Channels: `NOTIFY_CHANNELS=mail` (comma list; `database` stores them in-app too). Mail needs `MAIL_MAILER=smtp`.
+  A WhatsApp / SMS provider can be added later as a notification channel class: see
+  `app/Notifications/Contracts/TextMessage.php`. No provider or credentials are built in.
+- Reviewers see a count of scans waiting for review next to **Review** in the top bar and on the dashboard tile.
+
+## Appeals (off by default)
+
+Admin > Settings > **Appeals** lets employees appeal a **pending or rejected scan** from **My attendance**: each such
+scan shows "Appeal check-in at 08:55 (rejected face mismatch)" with a short reason box (5-1000 characters).
+
+- Same rules as correction requests: one pending request per date, within `corrections.max_days_back` (31 days),
+  every step in the audit log. Only the employee's own scans; verified or already-approved scans cannot be appealed.
+- Appeals are correction requests (`requested_change = {"type":"appeal"}`, `attendance_record_id` = the scan), so they
+  appear in **Admin > Corrections** with links to the day history and (for photo viewers) the photo comparison.
+- **Approve**: if the scan is still in the review queue it is approved there (ReviewService); if HR had already
+  rejected it, a correction at the scan's own time is added (old record superseded, day recalculated).
+  **Reject**: needs a note; the scan itself is left as it was.
+- The employee is told the decision in the app (database notification, "new" on the Correction requests tile) and
+  by email when their address is valid. Messages and screens show date, scan type, time, decision and HR's comment
+  only: never scores, photos or locations. A mail problem never fails HR's decision.
+
+## Leave requests, leave types and the close-day dry run
+
+- **Leave requests (off by default).** Admin > Settings > **Leave requests** lets employees ask for their own leave at
+  **My leave** (`/my-leave`): type, dates (from up to `corrections.max_days_back` days ago), optional note. Requests
+  that overlap a pending or approved leave are refused; an employee can withdraw only their own pending request.
+  HR approves / rejects on **Admin > Leave records** as before (reason required, audited). Approved leave is
+  `on_leave` in close-day, never `absent`.
+- **Leave types.** Until HR adds a type (Leave records > Leave types) the built-in types (annual, sick, unpaid, other)
+  are used exactly as before. Adding the first type copies the built-ins in, so each can then be switched off. Old
+  leave records keep their type even if it is switched off.
+- **Dry run.** `php artisan attendance:close-day --dry-run [--date=Y-m-d]` prints the counts and, per employee ID, the
+  `day_status` close-day would write (plus open days that would become `missing_checkout`). It writes nothing and
+  adds no audit entry. Nothing is backfilled automatically: past dates change only if you run close-day for them.
+
+## Payroll export
+
+Admin > **Payroll export** (HR Admin / Super Admin): per employee per pay period, days worked, late count and minutes,
+absences, approved leave (by type), hours and overtime, as CSV or Excel. **Lock period** freezes the figures (who / when
+recorded); unlocking needs a reason. Pay period start day and overtime threshold / multiplier are in Settings > Payroll;
+no pay is calculated. Column layout, definitions and open questions: [docs/payroll-export.md](docs/payroll-export.md).
+
 ## Asset loans (laptops, cameras, phones)
 
 Staff borrow company assets, an approver approves, admins manage stock. Same login as attendance.
@@ -335,3 +389,17 @@ No Docker or Python needed: face recognition runs in the employee's browser (`FA
        * * * * * cd /home/USER/smart-attendance && php artisan schedule:run >> /dev/null 2>&1
 
 8. **Backups**: copy `database/database.sqlite` and `storage/app/private` somewhere else daily (cPanel Backup or `scripts/backup.sh`).
+9. **SQLite tuning (recommended)**: app, sessions, cache and queue share one SQLite file, so busy mornings can hit
+   "database is locked". Add to `.env`, then `php artisan config:cache`:
+
+       DB_JOURNAL_MODE=WAL      # readers no longer block the writer
+       DB_BUSY_TIMEOUT=5000     # wait up to 5 s for a lock instead of failing at once
+       DB_SYNCHRONOUS=NORMAL    # optional; safe with WAL, faster writes
+
+   Unset (the default) keeps SQLite's own behaviour. WAL needs a local disk (not NFS) and creates
+   `database.sqlite-wal` / `-shm` next to the database: back up all three files together, or run
+   `sqlite3 database.sqlite ".backup copy.sqlite"`. To undo: remove the lines, `config:cache`, then
+   `sqlite3 database/database.sqlite "PRAGMA journal_mode=DELETE;"` (WAL mode is stored in the file).
+10. **Old logs**: `php artisan logs:scrub` reports embedding vectors left in `storage/logs` by older versions
+    (counts only). `--apply` keeps a `.bak` copy of each changed file and redacts the original; delete the `.bak`
+    files once checked, since they still hold the leaked data.

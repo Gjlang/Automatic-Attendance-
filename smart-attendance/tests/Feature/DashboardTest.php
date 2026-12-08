@@ -199,7 +199,7 @@ class DashboardTest extends TestCase
         $this->day($user, 'late', ['date' => '2026-12-01', 'in' => '09:30:00', 'in_status' => 'present_late']);
         $this->day($user, 'present');
 
-        $response = $this->actingAs($this->viewer())->get('/admin/attendance?from=2026-12-01&to=2026-12-02&q=Aisha')->assertOk();
+        $response = $this->actingAs($this->viewer())->get('/admin/attendance?from=2026-12-01&to=2026-12-02&q=Aisha&view=list')->assertOk();
         $rows = collect($response->viewData('rows')->items());
 
         $this->assertSame(['2026-12-01' => 'late', '2026-12-02' => 'present'], $rows->sortBy('date')->pluck('status', 'date')->all());
@@ -441,7 +441,7 @@ class DashboardTest extends TestCase
         preg_match_all('/<tr class="([^"]*)"\s+data-late="1"\s*>.*?<\/tr>/s', $html, $late);
         $this->assertCount(1, $late[0]);                                // only Bala checked in after 09:10
         $this->assertStringContainsString('Bala', $late[0][0]);
-        $this->assertStringContainsString('bg-red-50', $late[1][0]);
+        $this->assertStringContainsString('border-red-500', $late[1][0]); // red bar (and the Late badge), no red background
         $this->assertStringContainsString('data-live="1"', $html);      // today's table refreshes itself
 
         $this->actingAs($this->viewer())->get('/admin/attendance?from=2026-11-01&to=2026-11-02')

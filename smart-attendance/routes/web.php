@@ -16,6 +16,7 @@ use App\Http\Controllers\Admin\LivenessLabController;
 use App\Http\Controllers\Admin\LoanController as AdminLoanController;
 use App\Http\Controllers\Admin\LoanRequestController;
 use App\Http\Controllers\Admin\LogController;
+use App\Http\Controllers\Admin\PayrollController;
 use App\Http\Controllers\Admin\PrivacyAdminController;
 use App\Http\Controllers\Admin\QrController;
 use App\Http\Controllers\Admin\ReportController;
@@ -27,6 +28,7 @@ use App\Http\Controllers\AttendanceController;
 use App\Http\Controllers\CorrectionController;
 use App\Http\Controllers\HealthController;
 use App\Http\Controllers\LoanController;
+use App\Http\Controllers\MyLeaveController;
 use App\Http\Controllers\PrivacyController;
 use App\Http\Controllers\ProfileController;
 use Illuminate\Support\Facades\Route;
@@ -69,6 +71,9 @@ Route::middleware('auth')->group(function () {
 
     Route::get('/corrections', [CorrectionController::class, 'index'])->name('corrections.index');
     Route::post('/corrections', [CorrectionController::class, 'store'])->middleware('throttle:10,1')->name('corrections.store');
+    Route::get('/my-leave', [MyLeaveController::class, 'index'])->name('leaves.mine');
+    Route::post('/my-leave', [MyLeaveController::class, 'store'])->middleware('throttle:10,1')->name('leaves.store');
+    Route::post('/my-leave/{leave}/cancel', [MyLeaveController::class, 'cancel'])->middleware('throttle:10,1')->name('leaves.cancel');
     Route::get('/attendance/attempts/{attempt}/status', [AttendanceController::class, 'attemptStatus'])
         ->middleware('throttle:60,1')->name('attendance.attempt-status');
 
@@ -138,6 +143,12 @@ Route::middleware('auth')->group(function () {
         Route::post('leaves', [LeaveController::class, 'store'])->name('leaves.store');
         Route::post('leaves/{leave}/{action}', [LeaveController::class, 'transition'])
             ->whereIn('action', ['approve', 'reject', 'cancel'])->name('leaves.transition');
+        Route::post('leave-types', [LeaveController::class, 'storeType'])->name('leave-types.store');
+        Route::post('leave-types/{type}/toggle', [LeaveController::class, 'toggleType'])->name('leave-types.toggle');
+        Route::get('payroll', [PayrollController::class, 'index'])->name('payroll.index');
+        Route::get('payroll/export', [PayrollController::class, 'export'])->middleware('throttle:20,1')->name('payroll.export');
+        Route::post('payroll/lock', [PayrollController::class, 'lock'])->name('payroll.lock');
+        Route::post('payroll/unlock', [PayrollController::class, 'unlock'])->name('payroll.unlock');
 
         // Phase 1 audit viewer now lives in the Logs section.
         Route::get('audit-logs', fn () => redirect('/admin/logs/audit'))->name('audit-logs.index');
@@ -163,6 +174,9 @@ Route::middleware('auth')->group(function () {
 
         Route::get('attendance', [AttendanceDashboardController::class, 'index'])->name('attendance.index');
         Route::get('attendance/overview', [AttendanceDashboardController::class, 'overview'])->name('attendance.overview');
+        Route::get('attendance/export', [AttendanceDashboardController::class, 'export'])->middleware('throttle:20,1')->name('attendance.export');
+        Route::get('attendance/print', [AttendanceDashboardController::class, 'print'])->middleware('throttle:20,1')->name('attendance.print');
+        Route::get('attendance/export-month', [AttendanceDashboardController::class, 'exportMonth'])->middleware('throttle:20,1')->name('attendance.export-month');
         Route::get('employees/{employee}/attendance', [EmployeeAttendanceController::class, 'show'])->name('employees.attendance');
         Route::get('review', [ReviewController::class, 'index'])->name('review.index');
         Route::post('review/bulk', [ReviewController::class, 'bulk'])->name('review.bulk');

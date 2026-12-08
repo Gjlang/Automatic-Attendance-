@@ -49,6 +49,16 @@ return [
         'duplicate_hamming_distance' => 5, // perceptual hash bits that may differ and still count as the same picture
     ],
 
+    // HR alerts for pending / rejected attempts (on/off, mode, recipients and throttle are settings, default OFF).
+    'notifications' => [
+        // Laravel notification channels, comma-separated: mail, database, or a channel class (e.g. a WhatsApp
+        // channel later; it reads AttendanceNeedsReview::toText()). No provider is built in.
+        'channels' => array_values(array_filter(array_map('trim', explode(',', (string) env('NOTIFY_CHANNELS', 'mail'))))),
+        'digest_at' => env('NOTIFY_DIGEST_AT', '17:30'),   // daily_digest mode: when the scheduler sends the digest
+        // Outage-pending attempts are re-checked from the queue first; HR hears about them only if still pending then.
+        'outage_delay_minutes' => 10,
+    ],
+
     'corrections' => [
         'max_days_back' => 31,             // how far back an employee may ask for a correction
         'attachment_max_kb' => 4096,
@@ -109,6 +119,23 @@ return [
         'liveness_borderline_margin' => 0.1, // score below min + margin = borderline (check-out in gps_and_face mode re-checks)
         'liveness_challenge' => 'none',      // none | blink | turn_head
         'liveness_duplicate_days' => 30,     // reject a selfie that matches one of the employee's selfies from this period
+
+        // HR notifications for pending / rejected attempts. OFF until HR switches them on in Settings.
+        'notifications_enabled' => false,
+        'notifications_mode' => 'instant',             // instant | daily_digest
+        'notifications_recipient_role' => 'HR Admin',  // role whose active members (with review-attendance) are told
+        'notifications_max_per_employee_per_day' => 1, // more alerts for the same person and day are not sent
+
+        // Employees may appeal a pending / rejected scan from My attendance (same window as corrections). OFF by default.
+        'appeals_enabled' => false,
+
+        // Employees may request their own leave at /my-leave; HR approves on Leave records. OFF by default.
+        'leave_requests_enabled' => false,
+
+        // Payroll export (Admin > Payroll). Figures only: the multiplier is passed on, no pay is calculated.
+        'payroll_period_start_day' => 1,               // 1-28: a pay period runs from this day to the day before it next month
+        'payroll_overtime_threshold_minutes' => 480,   // worked minutes per day above this count as overtime
+        'payroll_overtime_multiplier' => 1.5,          // exported as-is for the payroll system
 
         // Retention in days (Phase 8). Placeholders: agree the real periods with legal / HR (see docs/retention-table.md).
         'retention_selfie_days' => 90,               // daily attendance selfies and burst frames (files)

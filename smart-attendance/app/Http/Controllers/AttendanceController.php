@@ -126,7 +126,20 @@ class AttendanceController extends Controller
         $request->validate(['month' => ['nullable', 'date_format:Y-m']]);
         $month = $request->query('month') ? Carbon::createFromFormat('Y-m-d', $request->query('month').'-01') : today();
 
-        return view('attendance.mine', ['month' => $month->startOfMonth()] + $service->monthSummary($user, $month));
+        $month = $month->startOfMonth();
+        $appeals = ['appealable' => collect(), 'pendingDates' => []];
+        if (Setting::get('appeals_enabled')) { // off by default: the page is unchanged
+            $appeals = [
+                'appealable' => app(\App\Services\CorrectionService::class)
+                    ->appealable($user, $month->copy(), $month->copy()->endOfMonth())
+                    ->groupBy(fn ($r) => $r->day->work_date->toDateString()),
+                'pendingDates' => \App\Models\CorrectionRequest::where('user_id', $user->id)->where('status', 'pending')
+                    ->whereBetween('work_date', [$month->toDateString(), $month->copy()->endOfMonth()->toDateString().' 23:59:59'])
+                    ->get()->map(fn ($c) => $c->work_date->toDateString())->all(),
+            ];
+        }
+
+        return view('attendance.mine', ['month' => $month] + $appeals + $service->monthSummary($user, $month));
     }
 
     /** Employees cannot scan until HR / Super Admin has registered their face (Admin > Employees). */

@@ -24,6 +24,7 @@ use App\Services\Location\GpsFlagDetector;
 use App\Services\Location\LocationResult;
 use App\Services\Location\LocationVerifier;
 use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -147,14 +148,18 @@ class AttendanceService
     }
 
     /** A day left open longer than max_open_hours becomes "missing_checkout" (goes to HR review later). */
-    public function closeStaleDays(?User $user = null): int
+    /** Open days older than max_open_hours: closeStaleDays() marks these missing_checkout. */
+    public function staleDaysQuery(?User $user = null): Builder
     {
-        $limit = now()->subHours((int) Setting::get('max_open_hours'));
-
         return AttendanceDay::query()
             ->when($user, fn ($q) => $q->where('user_id', $user->id))
             ->where('status', 'open')
-            ->where('opened_at', '<', $limit)
+            ->where('opened_at', '<', now()->subHours((int) Setting::get('max_open_hours')));
+    }
+
+    public function closeStaleDays(?User $user = null): int
+    {
+        return $this->staleDaysQuery($user)
             ->get()
             ->each(function (AttendanceDay $day) {
                 $day->update(['status' => 'missing_checkout', 'day_status' => 'missing_checkout']);
@@ -352,6 +357,15 @@ class AttendanceService
         if (! empty($result['verifying'])) {
             RetryFaceVerification::dispatch($result['attempt_id'])
                 ->delay(now()->addSeconds((int) config('attendance.face.retry_delay_seconds')));
+        }
+
+        // HR alert (off unless notifications_enabled). The scan is already saved: an alert problem must never fail it.
+        if (! empty($result['attempt_id'])) {
+            try {
+                app(AttendanceAlertService::class)->attemptFinished($result['attempt_id']);
+            } catch (\Throwable $e) {
+                report($e);
+            }
         }
 
         return $result;

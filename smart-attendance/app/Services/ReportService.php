@@ -61,7 +61,7 @@ class ReportService
         return array_filter($f, fn ($v) => $v !== null && $v !== '');
     }
 
-    private function days(array $f): Collection
+    public function days(array $f): Collection
     {
         return AttendanceDay::with(['user.department', 'checkIn', 'checkOut'])
             ->whereBetween('work_date', [$f['from'], $f['to'].' 23:59:59'])
@@ -71,6 +71,23 @@ class ReportService
             ->orderBy('work_date')->orderBy('id')
             ->get()
             ->unique(fn ($d) => $d->user_id.'|'.$d->work_date->toDateString()); // latest row of a date per person
+    }
+
+    /**
+     * The weekly / monthly report counts for a set of stored days (one person's month, say). Shared with the
+     * dashboard's monthly print so both show the same numbers.
+     *
+     * @return array{attended: int, late: int, absent: int, leave: int, minutes: int}
+     */
+    public function tally(Collection $days): array
+    {
+        return [
+            'attended' => $days->whereIn('day_status', self::ATTENDED)->count(),
+            'late' => $days->where('day_status', 'late')->count(),
+            'absent' => $days->where('day_status', 'absent')->count(),
+            'leave' => $days->whereIn('day_status', ['on_leave', 'authorized_absence'])->count(),
+            'minutes' => (int) $days->sum('total_minutes'),
+        ];
     }
 
     private function hm(?int $minutes): string
@@ -106,11 +123,10 @@ class ReportService
             ->groupBy(fn ($d) => $period($d->work_date).'|'.$d->user_id)
             ->map(function (Collection $g, $key) {
                 $u = $g->first()->user;
+                $t = $this->tally($g);
 
                 return [explode('|', $key)[0], $u?->name, $u?->department?->name,
-                    $g->whereIn('day_status', self::ATTENDED)->count(), $g->where('day_status', 'late')->count(),
-                    $g->where('day_status', 'absent')->count(), $g->whereIn('day_status', ['on_leave', 'authorized_absence'])->count(),
-                    $this->hm((int) $g->sum('total_minutes')), (int) $g->sum('total_minutes')];
+                    $t['attended'], $t['late'], $t['absent'], $t['leave'], $this->hm($t['minutes']), $t['minutes']];
             })
             ->sortBy([[0, 'asc'], [1, 'asc']])->values();
 
@@ -126,13 +142,10 @@ class ReportService
 
     private function late(array $f): array
     {
-        $schedules = [];
         $days = $this->days(['status' => 'late'] + $f)->filter(fn ($d) => $d->checkIn);
-        $rows = $days->map(function ($d) use (&$schedules) {
-            $key = $d->user_id.'|'.$d->work_date->toDateString();
-            $schedules[$key] ??= $d->user?->schedule($d->work_date);
-            $start = $schedules[$key]?->shiftOn($d->work_date)['start'];
-            $minutes = $start ? max(0, (int) $start->diffInMinutes($d->checkIn->server_time, false)) : null;
+        $rows = $days->map(function ($d) {
+            $start = $this->shiftStart($d);
+            $minutes = $this->lateMinutes($d, $start);
 
             return [$d->work_date->toDateString(), $d->user?->name, $d->user?->department?->name,
                 $start?->format('H:i'), $d->checkIn->server_time->format('H:i'), $minutes];
@@ -144,6 +157,20 @@ class ReportService
             'totals' => ['Late arrivals' => $rows->count(), 'Total minutes late' => (int) $rows->sum(5),
                 'Average minutes late' => $rows->count() ? round($rows->avg(5), 1) : 0],
         ];
+    }
+
+    /** Scheduled start of the shift this day belongs to (null without a schedule). */
+    public function shiftStart(AttendanceDay $d): ?Carbon
+    {
+        return $d->user?->schedule($d->work_date)?->shiftOn($d->work_date)['start'];
+    }
+
+    /** Minutes between the scheduled start and the check-in (the Late report's definition). */
+    public function lateMinutes(AttendanceDay $d, ?Carbon $start = null): ?int
+    {
+        $start ??= $this->shiftStart($d);
+
+        return $start && $d->checkIn ? max(0, (int) $start->diffInMinutes($d->checkIn->server_time, false)) : null;
     }
 
     private function absences(array $f): array

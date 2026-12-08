@@ -19,6 +19,9 @@
                     <div class="{{ $grid }}">
                         <x-home-tile primary color="indigo" :href="route('attendance.show')" title="Check in / Check out" text="Same page for morning and evening." />
                         <x-home-tile :href="route('attendance.mine')" title="My attendance" text="This month: calendar, times and totals." />
+                        @if (\App\Models\Setting::get('leave_requests_enabled'))
+                            <x-home-tile :href="route('leaves.mine')" title="My leave" text="Request leave and see HR's decision." />
+                        @endif
                         <x-home-tile :href="route('corrections.index')" title="Correction requests" text="Forgot to scan? Ask HR to fix it.">
                             @if ($user->unreadNotifications()->count()) <span class="ml-1 px-2 rounded-full bg-indigo-600 text-white text-xs">new</span> @endif
                         </x-home-tile>
@@ -32,7 +35,12 @@
                             <x-home-tile :href="route('admin.attendance.index')" title="Attendance dashboard" text="Today's overview, all employees, charts." />
                         @endcan
                         @can('review-attendance')
-                            <x-home-tile :href="route('admin.review.index')" title="Review queue" text="Rejected, pending and flagged scans." />
+                            <x-home-tile :href="route('admin.review.index')" title="Review queue" text="Rejected, pending and flagged scans.">
+                                @php($waiting = app(\App\Services\ReviewService::class)->waitingCount())
+                                @if ($waiting)
+                                    <span class="ms-1 inline-flex items-center justify-center min-w-6 px-2 rounded-full bg-amber-500 text-white text-xs" aria-label="{{ $waiting }} waiting for review">{{ $waiting }}</span>
+                                @endif
+                            </x-home-tile>
                         @endcan
                         @can('view-attendance-photos')
                             <x-home-tile :href="route('admin.photos.index')" title="Check photos" text="Compare each scan selfie with the registered face." />
@@ -42,6 +50,9 @@
                         @endcan
                         @can('view-reports')
                             <x-home-tile :href="route('admin.reports.index')" title="Reports" text="Attendance, late, absences, hours, verification failures." />
+                        @endcan
+                        @can('manage-employees')
+                            <x-home-tile :href="route('admin.payroll.index')" title="Payroll export" text="Per pay period: days, late, absences, leave, hours, overtime. Lock when final." />
                         @endcan
                     </div>
                 @endif

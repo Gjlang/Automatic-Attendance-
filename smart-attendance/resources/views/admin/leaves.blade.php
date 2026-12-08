@@ -29,8 +29,8 @@
                         @endforeach
                     </select>
                     <select name="type" class="{{ $field }}" aria-label="Type">
-                        @foreach (\App\Models\Leave::TYPES as $t)
-                            <option value="{{ $t }}">{{ ucfirst($t) }}</option>
+                        @foreach ($typeChoices as $key => $label)
+                            <option value="{{ $key }}" @selected(old('type') === $key)>{{ $label }}</option>
                         @endforeach
                     </select>
                     <input type="date" name="start_date" value="{{ old('start_date') }}" class="{{ $field }}" required aria-label="Start date">
@@ -45,6 +45,31 @@
                     <button class="px-4 py-2 bg-indigo-600 text-white rounded-lg text-sm">Save</button>
                 </div>
             </form>
+
+            <details class="bg-white shadow rounded-xl p-4 text-sm">
+                <summary class="font-medium cursor-pointer">Leave types</summary>
+                <div class="mt-3 space-y-3">
+                    @if ($leaveTypes->isEmpty())
+                        <p class="text-gray-600">Using the built-in types ({{ implode(', ', $typeChoices) }}). Adding a type copies these in so you can switch any of them off.</p>
+                    @else
+                        <div class="flex flex-wrap gap-2">
+                            @foreach ($leaveTypes as $t)
+                                <form method="POST" action="{{ route('admin.leave-types.toggle', $t) }}">
+                                    @csrf
+                                    <button class="px-3 py-1 rounded-full border {{ $t->active ? 'bg-green-50 border-green-300' : 'bg-gray-100 text-gray-500 line-through' }}"
+                                        title="{{ $t->active ? 'Switch off' : 'Switch on' }}">{{ $t->name }} ({{ $t->key }})</button>
+                                </form>
+                            @endforeach
+                        </div>
+                    @endif
+                    <form method="POST" action="{{ route('admin.leave-types.store') }}" class="flex flex-wrap gap-2">
+                        @csrf
+                        <input name="key" placeholder="key, e.g. maternity" maxlength="20" pattern="[a-z0-9_]+" class="{{ $field }}" required aria-label="Type key">
+                        <input name="name" placeholder="Name shown to staff" maxlength="60" class="{{ $field }} flex-1" required aria-label="Type name">
+                        <button class="px-4 py-2 bg-gray-800 text-white rounded-lg">Add type</button>
+                    </form>
+                </div>
+            </details>
 
             <form method="GET" class="flex flex-wrap gap-2">
                 <input type="search" name="q" value="{{ request('q') }}" placeholder="Search name or employee ID" class="{{ $field }} flex-1" aria-label="Search">
@@ -62,7 +87,7 @@
                     <div class="p-4 space-y-2 text-sm">
                         <div class="flex flex-wrap items-center gap-3">
                             <span class="font-medium">{{ $leave->user->name }}</span>
-                            <span class="text-gray-500">{{ ucfirst($leave->type) }}</span>
+                            <span class="text-gray-500">{{ $typeLabels[$leave->type] ?? ucfirst($leave->type) }}</span>
                             <span>{{ $leave->start_date->format('d M Y') }} &ndash; {{ $leave->end_date->format('d M Y') }}</span>
                             <span class="px-2 py-1 rounded-full text-xs {{ $badge[$leave->status] ?? '' }}">{{ $leave->status }}</span>
                             @if ($leave->approver)

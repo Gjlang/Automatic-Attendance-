@@ -38,7 +38,20 @@ class SettingController extends Controller
             'retention_audit_days' => ['required', 'integer', 'min:1', 'max:3650'],
             'retention_replaced_biometric_days' => ['required', 'integer', 'min:1', 'max:3650'],
             'leaver_biometric_days' => ['required', 'integer', 'min:1', 'max:3650'],
+            'notifications_mode' => ['sometimes', 'required', 'in:instant,daily_digest'],
+            'notifications_recipient_role' => ['sometimes', 'required', 'string', \Illuminate\Validation\Rule::in($this->reviewerRoles())],
+            'notifications_max_per_employee_per_day' => ['sometimes', 'required', 'integer', 'min:1', 'max:20'],
+            'payroll_period_start_day' => ['sometimes', 'required', 'integer', 'min:1', 'max:28'],
+            'payroll_overtime_threshold_minutes' => ['sometimes', 'required', 'integer', 'min:0', 'max:1440'],
+            'payroll_overtime_multiplier' => ['sometimes', 'required', 'numeric', 'min:1', 'max:5'],
         ];
+    }
+
+    /** Roles that may review attendance: the only sensible alert recipients. */
+    protected function reviewerRoles(): array
+    {
+        return \Spatie\Permission\Models\Role::whereHas('permissions', fn ($q) => $q->where('name', 'review-attendance'))
+            ->orderBy('name')->pluck('name')->all();
     }
 
     public function edit(Request $request)
@@ -50,12 +63,16 @@ class SettingController extends Controller
             $values[$key] = Setting::get($key);
         }
         $values['breaks_enabled'] = (bool) Setting::get('breaks_enabled');
+        $values['notifications_enabled'] = (bool) Setting::get('notifications_enabled');
+        $values['appeals_enabled'] = (bool) Setting::get('appeals_enabled');
+        $values['leave_requests_enabled'] = (bool) Setting::get('leave_requests_enabled');
 
         return view('admin.settings', [
             'values' => $values,
             'faceDriver' => config('attendance.face.driver'),
             'faceHealth' => app(FaceVerifier::class)->health(),
             'livenessDriver' => config('attendance.liveness.driver'),
+            'reviewerRoles' => $this->reviewerRoles(),
         ]);
     }
 
@@ -65,6 +82,9 @@ class SettingController extends Controller
 
         $data = $request->validate($this->rules() + ['reason' => ['required', 'string', 'max:500']]);
         $data['breaks_enabled'] = $request->boolean('breaks_enabled');
+        $data['notifications_enabled'] = $request->boolean('notifications_enabled');
+        $data['appeals_enabled'] = $request->boolean('appeals_enabled');
+        $data['leave_requests_enabled'] = $request->boolean('leave_requests_enabled');
         $reason = $data['reason'];
         unset($data['reason']);
 

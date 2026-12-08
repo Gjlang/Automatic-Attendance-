@@ -26,6 +26,12 @@
 
     <div class="py-6">
         <div class="max-w-3xl mx-auto px-4 space-y-4">
+            @if (session('status'))
+                <div class="bg-green-100 text-green-800 rounded-lg p-3 text-sm" role="status">{{ session('status') }}</div>
+            @endif
+            @if ($errors->any())
+                <div class="bg-red-100 text-red-800 rounded-lg p-3 text-sm" role="alert">{{ $errors->first() }}</div>
+            @endif
             <div class="grid grid-cols-3 sm:grid-cols-6 gap-2 text-center text-sm">
                 @foreach (['present', 'late', 'absent', 'on_leave', 'holiday'] as $k)
                     <div class="rounded-xl p-3 {{ $style[$k][0] }}">
@@ -74,6 +80,28 @@
                                     @if ($entry['day']->break_minutes) (break {{ $entry['day']->break_minutes }}m) @endif
                                 </span>
                             @endif
+                        @endif
+
+                        {{-- Appeals (setting appeals_enabled). Only the scan type, time and result: never scores or photos. --}}
+                        @php($dateKey = $entry['date']->toDateString())
+                        @if (in_array($dateKey, $pendingDates ?? [], true))
+                            <span class="w-full text-xs text-amber-700">Request sent to HR, waiting for a decision.</span>
+                        @else
+                            @foreach (($appealable ?? collect())->get($dateKey, []) as $scan)
+                                <details class="w-full text-xs">
+                                    <summary class="cursor-pointer text-indigo-600">
+                                        Appeal {{ $scan->type === 'out' ? 'check-out' : 'check-in' }} at {{ $scan->server_time->format('H:i') }}
+                                        ({{ str_replace('_', ' ', $scan->attempt->final_result) }})
+                                    </summary>
+                                    <form method="POST" action="{{ route('corrections.store') }}" class="mt-2 space-y-2">
+                                        @csrf
+                                        <input type="hidden" name="record_id" value="{{ $scan->id }}">
+                                        <label for="appeal-{{ $scan->id }}" class="block font-medium">Why should HR accept this scan?</label>
+                                        <textarea id="appeal-{{ $scan->id }}" name="reason" rows="2" minlength="5" maxlength="1000" required class="block w-full rounded-lg border-gray-300 text-sm"></textarea>
+                                        <button class="px-3 py-2 rounded-lg bg-indigo-600 text-white">Send appeal to HR</button>
+                                    </form>
+                                </details>
+                            @endforeach
                         @endif
                     </div>
                 @empty

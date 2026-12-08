@@ -52,6 +52,7 @@
                         <div class="flex flex-wrap gap-2 items-center">
                             <span class="font-medium">{{ $r->work_date->format('D d M Y') }}</span>
                             <span class="text-gray-500">
+                                @if ($r->isAppeal()) appeal of {{ $r->record?->type === 'out' ? 'check-out' : 'check-in' }} {{ $r->record?->server_time?->format('H:i') }} @endif
                                 @isset($r->requested_change['check_in']) in {{ $r->requested_change['check_in'] }} @endisset
                                 @isset($r->requested_change['check_out']) out {{ $r->requested_change['check_out'] }} @endisset
                             </span>

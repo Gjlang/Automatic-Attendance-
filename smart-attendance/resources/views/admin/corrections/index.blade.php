@@ -21,6 +21,11 @@
                         <span class="font-semibold">{{ $c->user->name }}</span>
                         <span class="text-gray-500">{{ $c->user->department?->name }}</span>
                         <span>{{ $c->work_date->format('D d M Y') }}:
+                            @if ($c->isAppeal())
+                                <span class="px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800 text-xs">Appeal</span>
+                                accept the {{ $c->record?->type === 'out' ? 'check-out' : 'check-in' }} at <strong>{{ $c->record?->server_time?->format('H:i') }}</strong>
+                                ({{ str_replace('_', ' ', (string) $c->record?->attempt?->final_result) }})
+                            @endif
                             @isset($c->requested_change['check_in']) in <strong>{{ $c->requested_change['check_in'] }}</strong> @endisset
                             @isset($c->requested_change['check_out']) out <strong>{{ $c->requested_change['check_out'] }}</strong> @endisset
                         </span>
@@ -29,6 +34,14 @@
                     <div class="text-gray-700">"{{ $c->reason }}"</div>
                     @if ($c->attachment_path)
                         <a href="{{ route('admin.corrections.attachment', $c) }}" class="text-indigo-600 text-xs">Download attachment</a>
+                    @endif
+                    @if ($c->isAppeal() && $c->record?->attendance_day_id)
+                        <div class="flex gap-3 text-xs">
+                            <a href="{{ route('admin.days.show', $c->record->attendance_day_id) }}" class="text-indigo-600">Day history</a>
+                            @can('view-attendance-photos')
+                                <a href="{{ route('admin.days.photos', $c->record->attendance_day_id) }}" class="text-indigo-600">Compare photos</a>
+                            @endcan
+                        </div>
                     @endif
                     <form method="POST" action="{{ route('admin.corrections.decide', [$c, 'approve']) }}" class="flex flex-wrap gap-2">
                         @csrf

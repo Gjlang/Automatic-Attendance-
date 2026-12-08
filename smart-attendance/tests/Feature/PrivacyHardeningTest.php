@@ -245,8 +245,8 @@ class PrivacyHardeningTest extends TestCase
             ['current_password' => $from, 'password' => $to, 'password_confirmation' => $to]);
 
         $change('password', 'password')->assertSessionHasErrorsIn('updatePassword', 'password');
-        $change('password', 'second-password-1')->assertSessionHasNoErrorsIn('updatePassword');
-        $change('second-password-1', 'third-password-22')->assertSessionHasNoErrorsIn('updatePassword');
+        $change('password', 'second-password-1')->assertSessionDoesntHaveErrors(['password', 'current_password'], null, 'updatePassword');
+        $change('second-password-1', 'third-password-22')->assertSessionDoesntHaveErrors(['password', 'current_password'], null, 'updatePassword');
         $change('third-password-22', 'second-password-1')->assertSessionHasErrorsIn('updatePassword', 'password');
         $change('third-password-22', 'password')->assertSessionHasErrorsIn('updatePassword', 'password'); // still in last 5
     }

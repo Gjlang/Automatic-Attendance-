@@ -39,6 +39,9 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
+        // All settings rows in one query, once per request / queue job (scoped bindings are reset between jobs).
+        $this->app->scoped(\App\Models\Setting::CACHE, fn () => \App\Models\Setting::pluck('value', 'key')->all());
+
         // Add 'nfc' / 'bluetooth' drivers here later; they implement the same LocationVerifier interface.
         $this->app->bind(LocationVerifier::class, fn () => match (config('attendance.location_driver')) {
             'gps' => new GpsLocationVerifier,
@@ -66,6 +69,9 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // Every job reads fresh settings, also under "queue:work --once" / sync, which skip the worker's scope reset.
+        \Illuminate\Support\Facades\Queue::before(fn () => $this->app->forgetInstance(\App\Models\Setting::CACHE));
+
         if ($this->app->environment('production')) {
             URL::forceScheme('https');
         }

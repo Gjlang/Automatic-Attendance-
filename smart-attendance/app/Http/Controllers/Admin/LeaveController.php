@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Leave;
+use App\Models\LeaveType;
 use App\Models\User;
 use App\Services\LeaveService;
 use Illuminate\Http\Request;
@@ -27,6 +28,9 @@ class LeaveController extends Controller
             'leaves' => $leaves,
             'employees' => User::where('status', 'active')->orderBy('name')->get(['id', 'name', 'employee_id']),
             'actions' => LeaveService::TRANSITIONS,
+            'typeChoices' => LeaveType::choices(),
+            'typeLabels' => LeaveType::labels(),
+            'leaveTypes' => LeaveType::orderBy('name')->get(),
         ]);
     }
 
@@ -36,7 +40,7 @@ class LeaveController extends Controller
 
         $data = $request->validate([
             'user_id' => ['required', 'exists:users,id'],
-            'type' => ['required', Rule::in(Leave::TYPES)],
+            'type' => ['required', Rule::in(array_keys(LeaveType::choices()))],
             'start_date' => ['required', 'date_format:Y-m-d'],
             'end_date' => ['required', 'date_format:Y-m-d', 'after_or_equal:start_date'],
             'status' => ['required', Rule::in(['pending', 'approved'])],
@@ -57,6 +61,27 @@ class LeaveController extends Controller
         $service->transition($leave, $action, $request->input('reason'), $request->user());
 
         return back()->with('status', 'Leave updated.');
+    }
+
+    public function storeType(Request $request, LeaveService $service)
+    {
+        $this->allow($request);
+
+        $data = $request->validate([
+            'key' => ['required', 'string', 'max:20', 'regex:/^[a-z0-9_]+$/'],
+            'name' => ['required', 'string', 'max:60'],
+        ]);
+        $service->addType($data['key'], $data['name']);
+
+        return back()->with('status', 'Leave type saved.');
+    }
+
+    public function toggleType(Request $request, LeaveType $type, LeaveService $service)
+    {
+        $this->allow($request);
+        $service->toggleType($type);
+
+        return back()->with('status', 'Leave type updated.');
     }
 
     protected function allow(Request $request): void

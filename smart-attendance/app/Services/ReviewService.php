@@ -19,14 +19,22 @@ class ReviewService
 
     public function queue(array $f = []): LengthAwarePaginator
     {
-        return AttendanceRecord::with(['user.department', 'day', 'attempt.faceVerifications'])
-            ->where('needs_review', true)
-            ->whereNull('reviewed_at')
-            ->whereNull('superseded_at')
+        return $this->waiting()->with(['user.department', 'day', 'attempt.faceVerifications'])
             ->when($f['status'] ?? null, fn ($q, $s) => $q->where('status', $s))
             ->oldest('server_time')
             ->paginate(25)
             ->withQueryString();
+    }
+
+    /** Records waiting for an HR decision (the badge on the dashboard and the navigation). */
+    public function waitingCount(): int
+    {
+        return $this->waiting()->count();
+    }
+
+    private function waiting(): \Illuminate\Database\Eloquent\Builder
+    {
+        return AttendanceRecord::where('needs_review', true)->whereNull('reviewed_at')->whereNull('superseded_at');
     }
 
     public function approve(AttendanceRecord $record, string $comment, User $actor): void

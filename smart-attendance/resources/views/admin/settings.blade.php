@@ -184,6 +184,73 @@
                     <input type="checkbox" name="breaks_enabled" value="1" @checked($values['breaks_enabled'])> Record breaks (adds Start break / End break to the attendance page; break time is subtracted from worked hours)
                 </label>
 
+                <div class="border-t pt-5">
+                    <h3 class="font-semibold">HR notifications</h3>
+                    <p class="text-sm text-gray-500">Tell HR when a scan ends pending or rejected. The message has only name, employee ID,
+                        date, time, status and a link to the review queue: never photos, scores or locations.
+                        Mail must be set up (MAIL_MAILER in .env).</p>
+                    <label class="flex items-center gap-2 text-sm mt-3">
+                        <input type="checkbox" name="notifications_enabled" value="1" @checked($values['notifications_enabled'])> Send HR notifications
+                    </label>
+                    <div class="grid sm:grid-cols-3 gap-4 mt-3">
+                        <div>
+                            <label class="text-sm font-medium">When</label>
+                            <select name="notifications_mode" class="{{ $field }}">
+                                <option value="instant" @selected($values['notifications_mode'] === 'instant')>Right away</option>
+                                <option value="daily_digest" @selected($values['notifications_mode'] === 'daily_digest')>One digest a day ({{ config('attendance.notifications.digest_at') }})</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="text-sm font-medium">Send to (active members of)</label>
+                            <select name="notifications_recipient_role" class="{{ $field }}">
+                                @foreach ($reviewerRoles as $role)
+                                    <option value="{{ $role }}" @selected($values['notifications_recipient_role'] === $role)>{{ $role }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div>
+                            <label class="text-sm font-medium">Max per employee per day</label>
+                            <input type="number" name="notifications_max_per_employee_per_day" value="{{ $values['notifications_max_per_employee_per_day'] }}" class="{{ $field }}">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="border-t pt-5">
+                    <h3 class="font-semibold">Appeals</h3>
+                    <label class="flex items-center gap-2 text-sm mt-2">
+                        <input type="checkbox" name="appeals_enabled" value="1" @checked($values['appeals_enabled'])>
+                        Employees may appeal a pending or rejected scan from My attendance (within {{ config('attendance.corrections.max_days_back') }} days;
+                        appeals appear in Corrections, the employee is told the decision in the app and by email)
+                    </label>
+                </div>
+
+                <div class="border-t pt-5">
+                    <h3 class="font-semibold">Leave requests</h3>
+                    <label class="flex items-center gap-2 text-sm mt-2">
+                        <input type="checkbox" name="leave_requests_enabled" value="1" @checked($values['leave_requests_enabled'])>
+                        Employees may request their own leave from My leave (HR approves or rejects it on Leave records)
+                    </label>
+                </div>
+
+                <div class="border-t pt-5">
+                    <h3 class="font-semibold">Payroll</h3>
+                    <div class="grid sm:grid-cols-3 gap-4 mt-2">
+                        <div>
+                            <label class="text-sm font-medium">Pay period starts on day (1-28)</label>
+                            <input type="number" name="payroll_period_start_day" min="1" max="28" value="{{ $values['payroll_period_start_day'] }}" class="{{ $field }}">
+                        </div>
+                        <div>
+                            <label class="text-sm font-medium">Overtime after (minutes per day)</label>
+                            <input type="number" name="payroll_overtime_threshold_minutes" min="0" max="1440" value="{{ $values['payroll_overtime_threshold_minutes'] }}" class="{{ $field }}">
+                        </div>
+                        <div>
+                            <label class="text-sm font-medium">Overtime multiplier (exported only)</label>
+                            <input type="number" step="0.05" name="payroll_overtime_multiplier" min="1" max="5" value="{{ $values['payroll_overtime_multiplier'] }}" class="{{ $field }}">
+                        </div>
+                    </div>
+                    <p class="text-xs text-gray-500 mt-1">Change the start day only between pay periods; periods that are already locked keep their dates.</p>
+                </div>
+
                 <div>
                     <label class="text-sm font-medium">Reason for change (saved in the audit log)</label>
                     <input name="reason" class="{{ $field }}" required>

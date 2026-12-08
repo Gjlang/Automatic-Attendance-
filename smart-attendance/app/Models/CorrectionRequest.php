@@ -25,4 +25,16 @@ class CorrectionRequest extends Model
     {
         return $this->belongsTo(User::class, 'decided_by');
     }
+
+    /** The scan record the request is about (for an appeal: the pending / rejected scan). */
+    public function record(): BelongsTo
+    {
+        return $this->belongsTo(AttendanceRecord::class, 'attendance_record_id');
+    }
+
+    /** An appeal asks HR to accept a pending / rejected scan as it was (no new times). */
+    public function isAppeal(): bool
+    {
+        return ($this->requested_change['type'] ?? null) === 'appeal';
+    }
 }
