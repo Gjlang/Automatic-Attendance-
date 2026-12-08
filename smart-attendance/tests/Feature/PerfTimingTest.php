@@ -103,11 +103,13 @@ class PerfTimingTest extends TestCase
             'slowest_query', 'client_ms'], array_keys($context));
         $this->assertSame($attempt->id, $context['attempt_id']);
         $this->assertGreaterThan(0, $context['queries']);
-        $this->assertStringNotContainsString("'", (string) $context['slowest_query']); // placeholders, no bound values
         $this->assertSame(['models_ready' => 1200, 'tap' => 3400, 'burst_done' => 4800, 'face_done' => 6100, 'submit' => 9000],
             $context['client_ms']);
 
-        // No coordinates or file paths (the keys above already exclude scores and face codes).
+        // No personal data, coordinates or file paths (the keys above already exclude scores and face codes).
+        // The SQL may hold literals such as strftime('%Y-%m-%d', ...), but never bound values.
+        $this->assertStringNotContainsString($user->email, $lines[0]);
+        $this->assertStringNotContainsString($user->name, $lines[0]);
         $this->assertStringNotContainsString('3.139', $lines[0]);
         $this->assertStringNotContainsString('101.68', $lines[0]);
         $this->assertStringNotContainsString('face/selfies', $lines[0]);
