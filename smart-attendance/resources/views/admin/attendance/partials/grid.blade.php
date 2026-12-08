@@ -19,7 +19,7 @@
     $employees = $grid['employees'];
 @endphp
 
-<div class="bg-white shadow rounded-xl overflow-auto max-h-[75vh]" tabindex="0" aria-label="Attendance grid, scrolls sideways">
+<div class="bg-white shadow rounded-xl overflow-auto max-h-[calc(100vh-5rem)]" tabindex="0" aria-label="Attendance grid, scrolls sideways">
     <table class="min-w-full border-collapse text-base">
         <caption class="sr-only">Attendance {{ $from->toDateString() }} to {{ $to->toDateString() }}, one row per employee</caption>
         <thead class="sticky top-0 z-20 text-white">

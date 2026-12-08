@@ -57,7 +57,8 @@
     @endphp
 
     <div class="py-6">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
+        {{-- The grid uses the whole screen width; the list keeps the usual page width. --}}
+        <div class="{{ $layout === 'grid' ? 'max-w-none' : 'max-w-7xl' }} mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
             <x-flash />
             {{-- Overview for today, refreshed every 60 s from a small endpoint --}}
             <section x-data="overviewCards(@js($overview), '{{ route('admin.attendance.overview') }}')" aria-labelledby="today-heading">
