@@ -169,7 +169,7 @@ class ExportService
     {
         $this->log($user, 'report', [$report['type']], $report['raw_filters'], $format, $rowCount ?? count($report['rows']));
         ActivityLogger::access('report', null, 'exported:'.$report['type']);
-        $name = Str::slug($report['title']).'-'.now()->format('Ymd-His').'.'.$format;
+        $name = ($report['filename'] ?? Str::slug($report['title']).'-'.now()->format('Ymd-His')).'.'.$format;
 
         return match ($format) {
             'pdf' => $this->reportPdf($report)->download($name),

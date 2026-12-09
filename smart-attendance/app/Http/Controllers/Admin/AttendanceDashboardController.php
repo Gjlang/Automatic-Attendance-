@@ -71,7 +71,7 @@ class AttendanceDashboardController extends Controller
         [$from, $to] = $dashboard->range($filters);
         $details = $request->user()->can('view-verification-details'); // Management: no GPS / face / liveness results
 
-        $rows = $dashboard->table($filters, 100000)->getCollection();
+        $rows = $dashboard->exportable($dashboard->table($filters, 100000)->getCollection());
         if ($format === 'pdf' && $rows->count() > config('attendance.exports.pdf_max_rows')) {
             return back()->withErrors(['format' => 'Too many rows for PDF. Use Excel, or pick fewer days.']);
         }
@@ -80,6 +80,7 @@ class AttendanceDashboardController extends Controller
 
         return $exports->downloadReport($request->user(), [
             'type' => 'attendance_dashboard',
+            'filename' => $this->fileName($from), // a custom range is named after its start month
             'title' => 'Attendance '.$from->toDateString().($from->ne($to) ? ' to '.$to->toDateString() : ''),
             'generated_at' => now()->toDateTimeString(),
             'raw_filters' => array_filter($filters + ['from' => $from->toDateString(), 'to' => $to->toDateString()]),
@@ -117,24 +118,44 @@ class AttendanceDashboardController extends Controller
         $filters = $request->filters();
         $format = $request->validate(['format' => ['required', 'in:xlsx,csv']])['format'];
         $month = $request->month();
-        $grid = $dashboard->month($filters, $month, $reports);
+        $grid = $dashboard->month($filters, $month, $reports, forExport: true);
         $dates = collect($grid['dates'])->map->toDateString();
+        $workdays = collect($grid['dates'])->reject->isWeekend()->map->toDateString()->flip();
+        $today = today()->toDateString();
 
         return $exports->downloadReport($request->user(), [
             'type' => 'attendance_month',
             'sheet' => $format === 'xlsx' ? AttendanceMonthExport::class : null, // coloured table; CSV stays plain
+            'filename' => $this->fileName($month),
+            'printed' => now('Asia/Kuala_Lumpur')->format('d M Y'),
             'title' => 'Monthly attendance '.$month->format('F Y'),
             'generated_at' => now()->toDateTimeString(),
             'raw_filters' => $this->rawFilters($filters, $month),
             'filters' => ['Month' => $month->format('F Y')] + $this->describe($filters, $request->user()->can('view-verification-details')),
-            'columns' => array_merge(['Employee', 'Employee ID', 'Department'],
+            'columns' => array_merge(['No.', 'Employee', 'Employee ID', 'Department'],
                 collect($grid['dates'])->flatMap(fn (Carbon $d) => [$d->format('d D').' In', $d->format('d D').' Out'])->all(),
                 ['Present', 'Late', 'Absent', 'Leave']),
-            'rows' => $grid['employees']->map(fn ($e) => array_merge([$e['name'], $e['employee_id'], $e['department']],
+            'rows' => $grid['employees']->map(fn ($e, $i) => array_merge([$i + 1, $e['name'], $e['employee_id'], $e['department']],
                 $dates->flatMap(fn ($d) => [$e['cells'][$d]['in'] ?? ($e['cells'][$d]['mark'] ?? ''), $e['cells'][$d]['out'] ?? ''])->all(),
                 [$e['summary']['attended'], $e['summary']['late'], $e['summary']['absent'], $e['summary']['leave']])),
             'totals' => $grid['totals'],
+            // Red cells (Excel only): per row, the indexes of absent days. Absent = a working day (not a weekend, holiday
+            // or approved leave, schedule says working) with no check-in, after the account was created, up to the archive
+            // date (no cell after it), and over (before today) unless close-day already marked it absent.
+            'absent' => $grid['employees']->map(fn ($e) => $dates->keys()->filter(function ($k) use ($e, $dates, $workdays, $today) {
+                $d = $dates[$k];
+                $status = $e['cells'][$d]['status'] ?? null;
+
+                return $workdays->has($d) && $d >= (string) $e['since']
+                    && ($status === 'absent' || ($status === 'not_checked_in' && $d < $today));
+            })->values()->all())->all(),
         ], $format);
+    }
+
+    /** BGOC-attendance-December-2026-09-Dec-2026: the month exported, then the export day in Malaysia time. */
+    private function fileName(Carbon $month): string
+    {
+        return 'BGOC-attendance-'.$month->format('F-Y').'-'.now('Asia/Kuala_Lumpur')->format('d-M-Y');
     }
 
     /** Human-readable filters for print / export headers. */

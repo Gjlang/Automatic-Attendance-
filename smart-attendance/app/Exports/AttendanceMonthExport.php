@@ -13,8 +13,8 @@ use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 /**
  * The month grid (AttendanceDashboardController::exportMonth) as a formatted table: two header rows (the day merged
  * above its In / Out), coloured header, borders,
- * each day's In / Out as a shaded pair, grey weekends, coloured L / H, frozen names + header, filter arrows.
- * Same rows as ReportExport (CSV ignores the styling). Columns: Employee, ID, Department, (day In, day Out)..., 4 summary.
+ * each day's In / Out as a shaded pair, grey weekends, coloured L / H, red absent days, frozen names + header, filter arrows.
+ * Same rows as ReportExport (CSV ignores the styling). Columns: No., Employee, ID, Department, (day In, day Out)..., 4 summary.
  */
 class AttendanceMonthExport extends ReportExport implements WithEvents
 {
@@ -24,7 +24,10 @@ class AttendanceMonthExport extends ReportExport implements WithEvents
     private const LEAVE = 'BAE6FD';    // sky
     private const HOLIDAY = 'DDD6FE';  // violet
     private const SUMMARY = 'FEF3C7';  // amber
+    private const ABSENT = 'FECACA';   // light red fill ...
+    private const ABSENT_TEXT = '991B1B'; // ... dark red text
     private const SUMMARY_COLS = 4;
+    private const FIRST_DAY = 5;          // column E: No., Employee, ID, Department come first
 
     public function registerEvents(): array
     {
@@ -34,7 +37,8 @@ class AttendanceMonthExport extends ReportExport implements WithEvents
     private function style(Worksheet $sheet): void
     {
         $r = $this->report;
-        $top = count($r['filters']) + 3;                  // title, Generated, filters, then the header (empty spacer rows are dropped on write)
+        // title, Printed, Generated, filters, then the header (empty spacer rows are dropped on write)
+        $top = count($r['filters']) + 3 + (isset($r['printed']) ? 1 : 0);
         $sheet->insertNewRowBefore($top, 1);              // second header row: day on top, In / Out below
         $head = $top + 1;
         $last = $head + count($r['rows']);
@@ -47,16 +51,16 @@ class AttendanceMonthExport extends ReportExport implements WithEvents
         $sheet->getStyle('A1')->getFont()->setBold(true)->setSize(14);
         $sheet->getStyle('A2:A'.($top - 1))->getFont()->setBold(true);
 
-        // Two header rows: Employee / ID / Department and the summary span both; each day spans its In + Out.
+        // Two header rows: No. / Employee / ID / Department and the summary span both; each day spans its In + Out.
         for ($c = 1; $c <= $cols; $c++) {
-            if ($c >= 4 && $c < $firstSummary) {
+            if ($c >= self::FIRST_DAY && $c < $firstSummary) {
                 continue;
             }
             $sheet->setCellValue($col($c).$top, $r['columns'][$c - 1]);
             $sheet->setCellValue($col($c).$head, null);
             $sheet->mergeCells($col($c).$top.':'.$col($c).$head);
         }
-        for ($c = 4; $c < $firstSummary; $c += 2) {
+        for ($c = self::FIRST_DAY; $c < $firstSummary; $c += 2) {
             $sheet->setCellValue($col($c).$top, trim(substr((string) $r['columns'][$c - 1], 0, -3))); // "01 Tue In" -> "01 Tue"
             $sheet->mergeCells($col($c).$top.':'.$col($c + 1).$top);
             $sheet->setCellValue($col($c).$head, 'In');
@@ -69,13 +73,13 @@ class AttendanceMonthExport extends ReportExport implements WithEvents
         $fill("A{$top}:{$lastCol}{$head}", self::HEADER);
 
         // Day columns: alternate bands per day, grey weekends, L / H cells coloured.
-        for ($c = 4; $c < $firstSummary; $c += 2) {
+        for ($c = self::FIRST_DAY; $c < $firstSummary; $c += 2) {
             $pair = $col($c).($head + 1).':'.$col($c + 1).$last;
             $label = (string) $r['columns'][$c - 1];
             if (str_contains($label, ' Sat ') || str_contains($label, ' Sun ')) {
                 $fill($pair, self::WEEKEND);
                 $fill($col($c).$top.':'.$col($c + 1).$head, '6B7280');
-            } elseif ((($c - 4) / 2) % 2 === 1) {
+            } elseif ((($c - self::FIRST_DAY) / 2) % 2 === 1) {
                 $fill($pair, self::PAIR);
             }
             $sheet->getStyle($col($c).$top.':'.$col($c + 1).$last)->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
@@ -93,6 +97,17 @@ class AttendanceMonthExport extends ReportExport implements WithEvents
             }
         }
 
+        // Absent days: that employee's In + Out cells of that day only.
+        foreach ($r['absent'] ?? [] as $i => $days) {
+            foreach ($days as $k) {
+                $c = self::FIRST_DAY + 2 * $k;
+                $sheet->getStyle($col($c).($head + 1 + $i).':'.$col($c + 1).($head + 1 + $i))->applyFromArray([
+                    'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => self::ABSENT]],
+                    'font' => ['bold' => true, 'color' => ['rgb' => self::ABSENT_TEXT]],
+                ]);
+            }
+        }
+
         // Summary on the right: amber, bold, centred.
         $summary = $col($firstSummary).($head + 1).':'.$lastCol.$last;
         $fill($summary, self::SUMMARY);
@@ -105,10 +120,11 @@ class AttendanceMonthExport extends ReportExport implements WithEvents
 
         // Thin grid on the whole table, names readable, names + header stay visible, filter arrows.
         $sheet->getStyle("A{$top}:{$lastCol}{$last}")->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_THIN)->getColor()->setRGB('9CA3AF');
-        $sheet->getColumnDimension('A')->setWidth(24);
-        $sheet->getColumnDimension('B')->setWidth(11);
-        $sheet->getColumnDimension('C')->setWidth(15);
-        $sheet->freezePane('D'.($head + 1));
+        $sheet->getColumnDimension('A')->setWidth(5);
+        $sheet->getColumnDimension('B')->setWidth(24);
+        $sheet->getColumnDimension('C')->setWidth(11);
+        $sheet->getColumnDimension('D')->setWidth(15);
+        $sheet->freezePane('E'.($head + 1));
         $sheet->setAutoFilter("A{$head}:{$lastCol}{$last}");
 
         // Totals bold, then a legend under them.
@@ -116,7 +132,8 @@ class AttendanceMonthExport extends ReportExport implements WithEvents
         $totalsEnd = $totalsStart + count($r['totals']) - 1;
         $sheet->getStyle("A{$totalsStart}:B{$totalsEnd}")->getFont()->setBold(true);
         $legend = $totalsEnd + 2;
-        $sheet->setCellValue("A{$legend}", 'Legend: L = leave (blue), H = public holiday (violet), grey columns = weekend. '
+        $sheet->setCellValue("A{$legend}", 'Legend: L = leave (blue), H = public holiday (violet), red = absent (working day, no check-in, no approved leave), '
+            .'grey columns = weekend. '
             .'Present / Late / Absent / Leave = days, counted as in Reports > Monthly attendance.');
         $sheet->getStyle("A{$legend}")->getFont()->setItalic(true)->getColor()->setRGB('4B5563');
 

@@ -101,7 +101,8 @@ class AttendanceMonthPrintTest extends TestCase
     private function rowFor(array $csv, string $name, ?string $date = null): array
     {
         foreach ($csv as $row) {
-            if (($row[0] ?? null) === $name && ($date === null || in_array($date, $row, true))) {
+            // The month export starts with "No.", so the name is in the second column there.
+            if (in_array($name, [$row[0] ?? null, $row[1] ?? null], true) && ($date === null || in_array($date, $row, true))) {
                 return $row;
             }
         }
@@ -111,7 +112,7 @@ class AttendanceMonthPrintTest extends TestCase
     private function headerRow(array $csv): array
     {
         foreach ($csv as $row) {
-            if (($row[0] ?? null) === 'Employee') {
+            if (in_array($row[0] ?? null, ['Employee', 'No.'], true)) {
                 return $row;
             }
         }
@@ -222,11 +223,11 @@ class AttendanceMonthPrintTest extends TestCase
         $csv = $this->csv($this->viewer(), '/admin/attendance/export-month?format=csv&month=2026-12');
 
         $header = $this->headerRow($csv);
-        $this->assertSame(3 + 31 * 2 + 4, count($header));
-        $this->assertSame(['07 Mon In', '07 Mon Out'], array_slice($header, 3 + 6 * 2, 2));
+        $this->assertSame(4 + 31 * 2 + 4, count($header));
+        $this->assertSame(['07 Mon In', '07 Mon Out'], array_slice($header, 4 + 6 * 2, 2));
         $this->assertSame(['Present', 'Late', 'Absent', 'Leave'], array_slice($header, -4));
         $row = $this->rowFor($csv, 'Aisha');
-        $this->assertSame(['08:51', '18:01', 'L', ''], array_slice($row, 3 + 6 * 2, 4));
+        $this->assertSame(['08:51', '18:01', 'L', ''], array_slice($row, 4 + 6 * 2, 4));
         $this->assertContains(['Month', 'December 2026'], $csv);
         $this->assertContains(['Total: Employees', '1'], $csv); // Aisha (the HR viewer has no attendance: left out)
         $this->actingAs($this->viewer())->get('/admin/attendance/export-month?format=xlsx&month=2026-12')->assertOk();
@@ -242,21 +243,22 @@ class AttendanceMonthPrintTest extends TestCase
         $response = $this->actingAs($this->viewer())->get('/admin/attendance/export-month?format=xlsx&month=2026-12')->assertOk();
         $sheet = \PhpOffice\PhpSpreadsheet\IOFactory::load($response->baseResponse->getFile()->getPathname())->getActiveSheet();
 
-        $top = 4;  // title, Generated, Month, then two header rows
-        $head = 5;
-        $this->assertSame('Employee', $sheet->getCell("A{$top}")->getValue());
-        $this->assertTrue($sheet->getCell("A{$top}")->isMergeRangeValueCell());
-        $this->assertSame(['In', 'Out'], [$sheet->getCell("D{$head}")->getValue(), $sheet->getCell("E{$head}")->getValue()]);
-        $this->assertSame('01 Tue', $sheet->getCell("D{$top}")->getValue());
-        $this->assertArrayHasKey("D{$top}:E{$top}", $sheet->getMergeCells());
+        $top = 5;  // title, Printed, Generated, Month, then two header rows
+        $head = 6;
+        $this->assertSame('No.', $sheet->getCell("A{$top}")->getValue());
+        $this->assertSame('Employee', $sheet->getCell("B{$top}")->getValue());
+        $this->assertTrue($sheet->getCell("B{$top}")->isMergeRangeValueCell());
+        $this->assertSame(['In', 'Out'], [$sheet->getCell("E{$head}")->getValue(), $sheet->getCell("F{$head}")->getValue()]);
+        $this->assertSame('01 Tue', $sheet->getCell("E{$top}")->getValue());
+        $this->assertArrayHasKey("E{$top}:F{$top}", $sheet->getMergeCells());
         $this->assertSame('3730A3', $sheet->getStyle("A{$top}")->getFill()->getStartColor()->getRGB());
-        $this->assertSame('3730A3', $sheet->getStyle("D{$head}")->getFill()->getStartColor()->getRGB());
+        $this->assertSame('3730A3', $sheet->getStyle("E{$head}")->getFill()->getStartColor()->getRGB());
         $this->assertTrue($sheet->getStyle("A{$top}")->getFont()->getBold());
-        $this->assertSame('D'.($head + 1), $sheet->getFreezePane());
+        $this->assertSame('E'.($head + 1), $sheet->getFreezePane());
         $this->assertNotSame('', $sheet->getAutoFilter()->getRange());
 
-        $aishaRow = collect(range($head + 1, $head + 2))->first(fn ($r) => $sheet->getCell("A{$r}")->getValue() === 'Aisha');
-        $labels = $sheet->rangeToArray("A{$top}:BV{$top}")[0];   // day labels sit on the In column of each pair
+        $aishaRow = collect(range($head + 1, $head + 2))->first(fn ($r) => $sheet->getCell("B{$r}")->getValue() === 'Aisha');
+        $labels = $sheet->rangeToArray("A{$top}:BW{$top}")[0];   // day labels sit on the In column of each pair
         $col = fn (string $label) => \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex(array_search($label, $labels, true) + 1);
         $this->assertSame('E5E7EB', $sheet->getStyle($col('06 Sun').$aishaRow)->getFill()->getStartColor()->getRGB());   // weekend grey
         $this->assertSame('BAE6FD', $sheet->getStyle($col('08 Tue').$aishaRow)->getFill()->getStartColor()->getRGB());   // L blue
@@ -374,7 +376,7 @@ class AttendanceMonthPrintTest extends TestCase
         $this->assertContains(['Department', 'Sales'], $range);
 
         $month = $this->csv($hr, "/admin/attendance/export-month?format=csv&$query&month=2026-12");
-        $this->assertSame(['Aisha'], collect($month)->filter(fn ($r) => in_array($r[0] ?? '', ['Aisha', 'Amir', 'Anna', 'Bob'], true))->pluck(0)->values()->all());
+        $this->assertSame(['Aisha'], collect($month)->filter(fn ($r) => in_array($r[1] ?? '', ['Aisha', 'Amir', 'Anna', 'Bob'], true))->pluck(1)->values()->all()); // after "No."
     }
 
     public function test_rejected_status_filter_finds_rejected_scans(): void

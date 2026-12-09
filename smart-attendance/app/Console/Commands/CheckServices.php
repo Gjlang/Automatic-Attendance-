@@ -22,7 +22,7 @@ class CheckServices extends Command
         $wasUp = Cache::get('health.face_service_up', true);
 
         if ($up !== $wasUp) {
-            Notification::send(User::permission('manage-settings')->where('status', 'active')->get(), new SystemAlert(
+            Notification::send(User::permission('manage-settings')->active()->get(), new SystemAlert(
                 $up ? 'Face service is back' : 'Face service is down',
                 $up ? 'Face checks work again. Pending scans are re-checked automatically.'
                     : 'Scans are accepted as "pending" and re-checked when the service returns. Nobody is marked absent because of this.'

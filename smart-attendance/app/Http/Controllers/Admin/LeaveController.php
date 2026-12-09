@@ -26,7 +26,7 @@ class LeaveController extends Controller
 
         return view('admin.leaves', [
             'leaves' => $leaves,
-            'employees' => User::where('status', 'active')->orderBy('name')->get(['id', 'name', 'employee_id']),
+            'employees' => User::active()->orderBy('name')->get(['id', 'name', 'employee_id']),
             'actions' => LeaveService::TRANSITIONS,
             'typeChoices' => LeaveType::choices(),
             'typeLabels' => LeaveType::labels(),

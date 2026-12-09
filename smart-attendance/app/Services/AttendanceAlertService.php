@@ -93,7 +93,7 @@ class AttendanceAlertService
     {
         // whereHas, not User::role(): a role renamed after the setting was saved means "nobody", not an exception.
         return User::whereHas('roles', fn ($q) => $q->where('name', (string) Setting::get('notifications_recipient_role')))
-            ->where('status', 'active')->get()
+            ->active()->get()
             ->filter(fn (User $u) => $u->can('review-attendance'))->values();
     }
 

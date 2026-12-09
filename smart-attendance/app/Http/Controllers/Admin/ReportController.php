@@ -21,7 +21,7 @@ class ReportController extends Controller
             'type' => $type,
             'report' => $reports->run($type, $filters, $request->user()->can('view-verification-details')),
             'departments' => Department::orderBy('name')->get(['id', 'name']),
-            'employees' => User::orderBy('name')->get(['id', 'name']),
+            'employees' => User::whereNull('archived_at')->orderBy('name')->get(['id', 'name']),
         ]);
     }
 

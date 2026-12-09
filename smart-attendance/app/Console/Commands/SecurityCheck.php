@@ -35,7 +35,7 @@ class SecurityCheck extends Command
             ['Mail is really sent (not log/array)', ! in_array(config('mail.default'), ['log', 'array'], true), 'MAIL_MAILER=smtp, with MAIL_HOST, MAIL_PORT, MAIL_USERNAME, MAIL_PASSWORD'],
             ['Log level is not debug', config('logging.channels.single.level') !== 'debug', 'LOG_LEVEL=warning'],
             ['No demo accounts (@example.com)', ! User::where('email', 'like', '%@example.com')->exists(), 'Not an .env key: deactivate or re-email the @example.com accounts in Admin > Employees'],
-            ['No account still on a forced password change', ! User::where('must_change_password', true)->where('status', 'active')->exists(), 'Not an .env key: those users must log in and set a password, or deactivate them'],
+            ['No account still on a forced password change', ! User::where('must_change_password', true)->active()->exists(), 'Not an .env key: those users must log in and set a password, or deactivate them'],
         ];
 
         $this->table(['Check', 'Result', 'How to fix'], array_map(fn ($c) => [$c[0], $c[1] ? 'OK' : 'FIX', $c[1] ? '' : $c[2]], $checks));

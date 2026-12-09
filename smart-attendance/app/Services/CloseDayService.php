@@ -72,7 +72,7 @@ class CloseDayService
         $rows = [];
         $counts = ['absent' => 0, 'holiday' => 0, 'on_leave' => 0, 'pending_review' => 0, 'skipped_shift_not_over' => 0];
 
-        $users = User::permission('use-attendance')->where('status', 'active')->with('department')->get();
+        $users = User::permission('use-attendance')->active()->with('department')->get();
 
         foreach ($users as $user) {
             $schedule = $user->schedule($date);

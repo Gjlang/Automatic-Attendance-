@@ -88,7 +88,7 @@ class FaceAdminController extends Controller
 
         return view('admin.attendance.photo-list', ['rows' => $rows, 'date' => $date,
             'threshold' => (float) Setting::get('face_match_threshold'),
-            'people' => User::where('status', 'active')->whereHas('faceProfiles', fn ($q) => $q->active())->orderBy('name')->get(['id', 'name', 'employee_id'])]);
+            'people' => User::active()->whereHas('faceProfiles', fn ($q) => $q->active())->orderBy('name')->get(['id', 'name', 'employee_id'])]);
     }
 
     /**
@@ -112,7 +112,7 @@ class FaceAdminController extends Controller
         }
 
         $scored = FaceProfile::active()->where('model_version', BrowserFaceVerifier::MODEL)
-            ->whereHas('user', fn ($q) => $q->where('status', 'active'))
+            ->whereHas('user', fn ($q) => $q->active())
             ->when($data['user_id'] ?? null, fn ($q, $id) => $q->where('user_id', $id))
             ->with('user:id,name,employee_id')->get()
             ->map(fn (FaceProfile $p) => ['profile' => $p, 'score' => $faces->compare($p->embedding_encrypted, '')->score])

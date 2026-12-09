@@ -145,9 +145,12 @@ class DashboardService
      *
      * @return array{from: Carbon, to: Carbon, dates: list<Carbon>, employees: Collection, totals: array<string, int>}
      */
-    public function month(array $f, Carbon $month, ReportService $reports): array
+    public function month(array $f, Carbon $month, ReportService $reports, bool $forExport = false): array
     {
         $grid = $this->grid($f, $month->copy()->startOfMonth()->startOfDay(), $month->copy()->endOfMonth()->startOfDay(), $reports);
+        if ($forExport) {
+            $grid['employees'] = $this->exportable($grid['employees']);
+        }
 
         return $grid + [
             'totals' => [
@@ -157,6 +160,14 @@ class DashboardService
                     ->filter(fn ($c, $date) => $c['status'] === 'not_checked_in' && $date <= today()->toDateString())->count()),
             ],
         ];
+    }
+
+    /** Drops attendance.exports.excel_excluded_emails (Excel / CSV only; web pages and print keep everyone). */
+    public function exportable(Collection $items): Collection
+    {
+        $skip = array_map('strtolower', config('attendance.exports.excel_excluded_emails', []));
+
+        return $items->reject(fn ($r) => in_array(strtolower((string) $r['email']), $skip, true))->values();
     }
 
     /**
@@ -180,7 +191,7 @@ class DashboardService
 
                 return [
                     'name' => $first['name'], 'employee_id' => $first['employee_id'], 'department' => $first['department_name'],
-                    'user_id' => $userId,
+                    'user_id' => $userId, 'email' => $first['email'], 'since' => $first['since'],
                     'cells' => $days->keyBy('date')->map(fn ($r) => [
                         'in' => $r['check_in'], 'out' => $r['check_out'],
                         'status' => $r['status'], 'minutes' => $r['total_minutes'], 'needs_review' => $r['needs_review'],
@@ -221,6 +232,8 @@ class DashboardService
     {
         $users = User::permission('use-attendance')
             ->where('status', 'active')
+            // Archived employees stay in ranges that start on or before their archive date (old months), up to that date.
+            ->where(fn ($q) => $q->whereNull('archived_at')->orWhereDate('archived_at', '>=', $from))
             ->with(['department', 'workSchedule'])
             ->when($f['q'] ?? null, fn ($q, $term) => $q->where(fn ($w) => $w
                 ->where('name', 'like', "%{$term}%")->orWhere('employee_id', 'like', "%{$term}%")))
@@ -255,6 +268,9 @@ class DashboardService
         foreach (CarbonPeriod::create($from, $to) as $date) {
             $key = $date->toDateString();
             foreach ($users as $user) {
+                if ($user->archived_at && $key > $user->archived_at->toDateString()) {
+                    continue;
+                }
                 $day = $days->get($user->id.'|'.$key);
                 $schedule = $this->scheduleOn($user, $date, $history->get($user->id), $default);
                 $rows->push($this->row($user, $date, $day, $schedule,
@@ -285,6 +301,8 @@ class DashboardService
         return [
             'user_id' => $user->id,
             'name' => $user->name,
+            'email' => $user->email,
+            'since' => $user->created_at?->toDateString(), // account created: no absent days before it in the Excel
             'employee_id' => $user->employee_id,
             'department_name' => $user->department?->name ?? '',
             'date' => $date->toDateString(),

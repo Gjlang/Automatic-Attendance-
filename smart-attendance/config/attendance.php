@@ -70,6 +70,8 @@ return [
         'ttl_hours' => 24,                     // download link lifetime, files deleted by exports:prune
         'pdf_max_rows' => 1000,                // larger sets: xlsx or csv only
         'sync_max_rows' => 2000,               // reports above this go to the queue
+        // Left out of the attendance Excel / CSV only (rows, totals, headcount). They stay on every web page.
+        'excel_excluded_emails' => ['annie@bluedale.com.my', 'lyndon@bluedale.com.my'],
     ],
 
     // POST /attendance limits. Per IP is higher because a whole office can share one Wi-Fi address.

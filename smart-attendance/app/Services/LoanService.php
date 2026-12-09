@@ -201,7 +201,7 @@ class LoanService
             ->where('status', 'approved')
             ->where(fn ($q) => $q->whereDate('expected_return', '<=', $today)->orWhereDate('expected_return', $today->copy()->addDays($soonDays)))
             ->where(fn ($q) => $q->whereNull('last_reminder_at')->orWhereDate('last_reminder_at', '<', $today))
-            ->whereRelation('user', 'status', 'active') // leavers can't sign in; the digest still lists their items
+            ->whereHas('user', fn ($q) => $q->active()) // leavers and archived can't sign in; the digest still lists their items
             ->get();
 
         $plan = [];
@@ -239,7 +239,7 @@ class LoanService
     /** Active users who can approve (admins included: they hold approve-loans too). */
     public function approvers(): Collection
     {
-        return User::permission('approve-loans')->where('status', 'active')->get();
+        return User::permission('approve-loans')->active()->get();
     }
 
     /**

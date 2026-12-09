@@ -36,6 +36,7 @@ class User extends Authenticatable
             'two_factor_confirmed_at' => 'datetime',
             'must_change_password' => 'boolean',
             'password_changed_at' => 'datetime',
+            'archived_at' => 'datetime',
         ];
     }
 
@@ -155,8 +156,15 @@ class User extends Authenticatable
         return max(8, (int) Setting::get('password_min_length'));
     }
 
+    /** Active and not archived: archived employees cannot sign in, scan or borrow. */
     public function isActive(): bool
     {
-        return $this->status === 'active';
+        return $this->status === 'active' && $this->archived_at === null;
+    }
+
+    /** Same rule as isActive() for queries. */
+    public function scopeActive($query)
+    {
+        return $query->where('status', 'active')->whereNull('archived_at');
     }
 }

@@ -40,7 +40,7 @@ class EmailDecisionController extends Controller
             'reason' => ['nullable', 'string', 'max:500'],
         ]);
         // Recorded as decided_by when the address belongs to an active approver; always kept in the audit log.
-        $user = User::whereRaw('lower(email) = ?', [$email])->where('status', 'active')->first();
+        $user = User::whereRaw('lower(email) = ?', [$email])->active()->first();
         $approver = $user?->can('approve-loans') ? $user : null;
 
         try {

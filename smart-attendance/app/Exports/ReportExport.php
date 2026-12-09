@@ -22,6 +22,9 @@ class ReportExport implements FromGenerator, WithTitle
     {
         $r = $this->report;
         yield [config('app.name').' - '.$r['title']];
+        if (isset($r['printed'])) {
+            yield ['Printed: '.$r['printed']];
+        }
         yield ['Generated', $r['generated_at']];
         foreach ($r['filters'] as $k => $v) {
             yield [$k, self::cell($v)];

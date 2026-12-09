@@ -82,6 +82,7 @@ class PayrollService
         $multiplier = (string) Setting::get('payroll_overtime_multiplier');
 
         $users = User::permission('use-attendance')->where('status', 'active')
+            ->where(fn ($q) => $q->whereNull('archived_at')->orWhereDate('archived_at', '>=', $start)) // archived: until their archive date
             ->orWhereIn('id', $days->keys())
             ->with('department')->orderBy('name')->orderBy('id')->get();
 

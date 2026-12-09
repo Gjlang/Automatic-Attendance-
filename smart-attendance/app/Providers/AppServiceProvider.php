@@ -97,7 +97,7 @@ class AppServiceProvider extends ServiceProvider
 
         // Failed background job (export, face re-check...): alert Super Admins. Only the job name, no payload.
         Queue::failing(function (JobFailed $event) {
-            Notification::send(User::permission('manage-settings')->where('status', 'active')->get(),
+            Notification::send(User::permission('manage-settings')->active()->get(),
                 new SystemAlert('Background job failed', 'Job '.$event->job->resolveName().' failed. See failed_jobs / `php artisan queue:failed`.'));
         });
 

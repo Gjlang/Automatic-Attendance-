@@ -3,6 +3,9 @@
         <div class="flex items-center justify-between">
             <h2 class="font-semibold text-xl text-gray-800 leading-tight">Employees</h2>
             <div class="flex gap-2">
+                @if (auth()->user()->hasRole('Super Admin'))
+                    <a href="{{ route('admin.employees.archived') }}" class="px-4 py-2 bg-white border rounded-lg text-sm">Archived employees</a>
+                @endif
                 <a href="{{ route('admin.employees.import') }}" class="px-4 py-2 bg-white border rounded-lg text-sm">Import CSV</a>
                 <a href="{{ route('admin.employees.create') }}" class="px-4 py-2 bg-indigo-600 text-white rounded-lg text-sm">Add employee</a>
             </div>
@@ -50,6 +53,9 @@
                                 </td>
                                 <td class="px-4 py-3 text-right">
                                     <a class="text-indigo-600" href="{{ route('admin.employees.edit', $employee) }}">Edit</a>
+                                    @if (auth()->user()->hasRole('Super Admin') && $employee->id !== auth()->id())
+                                        <a class="text-red-600 ml-4" href="{{ route('admin.employees.archive', $employee) }}">Delete</a>
+                                    @endif
                                 </td>
                             </tr>
                         @empty

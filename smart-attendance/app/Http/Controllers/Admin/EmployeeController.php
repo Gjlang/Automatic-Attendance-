@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Department;
 use App\Models\FaceVerification;
+use App\Models\Loan;
+use App\Models\LoanRequest;
 use App\Models\SecurityLog;
 use App\Models\TrustedDevice;
 use App\Models\User;
@@ -26,6 +28,7 @@ class EmployeeController extends Controller
         $this->allow($request);
 
         $employees = User::with(['department', 'roles'])
+            ->whereNull('archived_at')
             ->when($request->query('q'), function ($query, $q) {
                 $query->where(function ($w) use ($q) {
                     $w->where('name', 'like', "%{$q}%")
@@ -197,6 +200,81 @@ class EmployeeController extends Controller
         $service->assignSchedule($employee, (int) $data['work_schedule_id'], $data['effective_from'], $data['effective_to'] ?? null, $data['reason']);
 
         return back()->with('status', 'Schedule period added.');
+    }
+
+    /**
+     * Archive ("Delete") an employee who left. Super Admin only. Nothing is deleted: attendance, loans, leave and face data
+     * stay; the account can no longer sign in, scan or borrow, and leaves lists, pickers and new reports.
+     */
+    public function confirmArchive(Request $request, User $employee)
+    {
+        $this->allowArchive($request);
+        abort_if($employee->archived_at !== null, 404);
+
+        return view('admin.employees.archive', ['employee' => $employee, 'blocker' => $this->archiveBlocker($request, $employee)]);
+    }
+
+    public function archive(Request $request, User $employee)
+    {
+        $this->allowArchive($request);
+        abort_if($employee->archived_at !== null, 404);
+        $reason = $request->validate(['reason' => ['nullable', 'string', 'max:500']])['reason'] ?? null;
+        if ($blocker = $this->archiveBlocker($request, $employee)) {
+            return back()->withErrors(['archive' => $blocker]);
+        }
+
+        $employee->forceFill(['archived_at' => now()])->save();
+        ActivityLogger::audit('employee.archived', $employee, ['archived_at' => null],
+            ['archived_at' => $employee->archived_at->toDateTimeString(), 'name' => $employee->name, 'email' => $employee->email], $reason);
+
+        return redirect()->route('admin.employees.index')->with('status', $employee->name.' was archived. Their records are kept.');
+    }
+
+    public function archived(Request $request)
+    {
+        $this->allowArchive($request);
+
+        return view('admin.employees.archived', [
+            'employees' => User::with('department')->whereNotNull('archived_at')->orderByDesc('archived_at')->paginate(20),
+        ]);
+    }
+
+    public function restore(Request $request, User $employee)
+    {
+        $this->allowArchive($request);
+        abort_if($employee->archived_at === null, 404);
+
+        $old = $employee->archived_at->toDateTimeString();
+        $employee->forceFill(['archived_at' => null])->save();
+        ActivityLogger::audit('employee.restored', $employee, ['archived_at' => $old], ['archived_at' => null]);
+
+        return redirect()->route('admin.employees.archived')->with('status', $employee->name.' was restored.');
+    }
+
+    /** Why this employee cannot be archived now, or null. */
+    protected function archiveBlocker(Request $request, User $employee): ?string
+    {
+        if ($employee->is($request->user())) {
+            return 'You cannot archive your own account.';
+        }
+        if ($employee->hasRole('Super Admin')
+            && ! User::role('Super Admin')->whereNull('archived_at')->whereKeyNot($employee->id)->exists()) {
+            return $employee->name.' is the last Super Admin and cannot be archived.';
+        }
+        if (Loan::where('user_id', $employee->id)->whereIn('status', Loan::ACTIVE)->exists()
+            || LoanRequest::where('user_id', $employee->id)->where('status', 'pending')->exists()) {
+            return $employee->name.' has open loans or pending loan requests. Return the items or reject the requests '
+                .'in Assets & Loans first.';
+        }
+
+        return null;
+    }
+
+    /** Archive and restore: Super Admin only (checked here, not only by hiding the button). */
+    protected function allowArchive(Request $request): void
+    {
+        $this->allow($request);
+        abort_unless($request->user()->hasRole('Super Admin'), 403);
     }
 
     /**

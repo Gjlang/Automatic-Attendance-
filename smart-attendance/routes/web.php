@@ -126,8 +126,12 @@ Route::middleware('auth')->group(function () {
         Route::get('employees/import', [EmployeeImportController::class, 'create'])->name('employees.import');
         Route::post('employees/import/preview', [EmployeeImportController::class, 'preview'])->name('employees.import.preview');
         Route::post('employees/import', [EmployeeImportController::class, 'store'])->name('employees.import.store');
-        // No destroy: employees are deactivated, never deleted.
+        // No destroy: employees are deactivated or archived (Super Admin, archived_at), never deleted.
+        Route::get('employees/archived', [EmployeeController::class, 'archived'])->name('employees.archived');
         Route::resource('employees', EmployeeController::class)->except(['show', 'destroy']);
+        Route::get('employees/{employee}/archive', [EmployeeController::class, 'confirmArchive'])->name('employees.archive');
+        Route::post('employees/{employee}/archive', [EmployeeController::class, 'archive'])->name('employees.archive.store');
+        Route::post('employees/{employee}/restore', [EmployeeController::class, 'restore'])->name('employees.restore');
         Route::post('employees/{employee}/devices/{device}/revoke', [EmployeeController::class, 'revokeDevice'])->name('employees.devices.revoke');
         Route::post('employees/{employee}/schedules', [EmployeeController::class, 'assignSchedule'])->name('employees.schedules.store');
         Route::post('employees/{employee}/face/reset', [FaceAdminController::class, 'reset'])->name('employees.face.reset');
