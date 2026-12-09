@@ -2,32 +2,47 @@
 
 namespace App\Exports;
 
-use Maatwebsite\Excel\Concerns\FromArray;
+use Closure;
+use Generator;
+use Maatwebsite\Excel\Concerns\FromGenerator;
 use Maatwebsite\Excel\Concerns\WithTitle;
 
-/** A report as one sheet: title, filters, generation time, table, totals. */
-class ReportExport implements FromArray, WithTitle
+/**
+ * A report as one sheet: title, filters, generation time, table, totals.
+ * Works with ReportService::run() (rows Collection, totals array) and ::stream() (rows generator, totals closure);
+ * the same lines feed the CSV writer in ExportService. $rows counts the data rows written.
+ */
+class ReportExport implements FromGenerator, WithTitle
 {
-    public function __construct(protected array $report) {}
+    public int $rows = 0;
 
-    public function array(): array
+    public function __construct(protected array $report) {} // protected: AttendanceMonthExport styles the same report
+
+    public function generator(): Generator
     {
         $r = $this->report;
-        $out = [[config('app.name').' - '.$r['title']], ['Generated', $r['generated_at']]];
+        yield [config('app.name').' - '.$r['title']];
+        yield ['Generated', $r['generated_at']];
         foreach ($r['filters'] as $k => $v) {
-            $out[] = [$k, $v];
+            yield [$k, self::cell($v)];
         }
-        $out[] = [];
-        $out[] = $r['columns'];
+        yield [];
+        yield $r['columns'];
         foreach ($r['rows'] as $row) {
-            $out[] = array_values($row);
+            $this->rows++;
+            yield array_map([self::class, 'cell'], array_values($row));
         }
-        $out[] = [];
-        foreach ($r['totals'] as $k => $v) {
-            $out[] = ['Total: '.$k, $v];
+        yield [];
+        $totals = $r['totals'] instanceof Closure ? ($r['totals'])() : $r['totals'];
+        foreach ($totals as $k => $v) {
+            yield ['Total: '.$k, $v];
         }
+    }
 
-        return $out;
+    /** Text that a spreadsheet would run as a formula (=, +, -, @, tab, CR) is prefixed with an apostrophe. */
+    public static function cell(mixed $value): mixed
+    {
+        return is_string($value) && preg_match('/^[=+\-@\t\r]/', $value) && ! is_numeric($value) ? "'".$value : $value;
     }
 
     public function title(): string
