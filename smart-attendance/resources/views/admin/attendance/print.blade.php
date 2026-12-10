@@ -46,9 +46,9 @@
     <div class="page">
         <h1>{{ config('app.name') }} · Monthly attendance · {{ $month->format('F Y') }}</h1>
         <div class="meta">
-            <span>{{ $from->format('d M Y') }} to {{ $to->format('d M Y') }}</span>
+            <span>{{ $from->uiDate() }} to {{ $to->uiDate() }}</span>
             @forelse ($filters as $k => $v)<span>{{ $k }}: {{ $v }}</span>@empty<span>All employees</span>@endforelse
-            <span>Generated {{ $generatedAt->format('d M Y H:i') }}</span>
+            <span>Generated {{ $generatedAt->uiDateTime() }}</span>
         </div>
 
         <table class="grid">

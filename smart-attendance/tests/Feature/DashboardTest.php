@@ -460,7 +460,9 @@ class DashboardTest extends TestCase
 
         $this->actingAs($hr)->get('/admin/review')->assertSee('Select all on this page')->assertSee('Approve selected');
 
-        $this->actingAs($hr)->post('/admin/review/bulk', ['ids' => [$a->id, $b->id], 'decision' => 'approve'])->assertSessionHasErrors('comment');
+        // A comment is optional to approve, required to reject or ask for a retake.
+        $this->actingAs($hr)->post('/admin/review/bulk', ['ids' => [$a->id, $b->id], 'decision' => 'reject'])->assertSessionHasErrors('comment');
+        $this->actingAs($hr)->post('/admin/review/bulk', ['ids' => [$a->id, $b->id], 'decision' => 'retake'])->assertSessionHasErrors('comment');
         $this->actingAs($hr)->post('/admin/review/bulk', ['decision' => 'approve', 'comment' => 'ok ok'])->assertSessionHasErrors('ids');
 
         $this->actingAs($hr)->post('/admin/review/bulk', ['ids' => [$a->id, $b->id], 'decision' => 'approve', 'comment' => 'CCTV checked for both'])
@@ -563,5 +565,21 @@ class DashboardTest extends TestCase
         $this->actingAs($boss)->get('/admin/attendance')->assertOk()->assertDontSee('Change status');
         $this->actingAs($boss)->post('/admin/attendance/status', ['user_id' => $p['present']->id, 'work_date' => '2026-12-02', 'status' => 'absent', 'reason' => 'nope'])
             ->assertForbidden();
+    }
+    public function test_review_queue_filters_by_employee_department_and_date_and_bulk_approve_needs_no_comment(): void
+    {
+        $dina = $this->day($this->person('Dina'), 'pending_review', ['status' => 'unverified', 'in_status' => 'rejected', 'needs_review' => true, 'reason' => 'x']);
+        $this->day($this->person('Omar', $this->ops), 'pending_review', ['status' => 'unverified', 'in_status' => 'rejected', 'needs_review' => true, 'reason' => 'x']);
+        $hr = $this->reviewer();
+
+        $this->actingAs($hr)->get('/admin/review?q=Dina')->assertOk()->assertSee('Dina')->assertDontSee('Omar');
+        $this->actingAs($hr)->get('/admin/review?department_id='.$this->ops->id)->assertOk()->assertSee('Omar')->assertDontSee('Dina');
+        $this->actingAs($hr)->get('/admin/review?date=2026-12-01')->assertOk()->assertDontSee('Omar')->assertSee('Nothing waiting for review.');
+        $this->actingAs($hr)->get('/admin/review?date=not-a-date')->assertSessionHasErrors('date');
+
+        $record = AttendanceRecord::where('user_id', $dina->user_id)->firstOrFail();
+        $this->actingAs($hr)->post('/admin/review/bulk', ['ids' => [$record->id], 'decision' => 'approve'])
+            ->assertSessionHasNoErrors()->assertSessionHas('status', '1 record(s) updated.');
+        $this->assertSame(1, AuditLog::where('action', 'attendance.review_approved')->where('reason', 'Approved in bulk')->count());
     }
 }

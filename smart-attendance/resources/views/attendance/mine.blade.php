@@ -2,36 +2,29 @@
     <x-slot name="header">
         <div class="flex items-center justify-between">
             <h2 class="font-semibold text-xl text-gray-800 leading-tight">My attendance &middot; {{ $month->format('F Y') }}</h2>
-            <div class="flex gap-3 text-sm">
-                <a class="text-indigo-600" href="?month={{ $month->copy()->subMonth()->format('Y-m') }}">&larr; Previous</a>
-                @if ($month->lt(today()->startOfMonth()))
-                    <a class="text-indigo-600" href="?month={{ $month->copy()->addMonth()->format('Y-m') }}">Next &rarr;</a>
-                @endif
-            </div>
         </div>
     </x-slot>
 
     @php
         $style = [
-            'present' => ['bg-green-100 text-green-800', 'Present'],
-            'late' => ['bg-red-600 text-white', 'Late'],
-            'absent' => ['bg-red-100 text-red-800', 'Absent'],
-            'on_leave' => ['bg-sky-100 text-sky-800', 'Leave'],
-            'holiday' => ['bg-purple-100 text-purple-800', 'Holiday'],
-            'missing_checkout' => ['bg-orange-100 text-orange-800', 'No check-out'],
-            'pending_review' => ['bg-gray-200 text-gray-800', 'Pending'],
+            // [classes, label, symbol]: the symbol and word carry the meaning, colour only helps.
+            'present' => ['bg-green-100 text-green-800', 'Present', '✓'],
+            'late' => ['bg-red-600 text-white', 'Late', '⏰'],
+            'absent' => ['bg-red-100 text-red-800', 'Absent', '✗'],
+            'on_leave' => ['bg-sky-100 text-sky-800', 'Leave', 'L'],
+            'holiday' => ['bg-purple-100 text-purple-800', 'Holiday', 'H'],
+            'missing_checkout' => ['bg-orange-100 text-orange-800', 'No check-out', '!'],
+            'pending_review' => ['bg-gray-200 text-gray-800', 'Pending', '?'],
         ];
+        $prevUrl = '?month='.$month->copy()->subMonth()->format('Y-m');
+        $nextUrl = $month->lt(today()->startOfMonth()) ? '?month='.$month->copy()->addMonth()->format('Y-m') : null;
+        $btn = 'inline-flex items-center justify-center min-h-[44px] px-4 rounded-xl bg-white shadow text-indigo-700 font-medium';
         $hm = fn ($m) => intdiv((int) $m, 60).'h '.((int) $m % 60).'m';
     @endphp
 
     <div class="py-6">
         <div class="max-w-3xl mx-auto px-4 space-y-4">
-            @if (session('status'))
-                <div class="bg-green-100 text-green-800 rounded-lg p-3 text-sm" role="status">{{ session('status') }}</div>
-            @endif
-            @if ($errors->any())
-                <div class="bg-red-100 text-red-800 rounded-lg p-3 text-sm" role="alert">{{ $errors->first() }}</div>
-            @endif
+            <x-flash />
             <div class="grid grid-cols-3 sm:grid-cols-6 gap-2 text-center text-sm">
                 @foreach (['present', 'late', 'absent', 'on_leave', 'holiday'] as $k)
                     <div class="rounded-xl p-3 {{ $style[$k][0] }}">
@@ -45,8 +38,28 @@
                 </div>
             </div>
 
+            @if (\App\Models\Setting::get('leave_requests_enabled'))
+                <p class="text-sm text-gray-600">Need a day off? <a href="{{ route('leaves.mine') }}" class="text-indigo-600 underline">Request leave</a>.</p>
+            @else
+                <p class="text-sm text-gray-600">Need a day off? Ask HR: they record your leave, and it shows here as "Leave".</p>
+            @endif
+
+            {{-- Month switch: big buttons, and a swipe on the calendar does the same. --}}
+            <div class="flex items-center justify-between gap-2">
+                <a href="{{ $prevUrl }}" class="{{ $btn }}">&larr; {{ $month->copy()->subMonth()->format('M') }}</a>
+                <span class="font-semibold text-gray-800">{{ $month->format('F Y') }}</span>
+                @if ($nextUrl)
+                    <a href="{{ $nextUrl }}" class="{{ $btn }}">{{ $month->copy()->addMonth()->format('M') }} &rarr;</a>
+                @else
+                    <span class="{{ $btn }} opacity-0 pointer-events-none" aria-hidden="true">&rarr;</span>
+                @endif
+            </div>
+
             {{-- Calendar --}}
-            <div class="bg-white shadow rounded-2xl p-3">
+            <div class="bg-white shadow rounded-2xl p-3" x-data="{ x: null }"
+                @touchstart.passive="x = $event.touches[0].clientX"
+                @touchend="if (x !== null) { const dx = $event.changedTouches[0].clientX - x; x = null;
+                    if (dx > 60) location.href = @js($prevUrl); else if (dx < -60 && @js($nextUrl)) location.href = @js($nextUrl); }">
                 <div class="grid grid-cols-7 text-center text-xs text-gray-500 mb-1">
                     @foreach (['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as $d) <div>{{ $d }}</div> @endforeach
                 </div>
@@ -57,7 +70,7 @@
                         <div class="rounded-lg py-2 {{ $s[0] ?? 'text-gray-400' }} {{ $entry['date']->isToday() ? 'ring-2 ring-indigo-500' : '' }}"
                             title="{{ $s[1] ?? '' }}">
                             <div>{{ $entry['date']->day }}</div>
-                            <div class="text-[10px] leading-tight">{{ $s[1] ?? '' }}</div>
+                            <div class="text-[10px] leading-tight">@if ($s)<span aria-hidden="true">{{ $s[2] }}</span> @endif{{ $s[1] ?? '' }}</div>
                         </div>
                     @endforeach
                 </div>
@@ -91,7 +104,7 @@
                                 <details class="w-full text-xs">
                                     <summary class="cursor-pointer text-indigo-600">
                                         Appeal {{ $scan->type === 'out' ? 'check-out' : 'check-in' }} at {{ $scan->server_time->format('H:i') }}
-                                        ({{ str_replace('_', ' ', $scan->attempt->final_result) }})
+                                        ({{ \App\Support\Status::label($scan->attempt->final_result) }})
                                     </summary>
                                     <form method="POST" action="{{ route('corrections.store') }}" class="mt-2 space-y-2">
                                         @csrf

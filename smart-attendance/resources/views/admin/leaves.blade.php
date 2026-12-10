@@ -14,13 +14,8 @@
     @endphp
 
     <div class="py-6">
-        <div class="max-w-6xl mx-auto sm:px-6 lg:px-8 space-y-4">
-            @if (session('status'))
-                <div class="bg-green-100 text-green-800 rounded-lg p-3 text-sm">{{ session('status') }}</div>
-            @endif
-            @if ($errors->any())
-                <div class="bg-red-100 text-red-800 rounded-lg p-3 text-sm">{{ $errors->first() }}</div>
-            @endif
+        <div class="max-w-7xl mx-auto sm:px-6 lg:px-8 space-y-4">
+            <x-flash />
 
             <form method="POST" action="{{ route('admin.leaves.store') }}" class="bg-white shadow rounded-xl p-4 space-y-3">
                 @csrf
@@ -83,15 +78,23 @@
                         <option value="{{ $s }}" @selected(request('status') === $s)>{{ ucfirst($s) }}</option>
                     @endforeach
                 </select>
-                <select name="user_id" class="{{ $field }} max-w-[14rem]" aria-label="Filter employee">
+                <select name="type" class="{{ $field }}" aria-label="Filter leave type">
+                    <option value="">All types</option>
+                    @foreach ($typeLabels as $key => $label)
+                        <option value="{{ $key }}" @selected(request('type') === $key)>{{ $label }}</option>
+                    @endforeach
+                </select>
+                <select name="user_id" class="{{ $field }} max-w-[14rem]" aria-label="Filter employee" onchange="this.form.submit()">
                     <option value="">All employees</option>
-                    @foreach ($employees as $e)
-                        <option value="{{ $e->id }}" @selected(request('user_id') == $e->id)>{{ $e->name }}</option>
+                    @foreach ($people as $e)
+                        <option value="{{ $e->id }}" @selected(request('user_id') == $e->id)>{{ $e->name }} ({{ $e->employee_id }})</option>
                     @endforeach
                 </select>
                 <input type="month" name="month" value="{{ request('month') }}" class="{{ $field }}" aria-label="Filter month">
                 <button class="px-4 py-2 bg-gray-800 text-white rounded-lg text-sm">Filter</button>
                 <a href="{{ route('admin.leaves.index') }}" class="px-4 py-2 border rounded-lg text-sm">Reset</a>
+                <a href="{{ route('admin.leaves.export', request()->query()) }}" class="px-4 py-2 border rounded-lg text-sm" data-testid="leave-export">Export CSV</a>
+                <a href="{{ route('admin.leaves.calendar', ['month' => request('month')]) }}" class="px-4 py-2 border rounded-lg text-sm">Calendar</a>
             </form>
 
             <div class="bg-white shadow rounded-xl divide-y">
@@ -100,11 +103,16 @@
                         <div class="flex flex-wrap items-center gap-3">
                             <span class="font-medium">{{ $leave->user->name }}</span>
                             <span class="text-gray-500">{{ $typeLabels[$leave->type] ?? ucfirst($leave->type) }}</span>
-                            <span>{{ $leave->start_date->format('d M Y') }} &ndash; {{ $leave->end_date->format('d M Y') }}</span>
-                            <span class="px-2 py-1 rounded-full text-xs {{ $badge[$leave->status] ?? '' }}">{{ $leave->status }}</span>
-                            @if ($leave->approver)
-                                <span class="text-gray-500">by {{ $leave->approver->name }}@if ($leave->decided_at) on {{ $leave->decided_at->format('d M Y H:i') }}@endif</span>
+                            <span>{{ $leave->start_date->uiDate() }} &ndash; {{ $leave->end_date->uiDate() }}</span>
+                            @if ($leave->days !== null) <span class="text-gray-500">{{ $leave->days }} day(s)</span> @endif
+                            <x-status-badge :status="$leave->status" />
+                            @if ($leave->shortNotice() && $leave->status === 'pending')
+                                <span class="badge bg-red-50 text-red-800 ring-red-600/30" title="Annual leave needs {{ config('attendance.leave.notice_days') }} days' notice">Short notice: {{ max($leave->noticeDays(), 0) }} day(s)</span>
                             @endif
+                            @if ($leave->approver)
+                                <span class="text-gray-500">by {{ $leave->approver->name }}@if ($leave->decided_at) on {{ $leave->decided_at->uiDateTime() }}@endif</span>
+                            @endif
+                            <a href="{{ route('leaves.form', $leave) }}" class="ms-auto text-indigo-700 underline">Form</a>
                         </div>
                         @if ($leave->note)
                             <div class="text-gray-600"><span class="text-gray-500">Reason:</span> {{ $leave->note }}</div>
@@ -123,7 +131,10 @@
                         {{-- Nobody decides their own request (checked again on the server). --}}
                         @php($own = (int) $leave->user_id === (int) auth()->id())
                         @php($available = collect($actions)->filter(fn ($t) => in_array($leave->status, $t[0], true))->keys()->reject(fn ($a) => $own && $a !== 'cancel'))
-                        @if ($available->isNotEmpty())
+                        @if ($leave->applicant_signature && $leave->status === 'pending' && ! $own)
+                            {{-- Signed forms are approved on the form itself, with the approver's signature. --}}
+                            <a href="{{ route('leaves.form', $leave) }}" class="inline-block px-3 py-2 rounded-lg bg-indigo-600 text-white" data-testid="review-leave">Review &amp; sign</a>
+                        @elseif ($available->isNotEmpty())
                             <form method="POST" class="flex flex-wrap gap-2" action="{{ route('admin.leaves.transition', [$leave, $available->first()]) }}">
                                 @csrf
                                 <input name="reason" placeholder="Reason (needed to reject or cancel; saved in the audit log)" class="{{ $field }} flex-1 min-w-[12rem]" aria-label="Reason">

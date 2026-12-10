@@ -4,7 +4,7 @@
     </x-slot>
 
     <div class="py-6">
-        <div class="max-w-xl mx-auto px-4 space-y-4">
+        <div class="max-w-3xl mx-auto px-4 space-y-4">
             <div class="rounded-xl p-4 text-sm {{ $health['ok'] ? 'bg-green-50 text-green-800' : 'bg-red-50 text-red-800' }}">
                 Driver <strong>{{ config('attendance.face.driver') }}</strong>: {{ $health['message'] }}
                 @if ($health['model_version']) (model {{ $health['model_version'] }}) @endif

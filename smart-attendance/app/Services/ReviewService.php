@@ -21,15 +21,24 @@ class ReviewService
     {
         return $this->waiting()->with(['user.department', 'day', 'attempt.faceVerifications'])
             ->when($f['status'] ?? null, fn ($q, $s) => $q->where('status', $s))
+            ->when($f['date'] ?? null, fn ($q, $d) => $q->whereDate('server_time', $d))
+            ->when($f['department_id'] ?? null, fn ($q, $d) => $q->whereHas('user', fn ($u) => $u->where('department_id', $d)))
+            ->when($f['q'] ?? null, fn ($q, $s) => $q->whereHas('user', fn ($u) => $u->where(fn ($w) => $w
+                ->where('name', 'like', '%'.addcslashes($s, '%_\\').'%')->orWhere('employee_id', $s))))
             ->oldest('server_time')
             ->paginate(25)
             ->withQueryString();
     }
 
-    /** Records waiting for an HR decision (the badge on the dashboard and the navigation). */
+    /** Records waiting for an HR decision (the badge on the dashboard and the navigation). Counted once per request. */
     public function waitingCount(): int
     {
-        return $this->waiting()->count();
+        $attrs = request()->attributes;
+        if (! $attrs->has('review_waiting_count')) {
+            $attrs->set('review_waiting_count', $this->waiting()->count());
+        }
+
+        return $attrs->get('review_waiting_count');
     }
 
     private function waiting(): \Illuminate\Database\Eloquent\Builder

@@ -6,10 +6,8 @@
     @php($field = 'mt-1 block w-full rounded-lg border-gray-300 text-sm')
 
     <div class="py-6">
-        <div class="max-w-2xl mx-auto px-4 space-y-4">
-            @if (session('status'))
-                <div class="bg-green-100 text-green-800 rounded-lg p-3 text-sm" role="status">{{ session('status') }}</div>
-            @endif
+        <div class="max-w-3xl mx-auto px-4 space-y-4">
+            <x-flash :show-errors="false" />
 
             <section class="bg-white shadow rounded-2xl p-6">
                 @include('privacy.face-notice')
@@ -72,8 +70,8 @@
                     @foreach ($requests as $r)
                         <div class="p-4 space-y-1">
                             <div class="flex flex-wrap gap-2"><span class="font-medium">{{ ucfirst($r->type) }}</span>
-                                <span class="text-gray-500">sent {{ $r->created_at->format('d M Y') }}, answer by {{ $r->due_date->format('d M Y') }}</span>
-                                <span class="ml-auto">{{ str_replace('_', ' ', $r->status) }}</span></div>
+                                <span class="text-gray-500">sent {{ $r->created_at->uiDate() }}, answer by {{ $r->due_date->uiDate() }}</span>
+                                <x-status-badge class="ml-auto" :status="$r->status" /></div>
                             @if ($r->response) <div class="text-gray-700">Reply: {{ $r->response }}</div> @endif
                         </div>
                     @endforeach

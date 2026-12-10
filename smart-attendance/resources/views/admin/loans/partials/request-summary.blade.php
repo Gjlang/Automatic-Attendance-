@@ -5,12 +5,12 @@
         <div><dt class="text-gray-600">Borrower</dt><dd class="font-semibold">{{ $req->user->name }}</dd></div>
         <div><dt class="text-gray-600">Department</dt><dd>{{ $req->user->department?->name ?? '—' }}</dd></div>
         @if ($first)
-            <div><dt class="text-gray-600">Date out</dt><dd>{{ $first->date_out->format('D d M Y') }}</dd></div>
-            <div><dt class="text-gray-600">Expected return</dt><dd>{{ $first->expected_return->format('D d M Y') }}</dd></div>
+            <div><dt class="text-gray-600">Date out</dt><dd>{{ $first->date_out->uiDay() }}</dd></div>
+            <div><dt class="text-gray-600">Expected return</dt><dd>{{ $first->expected_return->uiDay() }}</dd></div>
         @endif
         <div><dt class="text-gray-600">Quantity</dt><dd>{{ $req->loans->count() }} item(s)</dd></div>
         <div><dt class="text-gray-600">Status</dt><dd><x-asset-status :status="$req->status" /></dd></div>
-        <div><dt class="text-gray-600">Asked</dt><dd>{{ $req->created_at->format('d M Y H:i') }}</dd></div>
+        <div><dt class="text-gray-600">Asked</dt><dd>{{ $req->created_at->uiDateTime() }}</dd></div>
     </dl>
 
     <table class="table-stack">
@@ -66,7 +66,7 @@
         @endif
         @if ($req->decided_at)
             <p>Decided by <span class="font-medium">{{ $req->decider?->name ?? 'email link' }}</span>
-                on {{ $req->decided_at->format('d M Y H:i') }}.</p>
+                on {{ $req->decided_at->uiDateTime() }}.</p>
         @endif
         @if ($req->rejection_reason)
             <p><span class="text-gray-600">Reason:</span> {{ $req->rejection_reason }}</p>

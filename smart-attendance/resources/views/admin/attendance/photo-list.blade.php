@@ -4,7 +4,7 @@
     </x-slot>
 
     <div class="py-6">
-        <div class="max-w-4xl mx-auto px-4 space-y-4">
+        <div class="max-w-7xl mx-auto px-4 space-y-4">
             {{-- Spot check: only the face code leaves this device, the picture stays here. Every check is logged. --}}
             <div class="bg-white shadow rounded-xl p-4 space-y-3" x-data="faceIdentify(@js(route('admin.photos.identify')))">
                 <div class="flex flex-wrap items-end gap-3">

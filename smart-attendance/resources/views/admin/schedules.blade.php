@@ -9,22 +9,17 @@
     @endphp
 
     <div class="py-6">
-        <div class="max-w-4xl mx-auto sm:px-6 lg:px-8 space-y-6">
-            @if (session('status'))
-                <div class="bg-green-100 text-green-800 rounded-lg p-3 text-sm">{{ session('status') }}</div>
-            @endif
-            @if ($errors->any())
-                <div class="bg-red-100 text-red-800 rounded-lg p-3 text-sm">{{ $errors->first() }}</div>
-            @endif
+        <div class="max-w-7xl mx-auto sm:px-6 lg:px-8 space-y-6">
+            <x-flash />
 
-            @foreach ($schedules as $s)
+            @forelse ($schedules as $s)
                 <form method="POST" action="{{ route('admin.schedules.update', $s) }}" class="bg-white shadow rounded-xl p-4 space-y-3">
                     @csrf @method('PUT')
                     <div class="grid sm:grid-cols-4 gap-3">
-                        <input name="name" value="{{ $s->name }}" class="{{ $field }}" required>
-                        <input type="time" name="start_time" value="{{ substr($s->start_time, 0, 5) }}" class="{{ $field }}" required>
-                        <input type="time" name="end_time" value="{{ substr($s->end_time, 0, 5) }}" class="{{ $field }}" required>
-                        <input type="number" name="grace_minutes" value="{{ $s->grace_minutes }}" min="0" class="{{ $field }}" title="Grace minutes" required>
+                        <input name="name" aria-label="Schedule name" value="{{ $s->name }}" class="{{ $field }}" required>
+                        <input type="time" name="start_time" aria-label="Start time" value="{{ substr($s->start_time, 0, 5) }}" class="{{ $field }}" required>
+                        <input type="time" name="end_time" aria-label="End time" value="{{ substr($s->end_time, 0, 5) }}" class="{{ $field }}" required>
+                        <input type="number" name="grace_minutes" aria-label="Grace minutes" value="{{ $s->grace_minutes }}" min="0" class="{{ $field }}" title="Grace minutes" required>
                     </div>
                     <div class="flex flex-wrap items-center gap-4 text-sm">
                         @foreach ($days as $n => $label)
@@ -35,20 +30,22 @@
                         <label class="flex items-center gap-1 ml-auto">
                             <input type="checkbox" name="is_default" value="1" @checked($s->is_default)> Default
                         </label>
-                        <input name="reason" placeholder="Reason for change" class="{{ $field }}">
+                        <input name="reason" aria-label="Reason for change" placeholder="Reason for change" class="{{ $field }}">
                         <button class="px-3 py-2 bg-gray-800 text-white rounded-lg">Save</button>
                     </div>
                 </form>
-            @endforeach
+            @empty
+                <p class="empty-state bg-white shadow rounded-xl">No work schedules yet. Add one below, then assign it to employees.</p>
+            @endforelse
 
             <form method="POST" action="{{ route('admin.schedules.store') }}" class="bg-white shadow rounded-xl p-4 space-y-3 border-2 border-dashed">
                 @csrf
                 <div class="font-medium text-sm">Add a schedule</div>
                 <div class="grid sm:grid-cols-4 gap-3">
-                    <input name="name" placeholder="Name" class="{{ $field }}" required>
-                    <input type="time" name="start_time" value="09:00" class="{{ $field }}" required>
-                    <input type="time" name="end_time" value="18:00" class="{{ $field }}" required>
-                    <input type="number" name="grace_minutes" value="10" min="0" class="{{ $field }}" required>
+                    <input name="name" aria-label="New schedule name" placeholder="Name" class="{{ $field }}" required>
+                    <input type="time" name="start_time" aria-label="Start time" value="09:00" class="{{ $field }}" required>
+                    <input type="time" name="end_time" aria-label="End time" value="18:00" class="{{ $field }}" required>
+                    <input type="number" name="grace_minutes" aria-label="Grace minutes" value="10" min="0" class="{{ $field }}" required>
                 </div>
                 <div class="flex flex-wrap items-center gap-4 text-sm">
                     @foreach ($days as $n => $label)

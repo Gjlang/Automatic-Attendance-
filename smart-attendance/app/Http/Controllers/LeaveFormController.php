@@ -1,0 +1,54 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Leave;
+use App\Models\LeaveType;
+use App\Services\ActivityLogger;
+use App\Services\LeaveService;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
+
+/**
+ * The leave form as on paper (Bluedale "Leave Form", Updated: Jan-2021), filled in and signed, printable.
+ * HR / Super Admin review and sign it here. Only the applicant or someone who manages employees may open it.
+ */
+class LeaveFormController extends Controller
+{
+    public function show(Request $request, Leave $leave, LeaveService $service)
+    {
+        $user = $request->user();
+        $this->allow($request, $leave);
+        $leave->loadMissing('user.department', 'approver', 'keyHolder');
+        ActivityLogger::access('leave_form', $leave->id, 'viewed');
+
+        $canDecide = $user->can('manage-employees') && $leave->status === 'pending' && (int) $leave->user_id !== (int) $user->id;
+
+        return view('leaves.form', [
+            'leave' => $leave,
+            'typeLabels' => LeaveType::labels(),
+            'balance' => $service->balance($leave->user, (int) $leave->start_date->year),
+            'canDecide' => $canDecide,
+            'canCancel' => $user->can('manage-employees') && in_array($leave->status, ['pending', 'approved'], true),
+        ]);
+    }
+
+    public function signature(Request $request, Leave $leave, string $who)
+    {
+        $this->allow($request, $leave);
+        $path = $who === 'applicant' ? $leave->applicant_signature : $leave->approver_signature;
+        abort_unless($path && Storage::disk(LeaveService::PROOF_DISK)->exists($path), 404);
+
+        return Storage::disk(LeaveService::PROOF_DISK)->response($path, $who.'-signature.png', [
+            'Content-Type' => 'image/png',
+            'X-Content-Type-Options' => 'nosniff',
+            'Cache-Control' => 'private, no-store',
+        ], 'inline');
+    }
+
+    private function allow(Request $request, Leave $leave): void
+    {
+        $user = $request->user();
+        abort_unless((int) $leave->user_id === (int) $user->id || $user->can('manage-employees'), 403);
+    }
+}

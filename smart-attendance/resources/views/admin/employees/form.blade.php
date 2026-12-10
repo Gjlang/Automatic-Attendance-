@@ -6,10 +6,8 @@
     </x-slot>
 
     <div class="py-6">
-        <div class="max-w-2xl mx-auto sm:px-6 lg:px-8 space-y-6">
-            @if (session('status'))
-                <div class="bg-green-100 text-green-800 rounded-lg p-3 text-sm">{{ session('status') }}</div>
-            @endif
+        <div class="max-w-3xl mx-auto sm:px-6 lg:px-8 space-y-6">
+            <x-flash :show-errors="false" />
             <form method="POST"
                 action="{{ $employee->exists ? route('admin.employees.update', $employee) : route('admin.employees.store') }}"
                 class="bg-white shadow rounded-xl p-6 space-y-4" enctype="multipart/form-data">
@@ -22,27 +20,36 @@
 
                 <div class="grid sm:grid-cols-2 gap-4">
                     <div>
-                        <label class="text-sm font-medium">Name</label>
-                        <input name="name" value="{{ old('name', $employee->name) }}" class="{{ $field }}" required>
+                        <label for="emp-name" class="text-sm font-medium">Name</label>
+                        <input id="emp-name" name="name" value="{{ old('name', $employee->name) }}" class="{{ $field }}" required>
                         <x-input-error :messages="$errors->get('name')" class="mt-1" />
                     </div>
                     <div>
-                        <label class="text-sm font-medium">Employee ID</label>
-                        <input name="employee_id" value="{{ old('employee_id', $employee->employee_id) }}" class="{{ $field }}" required>
+                        <label for="emp-employee-id" class="text-sm font-medium">Employee ID</label>
+                        <input id="emp-employee-id" name="employee_id" value="{{ old('employee_id', $employee->employee_id) }}" class="{{ $field }}" required>
                         <x-input-error :messages="$errors->get('employee_id')" class="mt-1" />
                     </div>
                     <div>
-                        <label class="text-sm font-medium">Email</label>
-                        <input type="email" name="email" value="{{ old('email', $employee->email) }}" class="{{ $field }}" required>
+                        <label for="emp-email" class="text-sm font-medium">Email</label>
+                        <input type="email" id="emp-email" name="email" value="{{ old('email', $employee->email) }}" class="{{ $field }}" required>
                         <x-input-error :messages="$errors->get('email')" class="mt-1" />
                     </div>
                     <div>
-                        <label class="text-sm font-medium">Position</label>
-                        <input name="position" value="{{ old('position', $employee->position) }}" class="{{ $field }}">
+                        <label for="emp-position" class="text-sm font-medium">Position</label>
+                        <input id="emp-position" name="position" value="{{ old('position', $employee->position) }}" class="{{ $field }}">
                     </div>
                     <div>
-                        <label class="text-sm font-medium">Department</label>
-                        <select name="department_id" class="{{ $field }}">
+                        <label for="annual_leave_days" class="text-sm font-medium">Annual leave entitlement (days per year)</label>
+                        <input id="annual_leave_days" type="number" min="0" max="365" name="annual_leave_days" value="{{ old('annual_leave_days', $employee->annual_leave_days) }}" class="{{ $field }}">
+                        <x-input-error :messages="$errors->get('annual_leave_days')" class="mt-1" />
+                        @if ($employee->exists)
+                            @php($bal = app(\App\Services\LeaveService::class)->balance($employee))
+                            <p class="text-xs text-gray-500 mt-1">{{ $bal['year'] }}: taken {{ $bal['taken'] }}@if ($bal['balance'] !== null), balance {{ $bal['balance'] }}@endif, medical leave {{ $bal['medical'] }}.</p>
+                        @endif
+                    </div>
+                    <div>
+                        <label for="emp-department-id" class="text-sm font-medium">Department</label>
+                        <select id="emp-department-id" name="department_id" class="{{ $field }}">
                             <option value="">-</option>
                             @foreach ($departments as $d)
                                 <option value="{{ $d->id }}" @selected(old('department_id', $employee->department_id) == $d->id)>{{ $d->name }}</option>
@@ -50,8 +57,8 @@
                         </select>
                     </div>
                     <div>
-                        <label class="text-sm font-medium">Work schedule</label>
-                        <select name="work_schedule_id" class="{{ $field }}">
+                        <label for="emp-work-schedule-id" class="text-sm font-medium">Work schedule</label>
+                        <select id="emp-work-schedule-id" name="work_schedule_id" class="{{ $field }}">
                             <option value="">Default schedule</option>
                             @foreach ($schedules as $s)
                                 <option value="{{ $s->id }}" @selected(old('work_schedule_id', $employee->work_schedule_id) == $s->id)>
@@ -61,8 +68,8 @@
                         </select>
                     </div>
                     <div>
-                        <label class="text-sm font-medium">Role</label>
-                        <select name="role" class="{{ $field }}">
+                        <label for="emp-role" class="text-sm font-medium">Role</label>
+                        <select id="emp-role" name="role" class="{{ $field }}">
                             @foreach ($roles as $r)
                                 <option value="{{ $r }}" @selected(old('role', $currentRole) === $r)>{{ $r }}</option>
                             @endforeach
@@ -70,8 +77,8 @@
                         <x-input-error :messages="$errors->get('role')" class="mt-1" />
                     </div>
                     <div>
-                        <label class="text-sm font-medium">Status</label>
-                        <select name="status" class="{{ $field }}">
+                        <label for="emp-status" class="text-sm font-medium">Status</label>
+                        <select id="emp-status" name="status" class="{{ $field }}">
                             <option value="active" @selected(old('status', $employee->status) === 'active')>Active</option>
                             <option value="inactive" @selected(old('status', $employee->status) === 'inactive')>Inactive (cannot check in)</option>
                         </select>
@@ -111,8 +118,8 @@
 
                 @if ($employee->exists)
                     <div>
-                        <label class="text-sm font-medium">Reason for change (saved in the audit log, required when changing status)</label>
-                        <input name="reason" value="{{ old('reason') }}" class="{{ $field }}">
+                        <label for="emp-reason" class="text-sm font-medium">Reason for change (saved in the audit log, required when changing status)</label>
+                        <input id="emp-reason" name="reason" value="{{ old('reason') }}" class="{{ $field }}">
                         <x-input-error :messages="$errors->get('reason')" class="mt-1" />
                     </div>
                 @endif

@@ -12,13 +12,8 @@
     @php($field = 'rounded-lg border-gray-300 text-sm')
 
     <div class="py-6">
-        <div class="max-w-4xl mx-auto sm:px-6 lg:px-8 space-y-4">
-            @if (session('status'))
-                <div class="bg-green-100 text-green-800 rounded-lg p-3 text-sm">{{ session('status') }}</div>
-            @endif
-            @if ($errors->any())
-                <div class="bg-red-100 text-red-800 rounded-lg p-3 text-sm">{{ $errors->first() }}</div>
-            @endif
+        <div class="max-w-7xl mx-auto sm:px-6 lg:px-8 space-y-4">
+            <x-flash />
 
             <form method="POST" action="{{ route('admin.holidays.store') }}" class="bg-white shadow rounded-xl p-4 grid sm:grid-cols-4 gap-2">
                 @csrf

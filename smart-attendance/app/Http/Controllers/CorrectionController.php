@@ -5,17 +5,23 @@ namespace App\Http\Controllers;
 use App\Models\AttendanceRecord;
 use App\Models\CorrectionRequest;
 use App\Models\Setting;
+use App\Notifications\AppealDecided;
+use App\Notifications\CorrectionDecided;
 use App\Services\CorrectionService;
 use Illuminate\Http\Request;
 
 /** Employee side: ask HR to fix a check-in / check-out, see decisions. */
 class CorrectionController extends Controller
 {
+    /** Notifications this page shows the news of (the dashboard "new" pill counts the same ones). */
+    public const NOTIFICATION_TYPES = [CorrectionDecided::class, AppealDecided::class];
+
     public function index(Request $request)
     {
         $user = $request->user();
         abort_unless($user->can('use-attendance'), 403);
-        $user->unreadNotifications()->update(['read_at' => now()]);
+        // Only this page's own news: leave / loan updates stay unread for the inbox.
+        $user->unreadNotifications()->whereIn('type', self::NOTIFICATION_TYPES)->update(['read_at' => now()]);
 
         return view('corrections.index', [
             'requests' => CorrectionRequest::with('record')->where('user_id', $user->id)->latest()->limit(30)->get(),

@@ -69,6 +69,13 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // The app's date formats, one place: "02 Dec 2026", "Wed 02 Dec 2026", "02 Dec 2026 08:52". Times alone stay ->format('H:i').
+        foreach ([\Illuminate\Support\Carbon::class, \Carbon\CarbonImmutable::class] as $carbon) {
+            $carbon::macro('uiDate', fn () => $this->format('d M Y'));
+            $carbon::macro('uiDay', fn () => $this->format('D d M Y'));
+            $carbon::macro('uiDateTime', fn () => $this->format('d M Y H:i'));
+        }
+
         // Every job reads fresh settings, also under "queue:work --once" / sync, which skip the worker's scope reset.
         \Illuminate\Support\Facades\Queue::before(fn () => $this->app->forgetInstance(\App\Models\Setting::CACHE));
 

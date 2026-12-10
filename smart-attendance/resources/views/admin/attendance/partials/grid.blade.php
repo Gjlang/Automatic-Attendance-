@@ -15,7 +15,7 @@
         'authorized_absence' => ['Leave', 'text-sky-800 font-semibold'], 'holiday' => ['Holiday', 'text-violet-800 font-semibold'],
         'off' => ['Off', 'text-gray-500'],
     ];
-    $label = fn ($s) => ucfirst(str_replace('_', ' ', $s));
+    $label = fn ($s) => \App\Support\Status::label($s);
     $employees = $grid['employees'];
 @endphp
 

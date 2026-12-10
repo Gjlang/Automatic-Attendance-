@@ -66,7 +66,7 @@
                                     <span class="text-gray-600">asked {{ $req->created_at->diffForHumans() }}</span>
                                 </div>
                                 @if ($first)
-                                    <span class="text-gray-800">{{ $first->date_out->format('D d M Y') }} to {{ $first->expected_return->format('D d M Y') }}</span>
+                                    <span class="text-gray-800">{{ $first->date_out->uiDay() }} to {{ $first->expected_return->uiDay() }}</span>
                                 @endif
                             </div>
                             <ul class="text-sm flex flex-wrap gap-2">

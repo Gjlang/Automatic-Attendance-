@@ -56,7 +56,7 @@
 
             <div class="bg-white shadow rounded-xl p-4 text-sm">
                 <div class="font-semibold mb-2">Scores by sample type</div>
-                <table class="w-full text-left">
+                <div class="overflow-x-auto"><table class="w-full text-left">
                     <caption class="sr-only">Liveness scores measured in the lab</caption>
                     <thead class="text-gray-500"><tr><th>Sample</th><th>Tests</th><th>Min</th><th>Avg</th><th>Max</th></tr></thead>
                     <tbody>
@@ -69,7 +69,7 @@
                             <tr><td colspan="5" class="text-gray-500 py-2">No tests yet.</td></tr>
                         @endforelse
                     </tbody>
-                </table>
+                </table></div>
                 <p class="text-xs text-gray-500 mt-2">Pick the minimum score between the highest spoof score and the lowest live score, closer to the spoofs if false rejections are acceptable.</p>
             </div>
 
@@ -77,7 +77,7 @@
                 <div class="font-semibold mb-2">Recent tests</div>
                 @foreach ($recent as $t)
                     <div class="flex flex-wrap gap-3 py-1 border-b last:border-0">
-                        <span class="w-36">{{ $t->created_at->format('d M H:i') }}</span>
+                        <span class="w-36">{{ $t->created_at->uiDateTime() }}</span>
                         <span class="w-28">{{ str_replace('_', ' ', $t->sample_type) }}</span>
                         <span>{{ $t->score ?? '-' }}</span>
                         <span class="text-gray-500">{{ $t->challenge }} {{ $t->reason }} {{ $t->note }}</span>

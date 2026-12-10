@@ -6,13 +6,8 @@
     @php($field = 'rounded-lg border-gray-300 text-sm')
 
     <div class="py-6">
-        <div class="max-w-2xl mx-auto px-4 space-y-4">
-            @if (session('status'))
-                <div class="bg-green-100 text-green-800 rounded-lg p-3 text-sm">{{ session('status') }}</div>
-            @endif
-            @if ($errors->any())
-                <div class="bg-red-100 text-red-800 rounded-lg p-3 text-sm">{{ $errors->first() }}</div>
-            @endif
+        <div class="max-w-3xl mx-auto px-4 space-y-4">
+            <x-flash />
 
             <div class="bg-white shadow rounded-xl p-4 text-sm space-y-1">
                 <div class="font-semibold">Current values</div>
@@ -45,7 +40,7 @@
             @if ($analysis)
                 <div class="bg-white shadow rounded-xl p-4 text-sm space-y-3">
                     <div class="font-semibold">Result {{ $label ? '· '.$label : '' }} ({{ $analysis['count'] }} readings)</div>
-                    <table class="w-full text-left">
+                    <div class="overflow-x-auto"><table class="w-full text-left">
                         <thead class="text-gray-500"><tr><th></th><th>Min</th><th>Avg</th><th>Max</th></tr></thead>
                         <tbody>
                             <tr><td>Reported accuracy (m)</td><td>{{ $analysis['accuracy']['min'] }}</td><td>{{ $analysis['accuracy']['avg'] }}</td><td>{{ $analysis['accuracy']['max'] }}</td></tr>
@@ -53,7 +48,7 @@
                                 <tr><td>Distance from office point (m)</td><td>{{ $analysis['error']['min'] }}</td><td>{{ $analysis['error']['avg'] }}</td><td>{{ $analysis['error']['max'] }}</td></tr>
                             @endif
                         </tbody>
-                    </table>
+                    </table></div>
                     @unless ($analysis['office_configured'])
                         <p class="text-amber-700">No office point yet, so the radius suggestion is based on accuracy only. Set the office point first, then measure again.</p>
                     @endunless
@@ -72,7 +67,7 @@
                         <div>Average of these readings: {{ $analysis['centroid']['lat'] }}, {{ $analysis['centroid']['lng'] }}</div>
                         <input type="hidden" name="latitude" value="{{ $analysis['centroid']['lat'] }}">
                         <input type="hidden" name="longitude" value="{{ $analysis['centroid']['lng'] }}">
-                        <input name="reason" required placeholder="Reason (required)" class="{{ $field }} w-full">
+                        <input name="reason" required aria-label="Reason for changing the office point" placeholder="Reason (required)" class="{{ $field }} w-full">
                         <label class="flex items-center gap-2"><input type="checkbox" name="confirm" value="1" class="rounded"> I am standing at the office point now</label>
                         <button class="px-4 py-2 bg-gray-800 text-white rounded-lg">Save office point</button>
                     </form>

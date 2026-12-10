@@ -60,9 +60,9 @@ class LeaveUpdate extends Notification implements ShouldQueue
             'showEmployee' => $this->kind === 'submitted',
             'decisionReason' => $this->kind === 'decided' ? $l->decision_reason : null,
             'proofs' => count($l->attachments ?? []),
-            'actionText' => $this->kind === 'submitted' ? 'Review the request' : 'My leave',
-            // Needs login: HR / Super Admin for the review page, the employee for their own list.
-            'url' => $this->kind === 'submitted' ? route('admin.leaves.index', ['status' => 'pending', 'user_id' => $l->user_id], true) : route('leaves.mine', [], true),
+            'actionText' => $this->kind === 'submitted' ? 'Review the request' : 'View the form',
+            // Needs login: the form page lets the employee, HR and Super Admin in (and HR signs there).
+            'url' => route('leaves.form', $l, true),
         ]);
     }
 

@@ -33,6 +33,10 @@ class LeaveType extends Model
 
     public static function builtIn(): array
     {
-        return collect(Leave::TYPES)->mapWithKeys(fn ($t) => [$t => ucfirst($t)])->all();
+        // Names as printed on the paper leave form.
+        $names = ['annual' => 'Annual Leave', 'emergency' => 'Emergency Leave (AL)', 'sick' => 'Medical Leave', 'unpaid' => 'Unpaid Leave',
+            'medical_unpaid' => 'Medical Leave (Unpaid)', 'emergency_unpaid' => 'Emergency Leave (Unpaid)', 'other' => 'Other'];
+
+        return collect(Leave::TYPES)->mapWithKeys(fn ($t) => [$t => $names[$t] ?? ucfirst($t)])->all();
     }
 }

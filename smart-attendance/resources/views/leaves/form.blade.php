@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Leave form · {{ $leave->user->name }} · {{ $leave->start_date->uiDate() }}</title>
+    @vite(['resources/css/app.css', 'resources/js/app.js'])
+    <style>
+        @page { size: A4 portrait; margin: 12mm; }
+        @media print { body { background: #fff !important; } .sheet { box-shadow: none !important; border: 0 !important; margin: 0 !important; } }
+    </style>
+</head>
+{{-- The paper "Leave Form" (Updated: Jan-2021), filled in and signed. Only the applicant and HR / Super Admin can open it. --}}
+@php
+    $tick = fn (bool $on) => '<span class="inline-flex items-center justify-center w-5 h-5 border-2 border-gray-800 text-xs font-bold shrink-0">'.($on ? '✓' : '&nbsp;').'</span>';
+    $line = 'border-b border-gray-500 min-h-[1.5rem] px-1';
+    $proofTypes = \App\Models\Leave::PROOF_TYPES;
+    $approved = $leave->status === 'approved';
+    $decided = in_array($leave->status, ['approved', 'rejected'], true);
+@endphp
+<body class="bg-gray-100 font-sans text-gray-900">
+    <div class="print:hidden max-w-3xl mx-auto px-4 pt-4 flex flex-wrap items-center gap-3 text-sm">
+        <a href="{{ url()->previous() !== url()->current() ? url()->previous() : route('dashboard') }}" class="text-indigo-700">&larr; Back</a>
+        <x-status-badge :status="$leave->status" />
+        <button type="button" onclick="window.print()" class="ms-auto px-4 py-2 rounded-lg bg-gray-800 text-white">Print / save as PDF</button>
+    </div>
+
+    <main class="sheet max-w-3xl mx-auto my-4 bg-white shadow rounded-xl p-8 text-sm space-y-6" data-testid="leave-form">
+        <div class="text-right text-xs text-gray-500">Updated: Jan-2021</div>
+        <h1 class="text-center text-xl font-bold uppercase tracking-wide">{{ config('attendance.leave.group_name') }}</h1>
+
+        <div class="grid grid-cols-2 gap-6">
+            <div class="space-y-3">
+                @foreach (config('attendance.leave.companies') as $c)
+                    <div class="flex items-center gap-3">{!! $tick($leave->company === $c) !!} {{ $c }}</div>
+                @endforeach
+                <div class="flex items-center gap-3 pt-2">{!! $tick($leave->key_holder_id !== null) !!} Key Holder</div>
+                <div class="{{ $line }}">{{ $leave->keyHolder?->name }}</div>
+            </div>
+            <div class="space-y-3">
+                @foreach ($typeLabels as $key => $label)
+                    @continue($key === 'other' && $leave->type !== 'other')
+                    <div class="flex items-start gap-3">{!! $tick($leave->type === $key) !!}
+                        <span>{{ $label }} @if (in_array($key, $proofTypes, true))<span class="block text-[10px] text-gray-500">(attached document)</span>@endif</span>
+                    </div>
+                @endforeach
+            </div>
+        </div>
+
+        <div class="border-2 border-gray-800 bg-gray-50 text-center font-semibold py-1 tracking-wide">LEAVE FORM</div>
+
+        <div class="grid grid-cols-[auto_1fr_auto_1fr] gap-x-3 gap-y-4 items-end">
+            <span class="font-medium">Applicant:</span><span class="{{ $line }}">{{ $leave->user->name }}</span>
+            <span class="font-medium">Date Applied:</span><span class="{{ $line }}">{{ $leave->created_at?->uiDate() }}</span>
+            <span class="font-medium">Position:</span><span class="{{ $line }}">{{ $leave->user->position }}</span>
+            <span class="font-medium">Date(s) of Leave:</span>
+            <span class="{{ $line }}">{{ $leave->start_date->uiDate() }}@if (! $leave->start_date->isSameDay($leave->end_date)) &ndash; {{ $leave->end_date->uiDate() }}@endif</span>
+            <span class="font-medium">No of days applied:</span><span class="{{ $line }}">{{ $leave->days }}</span>
+            <span></span><span></span>
+        </div>
+        <div class="grid grid-cols-[auto_1fr] gap-3 items-end">
+            <span class="font-medium">Reason:</span><span class="{{ $line }}">{{ $leave->note }}</span>
+        </div>
+
+        <ul class="list-disc ms-6 text-xs space-y-1">
+            <li>Dates qualified are based on {{ config('attendance.leave.notice_days') }} days notice from the date application being submitted to Admin &amp; HR Department.
+                @if ($leave->shortNotice())
+                    <strong class="text-red-700" data-testid="short-notice">Short notice: {{ max($leave->noticeDays(), 0) }} day(s).</strong>
+                @endif
+            </li>
+            <li>To send email to the entire office colleague 1 day before going on leave.</li>
+        </ul>
+
+        <div class="grid grid-cols-2 gap-6 items-start">
+            <div class="space-y-6">
+                <div>
+                    <div class="h-20 border-b border-gray-500 flex items-end">
+                        @if ($leave->applicant_signature)
+                            <img src="{{ route('leaves.signature', [$leave, 'applicant']) }}" alt="Signature of {{ $leave->user->name }}" class="max-h-20">
+                        @endif
+                    </div>
+                    <div class="text-xs mt-1">(Signature of Applicant)</div>
+                </div>
+                <div class="border-2 border-gray-800 p-3 space-y-2">
+                    <div class="font-semibold">HOD's Approval</div>
+                    <div class="font-semibold">
+                        <span class="{{ $decided && $approved ? 'underline decoration-2' : ($decided ? 'line-through text-gray-400' : '') }}">APPROVED</span> /
+                        <span class="{{ $decided && ! $approved ? 'underline decoration-2' : ($decided ? 'line-through text-gray-400' : '') }}">NOT APPROVED</span>
+                        <span class="text-xs font-normal">(REFER TO KEY HOLDER)</span>
+                    </div>
+                    <div class="h-16 flex items-end">
+                        @if ($leave->approver_signature)
+                            <img src="{{ route('leaves.signature', [$leave, 'approver']) }}" alt="Signature of {{ $leave->approver?->name }}" class="max-h-16">
+                        @endif
+                    </div>
+                    @if ($decided)
+                        <div class="text-xs">{{ $leave->approver?->name }}@if ($leave->decision_reason) · {{ $leave->decision_reason }}@endif</div>
+                    @endif
+                    <div>Date: <span class="inline-block min-w-[8rem] border-b border-dotted border-gray-600">{{ $leave->decided_at?->uiDate() }}</span></div>
+                </div>
+            </div>
+            <div class="space-y-4 pt-2">
+                @foreach ([['Annual Leave Entitlement', $balance['entitlement']], ['Annual Leave Taken', $balance['taken']],
+                           ['Annual Leave Balance', $balance['balance']], ['No of Medical Leave Taken', $balance['medical']]] as [$label, $value])
+                    <div class="flex items-center gap-3">
+                        <span class="inline-flex items-center justify-center w-14 h-8 border-2 border-gray-800 font-semibold">{{ $value ?? '' }}</span>
+                        <span>{{ $label }}</span>
+                    </div>
+                @endforeach
+                <div class="text-[10px] text-gray-500">Approved leave in {{ $balance['year'] }}.</div>
+            </div>
+        </div>
+
+        @if ($leave->attachments)
+            <div class="print:hidden text-xs flex flex-wrap gap-2">
+                <span class="text-gray-500">Attached documents:</span>
+                @foreach ($leave->attachments as $i => $file)
+                    <a href="{{ route('leaves.proof', [$leave, $i]) }}" target="_blank" rel="noopener" class="text-indigo-700 underline">{{ $file['name'] }}</a>
+                @endforeach
+            </div>
+        @endif
+    </main>
+
+    {{-- HR / Super Admin: decide and sign (the paper's HOD box). Never printed. --}}
+    @if ($canDecide || $canCancel)
+        <div class="print:hidden max-w-3xl mx-auto px-4 pb-10 space-y-3">
+            <x-flash />
+            @if ($canDecide)
+                <form method="POST" action="{{ route('admin.leaves.transition', [$leave, 'approve']) }}" class="bg-white shadow rounded-xl p-5 space-y-3 text-sm" data-testid="leave-decision">
+                    @csrf
+                    <h2 class="font-semibold">Approve or reject</h2>
+                    <input name="reason" placeholder="Note to the employee (optional to approve, required to reject)" class="w-full rounded-lg border-gray-300 text-sm" aria-label="Decision note">
+                    <x-signature-pad name="signature" label="Approver signature" />
+                    <div class="flex flex-wrap gap-2">
+                        <button class="px-4 py-2 rounded-lg bg-green-600 text-white">Approve and sign</button>
+                        <button formaction="{{ route('admin.leaves.transition', [$leave, 'reject']) }}" data-confirm="Reject this leave?"
+                            class="px-4 py-2 rounded-lg bg-red-600 text-white">Not approved, sign</button>
+                    </div>
+                </form>
+            @endif
+            @if ($canCancel)
+                <form method="POST" action="{{ route('admin.leaves.transition', [$leave, 'cancel']) }}" class="flex flex-wrap gap-2 text-sm"
+                    data-confirm="Cancel this leave?">
+                    @csrf
+                    <input name="reason" required placeholder="Reason to cancel" class="flex-1 rounded-lg border-gray-300 text-sm" aria-label="Reason to cancel">
+                    <button class="px-4 py-2 rounded-lg bg-gray-600 text-white">Cancel leave</button>
+                </form>
+            @endif
+        </div>
+    @endif
+</body>
+</html>

@@ -9,13 +9,8 @@
     @php($field = 'rounded-lg border-gray-300 text-sm')
 
     <div class="py-6">
-        <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 space-y-4">
-            @if (session('status'))
-                <div class="bg-green-100 text-green-800 rounded-lg p-3 text-sm">{{ session('status') }}</div>
-            @endif
-            @if ($errors->any())
-                <div class="bg-red-100 text-red-800 rounded-lg p-3 text-sm">{{ $errors->first() }}</div>
-            @endif
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-4">
+            <x-flash />
 
             <section class="bg-white shadow rounded-xl p-4 text-sm">
                 <h3 class="font-semibold mb-2">Next retention purge (dry run, nothing changed)</h3>
@@ -33,16 +28,16 @@
                     <article class="bg-white shadow rounded-xl p-4 text-sm space-y-2 {{ $r->isOverdue() ? 'border-l-4 border-red-500' : '' }}">
                         <div class="flex flex-wrap gap-3">
                             <span class="font-semibold">{{ $r->user->name }}</span><span>{{ ucfirst($r->type) }}</span>
-                            <span class="text-gray-500">sent {{ $r->created_at->format('d M Y') }}</span>
-                            <span class="{{ $r->isOverdue() ? 'text-red-700 font-semibold' : 'text-gray-500' }}">due {{ $r->due_date->format('d M Y') }}</span>
-                            <span class="ml-auto">{{ str_replace('_', ' ', $r->status) }} @if ($r->handler) by {{ $r->handler->name }} @endif</span>
+                            <span class="text-gray-500">sent {{ $r->created_at->uiDate() }}</span>
+                            <span class="{{ $r->isOverdue() ? 'text-red-700 font-semibold' : 'text-gray-500' }}">due {{ $r->due_date->uiDate() }}</span>
+                            <span class="ml-auto"><x-status-badge :status="$r->status" /> @if ($r->handler) by {{ $r->handler->name }} @endif</span>
                         </div>
                         <div class="text-gray-700">"{{ $r->details }}"</div>
                         <form method="POST" action="{{ route('admin.privacy.requests.respond', $r) }}" class="flex flex-wrap gap-2">
                             @csrf
                             <select name="status" class="{{ $field }}" aria-label="Status">
                                 @foreach (\App\Models\PrivacyRequest::STATUSES as $s)
-                                    <option value="{{ $s }}" @selected($r->status === $s)>{{ str_replace('_', ' ', $s) }}</option>
+                                    <option value="{{ $s }}" @selected($r->status === $s)>{{ \App\Support\Status::label($s) }}</option>
                                 @endforeach
                             </select>
                             <input name="response" value="{{ $r->response }}" required placeholder="Reply to the employee (required)" class="{{ $field }} flex-1" aria-label="Reply">
@@ -72,7 +67,7 @@
                 </form>
 
                 @can('view-face-data')
-                    <form method="POST" action="{{ route('admin.privacy.biometrics.erase') }}" class="bg-white shadow rounded-xl p-4 text-sm space-y-2">
+                    <form method="POST" action="{{ route('admin.privacy.biometrics.erase') }}" data-confirm="Delete all face data of this employee now? This cannot be undone." class="bg-white shadow rounded-xl p-4 text-sm space-y-2">
                         @csrf
                         <h3 class="font-semibold">Delete face data now</h3>
                         <p class="text-gray-500 text-xs">Deletes face template, registration photo and all selfies of the employee. Attendance records stay.</p>
@@ -84,7 +79,7 @@
                         <button class="px-3 py-2 rounded-lg bg-red-600 text-white">Delete face data</button>
                         <div class="pt-2 font-medium">Scheduled leaver deletions</div>
                         @forelse ($pendingDeletion as $u)
-                            <div class="text-xs">{{ $u->name }}: {{ $u->biometric_delete_after->format('d M Y') }}{{ $u->legal_hold ? ' (on legal hold, waiting)' : '' }}</div>
+                            <div class="text-xs">{{ $u->name }}: {{ $u->biometric_delete_after->uiDate() }}{{ $u->legal_hold ? ' (on legal hold, waiting)' : '' }}</div>
                         @empty
                             <div class="text-xs text-gray-500">None.</div>
                         @endforelse

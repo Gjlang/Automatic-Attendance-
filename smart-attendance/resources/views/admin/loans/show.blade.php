@@ -7,7 +7,7 @@
     </x-slot>
 
     <div class="py-4 sm:py-6">
-        <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 space-y-4">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-4">
             <x-flash />
             @include('admin.loans.partials.request-summary')
 
@@ -18,7 +18,7 @@
                         <button class="btn-success">Approve</button>
                     </form>
                     <form method="POST" action="{{ route('admin.loan-requests.reject', $req) }}" class="flex-1 min-w-64 space-y-2"
-                          onsubmit="return confirm('Do not approve this request?')">
+                          data-confirm="Do not approve this request?">
                         @csrf
                         <label for="reason" class="block text-gray-800">Reason (optional, shown to the borrower)</label>
                         <textarea id="reason" name="reason" rows="2" maxlength="500" class="field">{{ old('reason') }}</textarea>

@@ -81,6 +81,11 @@ return [
         'notify_emails' => '',
         // ... and for Emergency leave also these.
         'emergency_notify_emails' => 'chang@bluedale.com.my, lyndon@bluedale.com.my',
+        // The paper leave form (Updated: Jan-2021): its header and the companies an applicant ticks.
+        'group_name' => 'Bluedale Group of Companies',
+        'companies' => ['Bluedale Integrated (M) Sdn Bhd', 'Bluedale Media (M) Sdn Bhd', 'Bluedale Publishing (M) Sdn Bhd'],
+        // "Dates qualified are based on 7 days notice": annual leave asked for later is flagged (not blocked) for HR.
+        'notice_days' => 7,
     ],
 
     // POST /attendance limits. Per IP is higher because a whole office can share one Wi-Fi address.

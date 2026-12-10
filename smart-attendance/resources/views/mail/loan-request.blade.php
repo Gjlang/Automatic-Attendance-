@@ -7,7 +7,7 @@
 **Request #{{ $request?->id }}**<br>
 Borrower: **{{ $first?->user?->name }}**@if ($first?->user?->department) ({{ $first->user->department->name }})@endif<br>
 @if ($first)
-Dates: {{ $first->date_out->format('D d M Y') }} to {{ $first->expected_return->format('D d M Y') }}<br>
+Dates: {{ $first->date_out->uiDay() }} to {{ $first->expected_return->uiDay() }}<br>
 @endif
 Quantity: {{ $loans->count() }} item(s)<br>
 @foreach ($loans as $loan)
@@ -20,7 +20,7 @@ Quantity: {{ $loans->count() }} item(s)<br>
 Approve or reject (no login needed)
 </x-mail::button>
 
-This button is personal to you and works once, until {{ now()->addDays(max(1, (int) \App\Models\Setting::get('loan_review_link_days')))->format('d M Y') }}. Please do not forward this email.
+This button is personal to you and works once, until {{ now()->addDays(max(1, (int) \App\Models\Setting::get('loan_review_link_days')))->uiDate() }}. Please do not forward this email.
 
 Or [review in the app]({{ $url }}) (login needed).
 @else

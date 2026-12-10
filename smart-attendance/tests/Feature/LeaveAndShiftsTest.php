@@ -45,10 +45,14 @@ class LeaveAndShiftsTest extends TestCase
         return User::factory()->create()->assignRole('Employee');
     }
 
+    /** A real 1x1 PNG, as the signature pad sends it. */
+    public const SIGNATURE = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
+
     private function ask(User $user, array $data = [])
     {
         return $this->actingAs($user)->post('/my-leave', $data + [
             'type' => 'annual', 'start_date' => '2026-12-10', 'end_date' => '2026-12-11', 'note' => 'Family trip',
+            'company' => 'Bluedale Integrated (M) Sdn Bhd', 'signature' => self::SIGNATURE,
             'proofs' => [\Illuminate\Http\UploadedFile::fake()->image('proof.jpg')], // proof is required since R11
         ]);
     }
@@ -171,7 +175,7 @@ class LeaveAndShiftsTest extends TestCase
         $this->ask($user, ['start_date' => '2026-12-02', 'end_date' => '2026-12-02']);
         $leave = Leave::sole();
 
-        $this->actingAs($this->hr)->post("/admin/leaves/{$leave->id}/approve", ['reason' => 'OK'])->assertSessionHasNoErrors();
+        $this->actingAs($this->hr)->post("/admin/leaves/{$leave->id}/approve", ['reason' => 'OK', 'signature' => self::SIGNATURE])->assertSessionHasNoErrors();
         $this->assertSame($this->hr->id, (int) $leave->fresh()->approved_by);
 
         Carbon::setTestNow('2026-12-02 23:59:00');

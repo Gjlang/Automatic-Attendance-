@@ -12,7 +12,7 @@
 **{{ $leave->user->name }}** ({{ $leave->user->employee_id }})<br>
 @endif
 Type: {{ $type }}<br>
-{{ $leave->start_date->format('d M Y') }} to {{ $leave->end_date->format('d M Y') }} ({{ $leave->start_date->diffInDays($leave->end_date) + 1 }} day(s))
+{{ $leave->start_date->uiDate() }} to {{ $leave->end_date->uiDate() }} ({{ $leave->start_date->diffInDays($leave->end_date) + 1 }} day(s))
 @if ($showEmployee && $leave->note)
 <br>Reason: {{ $leave->note }}
 @endif

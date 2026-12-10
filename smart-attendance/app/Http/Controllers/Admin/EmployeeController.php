@@ -27,20 +27,75 @@ class EmployeeController extends Controller
     {
         $this->allow($request);
 
-        $employees = User::with(['department', 'roles'])
-            ->whereNull('archived_at')
-            ->when($request->query('q'), function ($query, $q) {
-                $query->where(function ($w) use ($q) {
-                    $w->where('name', 'like', "%{$q}%")
-                        ->orWhere('email', 'like', "%{$q}%")
-                        ->orWhere('employee_id', 'like', "%{$q}%");
-                });
-            })
-            ->orderBy('name')
-            ->paginate(20)
-            ->withQueryString();
+        $employees = $this->filtered($request)->paginate(20)->withQueryString();
 
-        return view('admin.employees.index', compact('employees'));
+        return view('admin.employees.index', [
+            'employees' => $employees,
+            'departments' => Department::orderBy('name')->get(['id', 'name']),
+            'roles' => Role::orderBy('name')->pluck('name'),
+        ]);
+    }
+
+    /** The list as CSV, with the same filters and order as the page. */
+    public function export(Request $request)
+    {
+        $this->allow($request);
+        $rows = $this->filtered($request)->get();
+        ActivityLogger::access('employees', null, 'exported');
+        // A cell starting with = + - @ would run as a formula in Excel: prefix it.
+        $cell = fn ($v) => preg_match('/^[=+\-@\t\r]/', (string) $v) ? "'".$v : (string) $v;
+
+        return response()->streamDownload(function () use ($rows, $cell) {
+            $out = fopen('php://output', 'w');
+            fputcsv($out, ['Employee ID', 'Name', 'Email', 'Department', 'Position', 'Role', 'Status']);
+            foreach ($rows as $u) {
+                fputcsv($out, array_map($cell, [$u->employee_id, $u->name, $u->email, $u->department?->name, $u->position,
+                    $u->roles->pluck('name')->join(', '), $u->status]));
+            }
+            fclose($out);
+        }, 'employees-'.now()->format('Y-m-d').'.csv', ['Content-Type' => 'text/csv']);
+    }
+
+    /** Deactivate / reactivate from the list (same audit and face-data timer as the edit form). */
+    public function setStatus(Request $request, User $employee)
+    {
+        $this->allow($request);
+        $this->guardSuperAdmin($request, $employee);
+        abort_if($employee->is($request->user()), 403, 'You cannot deactivate your own account.');
+        $data = $request->validate(['status' => ['required', 'in:active,inactive'], 'reason' => ['required', 'string', 'min:3', 'max:500']]);
+
+        $old = $employee->status;
+        $employee->update(['status' => $data['status']]);
+        ActivityLogger::audit('employee.updated', $employee, ['status' => $old], ['status' => $data['status']], $data['reason']);
+
+        return back()->with('status', $employee->name.($data['status'] === 'active' ? ' was reactivated.' : ' was deactivated.'));
+    }
+
+    private function filtered(Request $request): \Illuminate\Database\Eloquent\Builder
+    {
+        $f = $request->validate([
+            'q' => ['nullable', 'string', 'max:100'],
+            'department_id' => ['nullable', 'integer'],
+            'role' => ['nullable', Rule::in(Role::pluck('name')->all())],
+            'status' => ['nullable', 'in:active,inactive'],
+            'sort' => ['nullable', 'in:name,employee_id,department'],
+            'dir' => ['nullable', 'in:asc,desc'],
+        ]);
+        $dir = $f['dir'] ?? 'asc';
+
+        return User::with(['department', 'roles'])
+            ->whereNull('archived_at')
+            ->when($f['q'] ?? null, function ($query, $q) {
+                $like = '%'.addcslashes($q, '%_\\').'%';
+                $query->where(fn ($w) => $w->where('name', 'like', $like)->orWhere('email', 'like', $like)->orWhere('employee_id', 'like', $like));
+            })
+            ->when($f['department_id'] ?? null, fn ($q, $d) => $q->where('department_id', $d))
+            ->when($f['role'] ?? null, fn ($q, $r) => $q->role($r))
+            ->when($f['status'] ?? null, fn ($q, $s) => $q->where('status', $s))
+            ->when(($f['sort'] ?? 'name') === 'department',
+                fn ($q) => $q->orderBy(Department::select('name')->whereColumn('departments.id', 'users.department_id'), $dir),
+                fn ($q) => $q->orderBy($f['sort'] ?? 'name', $dir))
+            ->orderBy('name');
     }
 
     public function create(Request $request)
@@ -90,7 +145,7 @@ class EmployeeController extends Controller
 
         $data = $request->validate($this->rules($request, $employee));
 
-        $old = $employee->only(['name', 'email', 'employee_id', 'department_id', 'work_schedule_id', 'position', 'status']);
+        $old = $employee->only(['name', 'email', 'employee_id', 'department_id', 'work_schedule_id', 'position', 'status', 'annual_leave_days']);
         $old['role'] = $employee->roles->pluck('name')->first();
 
         $fill = collect($data)->except(['role', 'password', 'reason', 'face_photo', 'face_descriptor', 'face_count', 'face_score'])->all();
@@ -128,6 +183,7 @@ class EmployeeController extends Controller
             'department_id' => ['nullable', 'exists:departments,id'],
             'work_schedule_id' => ['nullable', 'exists:work_schedules,id'],
             'position' => ['nullable', 'string', 'max:255'],
+            'annual_leave_days' => ['nullable', 'integer', 'between:0,365'],
             'status' => ['required', 'in:active,inactive'],
             'role' => ['required', Rule::in($roles)],
             'password' => [$employee ? 'nullable' : 'required', \Illuminate\Validation\Rules\Password::defaults()],

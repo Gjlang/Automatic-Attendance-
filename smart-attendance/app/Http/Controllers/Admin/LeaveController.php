@@ -16,21 +16,7 @@ class LeaveController extends Controller
     {
         $this->allow($request);
 
-        $f = $request->validate([
-            'status' => ['nullable', Rule::in(Leave::STATUSES)],
-            'user_id' => ['nullable', 'integer'],
-            'month' => ['nullable', 'date_format:Y-m'],
-            'q' => ['nullable', 'string', 'max:100'],
-        ]);
-        $month = ! empty($f['month']) ? \Illuminate\Support\Carbon::createFromFormat('!Y-m', $f['month']) : null;
-
-        $leaves = Leave::with(['user', 'approver'])
-            ->when($f['status'] ?? null, fn ($q, $s) => $q->where('status', $s))
-            ->when($f['user_id'] ?? null, fn ($q, $id) => $q->where('user_id', $id))
-            // Leave that touches the month (starts before its end and ends after its start).
-            ->when($month, fn ($q) => $q->whereDate('start_date', '<=', $month->copy()->endOfMonth())->whereDate('end_date', '>=', $month))
-            ->when($f['q'] ?? null, fn ($q, $term) => $q->whereHas('user', fn ($u) => $u
-                ->where('name', 'like', "%{$term}%")->orWhere('employee_id', 'like', "%{$term}%")))
+        $leaves = $this->filtered($request)
             ->orderByRaw("case when status = 'pending' then 0 else 1 end") // waiting ones first
             ->latest('start_date')
             ->paginate(25)
@@ -40,11 +26,80 @@ class LeaveController extends Controller
             'leaves' => $leaves,
             'pending' => Leave::where('status', 'pending')->count(),
             'employees' => User::active()->orderBy('name')->get(['id', 'name', 'employee_id']),
+            // Filter list: everyone with a leave record, including people who have since left.
+            'people' => User::whereIn('id', Leave::select('user_id'))->orderBy('name')->get(['id', 'name', 'employee_id']),
             'actions' => LeaveService::TRANSITIONS,
             'typeChoices' => LeaveType::choices(),
             'typeLabels' => LeaveType::labels(),
             'leaveTypes' => LeaveType::orderBy('name')->get(),
         ]);
+    }
+
+    /** The list's filters as a CSV (same rows, all pages). */
+    public function export(Request $request)
+    {
+        $this->allow($request);
+        $rows = $this->filtered($request)->with('keyHolder')->latest('start_date')->get();
+        $labels = LeaveType::labels();
+        \App\Services\ActivityLogger::access('leaves', null, 'exported');
+        // A cell starting with = + - @ would run as a formula in Excel: prefix it.
+        $cell = fn ($v) => preg_match('/^[=+\-@\t\r]/', (string) $v) ? "'".$v : (string) $v;
+
+        return response()->streamDownload(function () use ($rows, $labels, $cell) {
+            $out = fopen('php://output', 'w');
+            fputcsv($out, ['Employee ID', 'Name', 'Company', 'Type', 'From', 'To', 'Days', 'Status', 'Reason', 'Key holder', 'Decided by', 'Decided at', 'Decision note']);
+            foreach ($rows as $l) {
+                fputcsv($out, array_map($cell, [$l->user?->employee_id, $l->user?->name, $l->company, $labels[$l->type] ?? $l->type,
+                    $l->start_date->toDateString(), $l->end_date->toDateString(), $l->days, $l->status, $l->note, $l->keyHolder?->name,
+                    $l->approver?->name, $l->decided_at?->toDateTimeString(), $l->decision_reason]));
+            }
+            fclose($out);
+        }, 'leave-'.now()->format('Y-m-d').'.csv', ['Content-Type' => 'text/csv']);
+    }
+
+    /** Who is off each day of a month: approved and pending leave (pending shown lighter). */
+    public function calendar(Request $request)
+    {
+        $this->allow($request);
+        $f = $request->validate(['month' => ['nullable', 'date_format:Y-m']]);
+        $month = \Illuminate\Support\Carbon::createFromFormat('!Y-m', $f['month'] ?? now()->format('Y-m'));
+        $end = $month->copy()->endOfMonth();
+        $leaves = Leave::with('user')->whereIn('status', ['approved', 'pending'])
+            ->whereDate('start_date', '<=', $end)->whereDate('end_date', '>=', $month)->orderBy('start_date')->get();
+
+        $days = [];
+        for ($d = $month->copy(); $d->lte($end); $d->addDay()) {
+            $days[$d->toDateString()] = $leaves->filter(fn ($l) => $l->start_date->lte($d) && $l->end_date->gte($d))->values();
+        }
+
+        return view('admin.leave-calendar', [
+            'month' => $month,
+            'days' => $days,
+            'typeLabels' => LeaveType::labels(),
+            'holidays' => \App\Models\Holiday::whereBetween('date', [$month->toDateString(), $end->toDateString().' 23:59:59'])
+                ->get()->keyBy(fn ($h) => $h->date->toDateString()),
+        ]);
+    }
+
+    private function filtered(Request $request): \Illuminate\Database\Eloquent\Builder
+    {
+        $f = $request->validate([
+            'status' => ['nullable', Rule::in(Leave::STATUSES)],
+            'type' => ['nullable', 'string', 'max:50'],
+            'user_id' => ['nullable', 'integer'],
+            'month' => ['nullable', 'date_format:Y-m'],
+            'q' => ['nullable', 'string', 'max:100'],
+        ]);
+        $month = ! empty($f['month']) ? \Illuminate\Support\Carbon::createFromFormat('!Y-m', $f['month']) : null;
+
+        return Leave::with(['user', 'approver'])
+            ->when($f['status'] ?? null, fn ($q, $s) => $q->where('status', $s))
+            ->when($f['type'] ?? null, fn ($q, $t) => $q->where('type', $t))
+            ->when($f['user_id'] ?? null, fn ($q, $id) => $q->where('user_id', $id))
+            // Leave that touches the month (starts before its end and ends after its start).
+            ->when($month, fn ($q) => $q->whereDate('start_date', '<=', $month->copy()->endOfMonth())->whereDate('end_date', '>=', $month))
+            ->when($f['q'] ?? null, fn ($q, $term) => $q->whereHas('user', fn ($u) => $u
+                ->where('name', 'like', "%{$term}%")->orWhere('employee_id', 'like', "%{$term}%")));
     }
 
     public function store(Request $request, LeaveService $service)
@@ -71,9 +126,12 @@ class LeaveController extends Controller
         abort_unless(array_key_exists($action, LeaveService::TRANSITIONS), 404);
 
         // Approve: reason optional. Reject / cancel: a reason is required (it goes to the employee and the audit log).
-        $request->validate(['reason' => [$action === 'approve' ? 'nullable' : 'required', 'string', 'max:500']],
-            ['reason.required' => 'Please give a reason to '.$action.' this leave.']);
-        $service->transition($leave, $action, $request->input('reason'), $request->user());
+        $request->validate([
+            'reason' => [$action === 'approve' ? 'nullable' : 'required', 'string', 'max:500'],
+            // The approver's drawn signature (required by the service for signed forms); checked again when saved.
+            'signature' => ['nullable', 'string', 'starts_with:data:image/png;base64', 'max:'.(int) (LeaveService::SIGNATURE_MAX_BYTES * 1.4)],
+        ], ['reason.required' => 'Please give a reason to '.$action.' this leave.']);
+        $service->transition($leave, $action, $request->input('reason'), $request->user(), $request->input('signature'));
 
         return back()->with('status', 'Leave updated.');
     }

@@ -4,7 +4,7 @@
     </x-slot>
 
     <div class="py-6">
-        <div class="max-w-2xl mx-auto sm:px-6 lg:px-8 space-y-4">
+        <div class="max-w-3xl mx-auto sm:px-6 lg:px-8 space-y-4">
             <div class="bg-white shadow rounded-xl p-6 space-y-3 text-sm">
                 <p>First line must be a header. Columns:</p>
                 <code class="block bg-gray-100 rounded p-2">{{ implode(',', $columns) }}</code>

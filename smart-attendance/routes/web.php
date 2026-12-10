@@ -30,7 +30,9 @@ use App\Http\Controllers\EmailDecisionController;
 use App\Http\Controllers\HealthController;
 use App\Http\Controllers\LoanController;
 use App\Http\Controllers\MyLeaveController;
+use App\Http\Controllers\LeaveFormController;
 use App\Http\Controllers\LeaveProofController;
+use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\PrivacyController;
 use App\Http\Controllers\ProfileController;
 use Illuminate\Support\Facades\Route;
@@ -80,13 +82,19 @@ Route::middleware('auth')->group(function () {
     Route::get('/corrections', [CorrectionController::class, 'index'])->name('corrections.index');
     Route::post('/corrections', [CorrectionController::class, 'store'])->middleware('throttle:10,1')->name('corrections.store');
     Route::get('/my-leave', [MyLeaveController::class, 'index'])->name('leaves.mine');
+    Route::get('/my-leave/preview', [MyLeaveController::class, 'preview'])->middleware('throttle:60,1')->name('leaves.preview');
     Route::post('/my-leave', [MyLeaveController::class, 'store'])->middleware('throttle:10,1')->name('leaves.store');
     Route::post('/my-leave/{leave}/cancel', [MyLeaveController::class, 'cancel'])->middleware('throttle:10,1')->name('leaves.cancel');
     // Proof files: owner, HR Admin or Super Admin only (LeaveProofController); private disk, no public URL.
     Route::get('/leave-proofs/{leave}/{index}', [LeaveProofController::class, 'show'])->whereNumber('index')->middleware('throttle:60,1')->name('leaves.proof');
+    // The signed leave form (printable) and its signature images: same rule as proofs (owner or HR / Super Admin).
+    Route::get('/leaves/{leave}/form', [LeaveFormController::class, 'show'])->name('leaves.form');
+    Route::get('/leaves/{leave}/signature/{who}', [LeaveFormController::class, 'signature'])
+        ->whereIn('who', ['applicant', 'approver'])->middleware('throttle:60,1')->name('leaves.signature');
     Route::get('/attendance/attempts/{attempt}/status', [AttendanceController::class, 'attemptStatus'])
         ->middleware('throttle:60,1')->name('attendance.attempt-status');
 
+    Route::get('/notifications', [NotificationController::class, 'index'])->name('notifications.index');
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
 
@@ -131,7 +139,9 @@ Route::middleware('auth')->group(function () {
         Route::post('employees/import', [EmployeeImportController::class, 'store'])->name('employees.import.store');
         // No destroy: employees are deactivated or archived (Super Admin, archived_at), never deleted.
         Route::get('employees/archived', [EmployeeController::class, 'archived'])->name('employees.archived');
+        Route::get('employees/export', [EmployeeController::class, 'export'])->middleware('throttle:20,1')->name('employees.export');
         Route::resource('employees', EmployeeController::class)->except(['show', 'destroy']);
+        Route::post('employees/{employee}/status', [EmployeeController::class, 'setStatus'])->name('employees.status');
         Route::get('employees/{employee}/archive', [EmployeeController::class, 'confirmArchive'])->name('employees.archive');
         Route::post('employees/{employee}/archive', [EmployeeController::class, 'archive'])->name('employees.archive.store');
         Route::post('employees/{employee}/restore', [EmployeeController::class, 'restore'])->name('employees.restore');
@@ -157,6 +167,8 @@ Route::middleware('auth')->group(function () {
         Route::delete('holidays/{holiday}', [HolidayController::class, 'destroy'])->name('holidays.destroy');
 
         Route::get('leaves', [LeaveController::class, 'index'])->name('leaves.index');
+        Route::get('leaves/export', [LeaveController::class, 'export'])->middleware('throttle:10,1')->name('leaves.export');
+        Route::get('leaves/calendar', [LeaveController::class, 'calendar'])->name('leaves.calendar');
         Route::post('leaves', [LeaveController::class, 'store'])->name('leaves.store');
         Route::post('leaves/{leave}/{action}', [LeaveController::class, 'transition'])
             ->whereIn('action', ['approve', 'reject', 'cancel'])->name('leaves.transition');

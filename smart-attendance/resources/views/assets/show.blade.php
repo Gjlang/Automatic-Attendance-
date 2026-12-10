@@ -12,7 +12,7 @@
     </x-slot>
 
     <div class="py-6">
-        <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 space-y-4">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-4">
             <div class="bg-white shadow rounded-xl p-4 grid sm:grid-cols-4 gap-3 text-sm">
                 <div><div class="text-gray-500">Status</div><x-asset-status :status="$asset->status()" /></div>
                 <div><div class="text-gray-500">Category</div>{{ $asset->category->name }}</div>

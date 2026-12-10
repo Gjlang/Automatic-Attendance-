@@ -12,7 +12,7 @@
     @endphp
 
     <div class="py-6">
-        <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 space-y-4">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-4">
             <div class="grid md:grid-cols-3 gap-4">
                 <section class="bg-white shadow rounded-xl p-4 text-sm space-y-1">
                     <h3 class="font-semibold mb-1">Employee</h3>
@@ -22,7 +22,7 @@
                     <div>Schedule today: {{ $schedule ? $schedule->name.' ('.substr($schedule->start_time, 0, 5).'-'.substr($schedule->end_time, 0, 5).')' : '-' }}</div>
                     <div class="pt-2 font-medium">Trusted devices</div>
                     @forelse ($devices as $d)
-                        <div class="text-xs {{ $d->revoked_at ? 'line-through text-gray-400' : '' }}">{{ \Illuminate\Support\Str::limit($d->label, 60) }} &middot; last {{ $d->last_seen_at?->format('d M H:i') }}</div>
+                        <div class="text-xs {{ $d->revoked_at ? 'line-through text-gray-400' : '' }}">{{ \Illuminate\Support\Str::limit($d->label, 60) }} &middot; last {{ $d->last_seen_at?->uiDateTime() }}</div>
                     @empty
                         <div class="text-xs text-gray-500">None</div>
                     @endforelse
@@ -44,7 +44,11 @@
                 <section class="bg-white shadow rounded-xl p-4 text-sm">
                     <h3 class="font-semibold mb-2">Leave and absences</h3>
                     @forelse ($leaves as $l)
-                        <div>{{ ucfirst($l->type) }} {{ $l->start_date->format('d M') }}&ndash;{{ $l->end_date->format('d M Y') }} &middot; {{ $l->status }}</div>
+                        <div class="flex flex-wrap items-center gap-2 py-0.5">
+                            <a href="{{ route('leaves.form', $l) }}" class="text-indigo-700 underline">{{ \App\Models\LeaveType::labels()[$l->type] ?? ucfirst($l->type) }}</a>
+                            <span>{{ $l->start_date->format('d M') }}&ndash;{{ $l->end_date->uiDate() }}</span>
+                            <x-status-badge :status="$l->status" />
+                        </div>
                     @empty
                         <div class="text-gray-500">No leave records.</div>
                     @endforelse
@@ -68,7 +72,7 @@
                                 @forelse ($daily as $d)
                                     <tr class="{{ $d->day_status === 'late' ? 'bg-red-50 text-red-900' : '' }}"><td class="py-1">@can('correct-attendance')<a href="{{ route('admin.days.show', $d) }}" class="text-indigo-600">{{ $d->work_date->format('D d M') }}</a>@else{{ $d->work_date->format('D d M') }}@endcan</td><td>{{ $d->checkIn?->server_time?->format('H:i') ?? '–' }}</td>
                                         <td>{{ $d->checkOut?->server_time?->format('H:i') ?? '–' }}</td><td>{{ $d->total_minutes !== null ? $hm($d->total_minutes) : '' }}</td>
-                                        <td>{{ str_replace('_', ' ', $d->day_status ?? $d->status) }}</td></tr>
+                                        <td><x-status-badge :status="$d->day_status ?? $d->status" /></td></tr>
                                 @empty
                                     <tr><td colspan="5" class="py-2 text-gray-500">No attendance in the last 30 days.</td></tr>
                                 @endforelse
@@ -105,7 +109,7 @@
                                         $photo = $a->faceVerifications->first(fn ($f) => $photoUrls->has($f->id));
                                     @endphp
                                     <tr>
-                                        <td class="py-1 whitespace-nowrap">{{ $a->server_time->format('d M H:i') }}</td>
+                                        <td class="py-1 whitespace-nowrap">{{ $a->server_time->uiDateTime() }}</td>
                                         <td>{{ $a->type }}</td>
                                         <td>{{ $a->final_result }}</td>
                                         <td class="text-xs">{{ $best ? number_format($best->latitude, 6).', '.number_format($best->longitude, 6) : '–' }}</td>

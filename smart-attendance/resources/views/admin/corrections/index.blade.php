@@ -6,13 +6,8 @@
     @php($field = 'rounded-lg border-gray-300 text-sm')
 
     <div class="py-6">
-        <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 space-y-4">
-            @if (session('status'))
-                <div class="bg-green-100 text-green-800 rounded-lg p-3 text-sm">{{ session('status') }}</div>
-            @endif
-            @if ($errors->any())
-                <div class="bg-red-100 text-red-800 rounded-lg p-3 text-sm">{{ $errors->first() }}</div>
-            @endif
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-4">
+            <x-flash />
 
             <h3 class="font-semibold">Waiting requests ({{ $pending->total() }})</h3>
             @forelse ($pending as $c)
@@ -20,11 +15,11 @@
                     <div class="flex flex-wrap gap-3 items-center">
                         <span class="font-semibold">{{ $c->user->name }}</span>
                         <span class="text-gray-500">{{ $c->user->department?->name }}</span>
-                        <span>{{ $c->work_date->format('D d M Y') }}:
+                        <span>{{ $c->work_date->uiDay() }}:
                             @if ($c->isAppeal())
                                 <span class="px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800 text-xs">Appeal</span>
                                 accept the {{ $c->record?->type === 'out' ? 'check-out' : 'check-in' }} at <strong>{{ $c->record?->server_time?->format('H:i') }}</strong>
-                                ({{ str_replace('_', ' ', (string) $c->record?->attempt?->final_result) }})
+                                ({{ \App\Support\Status::label($c->record?->attempt?->final_result) }})
                             @endif
                             @isset($c->requested_change['check_in']) in <strong>{{ $c->requested_change['check_in'] }}</strong> @endisset
                             @isset($c->requested_change['check_out']) out <strong>{{ $c->requested_change['check_out'] }}</strong> @endisset

@@ -7,7 +7,7 @@
     </x-slot>
 
     <div class="py-6">
-        <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 space-y-4">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-4">
             <p class="text-sm text-gray-600">All logs are read-only. Exports never contain face templates or photos (only photo reference IDs); passwords, tokens and nonces are masked.</p>
 
             <div class="grid sm:grid-cols-2 gap-3">

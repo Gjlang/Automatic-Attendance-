@@ -7,10 +7,8 @@
     </x-slot>
 
     <div class="py-6">
-        <div class="max-w-6xl mx-auto sm:px-6 lg:px-8 space-y-4">
-            @if (session('status'))
-                <div class="bg-green-100 text-green-800 rounded-lg p-3 text-sm">{{ session('status') }}</div>
-            @endif
+        <div class="max-w-7xl mx-auto sm:px-6 lg:px-8 space-y-4">
+            <x-flash />
 
             <div class="bg-white shadow rounded-xl overflow-x-auto">
                 <table class="min-w-full text-sm">
@@ -32,7 +30,7 @@
                                     <div class="text-gray-500">{{ $employee->email }}</div>
                                 </td>
                                 <td class="px-4 py-3">{{ $employee->department?->name ?? '-' }}</td>
-                                <td class="px-4 py-3">{{ $employee->archived_at->format('d M Y H:i') }}</td>
+                                <td class="px-4 py-3">{{ $employee->archived_at->uiDateTime() }}</td>
                                 <td class="px-4 py-3 text-right">
                                     <form method="POST" action="{{ route('admin.employees.restore', $employee) }}">
                                         @csrf

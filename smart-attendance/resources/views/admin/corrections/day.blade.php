@@ -1,21 +1,16 @@
 <x-app-layout>
     <x-slot name="header">
-        <h2 class="font-semibold text-xl text-gray-800 leading-tight">{{ $day->user->name }} &middot; {{ $day->work_date->format('D d M Y') }}</h2>
+        <h2 class="font-semibold text-xl text-gray-800 leading-tight">{{ $day->user->name }} &middot; {{ $day->work_date->uiDay() }}</h2>
     </x-slot>
 
     @php($field = 'rounded-lg border-gray-300 text-sm')
 
     <div class="py-6">
-        <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 space-y-4">
-            @if (session('status'))
-                <div class="bg-green-100 text-green-800 rounded-lg p-3 text-sm">{{ session('status') }}</div>
-            @endif
-            @if ($errors->any())
-                <div class="bg-red-100 text-red-800 rounded-lg p-3 text-sm">{{ $errors->first() }}</div>
-            @endif
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-4">
+            <x-flash />
 
             <section class="bg-white shadow rounded-xl p-4 text-sm">
-                <div>Status: <strong>{{ str_replace('_', ' ', $day->day_status) }}</strong> &middot; record {{ $day->status }}
+                <div>Status: <x-status-badge :status="$day->day_status" /> &middot; record {{ $day->status }}
                     &middot; in {{ $day->opened_at?->format('H:i') ?? '–' }} &middot; out {{ $day->closed_at?->format('H:i') ?? '–' }}
                     @if ($day->total_minutes !== null) &middot; {{ intdiv($day->total_minutes, 60) }}h {{ $day->total_minutes % 60 }}m @endif</div>
                 @if ($day->note) <div class="text-gray-600">Note: {{ $day->note }}</div> @endif
@@ -28,9 +23,9 @@
                     <tbody class="divide-y">
                         @foreach ($day->records->sortBy('id') as $r)
                             <tr class="{{ $r->superseded_at ? 'text-gray-400' : '' }}">
-                                <td class="py-1">{{ $r->type }}</td><td>{{ $r->server_time->format('d M H:i') }}</td><td>{{ $r->status }}</td>
+                                <td class="py-1">{{ $r->type }}</td><td>{{ $r->server_time->uiDateTime() }}</td><td>{{ $r->status }}</td>
                                 <td>{{ $r->original_status }}</td><td>{{ $r->source }}{{ $r->correction_request_id ? ' (#'.$r->correction_request_id.')' : '' }}</td>
-                                <td>{{ $r->review_decision }} {{ $r->reviewer?->name }}</td><td>{{ $r->superseded_at?->format('d M H:i') }}</td>
+                                <td>{{ $r->review_decision }} {{ $r->reviewer?->name }}</td><td>{{ $r->superseded_at?->uiDateTime() }}</td>
                             </tr>
                         @endforeach
                     </tbody>
@@ -53,7 +48,7 @@
                 <h3 class="font-semibold mb-2">Change history</h3>
                 @forelse ($history as $h)
                     <div class="py-2 border-b last:border-0">
-                        <div><strong>{{ $h->actor?->name ?? 'System' }}</strong> &middot; {{ $h->created_at->format('d M Y H:i') }} &middot; <span class="font-mono text-xs">{{ $h->action }}</span></div>
+                        <div><strong>{{ $h->actor?->name ?? 'System' }}</strong> &middot; {{ $h->created_at->uiDateTime() }} &middot; <span class="font-mono text-xs">{{ $h->action }}</span></div>
                         @if ($h->reason) <div class="text-gray-700">Why: {{ $h->reason }}</div> @endif
                         <div class="text-xs text-gray-500">Old: {{ json_encode($h->old_values) }} &rarr; New: {{ json_encode($h->new_values) }}</div>
                     </div>

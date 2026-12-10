@@ -8,12 +8,7 @@
 
     <div class="py-6">
         <div class="max-w-7xl mx-auto sm:px-6 lg:px-8 space-y-4 text-sm">
-            @if (session('status'))
-                <div class="bg-green-100 text-green-800 rounded-lg p-3" role="status">{{ session('status') }}</div>
-            @endif
-            @if ($errors->any())
-                <div class="bg-red-100 text-red-800 rounded-lg p-3" role="alert">{{ $errors->first() }}</div>
-            @endif
+            <x-flash />
 
             <div class="bg-white shadow rounded-xl p-4 flex flex-wrap items-end gap-3">
                 <form method="GET" class="flex items-end gap-2">
@@ -21,7 +16,7 @@
                         <span class="font-medium">Pay period</span>
                         <select name="period" class="{{ $field }}" onchange="this.form.submit()">
                             @foreach ($periods as [$ps, $pe])
-                                <option value="{{ $ps->toDateString() }}" @selected($ps->eq($start))>{{ $ps->format('d M Y') }} &ndash; {{ $pe->format('d M Y') }}</option>
+                                <option value="{{ $ps->toDateString() }}" @selected($ps->eq($start))>{{ $ps->uiDate() }} &ndash; {{ $pe->uiDate() }}</option>
                             @endforeach
                         </select>
                     </label>
@@ -35,12 +30,12 @@
                         <form method="POST" action="{{ route('admin.payroll.unlock') }}" class="flex gap-2 items-center">
                             @csrf
                             <input type="hidden" name="period" value="{{ $p }}">
-                            <span class="px-2 py-1 rounded-full bg-amber-100 text-amber-800">Locked {{ $lock->locked_at->format('d M Y H:i') }} by {{ $lock->locker?->name ?? 'unknown' }}</span>
+                            <span class="px-2 py-1 rounded-full bg-amber-100 text-amber-800">Locked {{ $lock->locked_at->uiDateTime() }} by {{ $lock->locker?->name ?? 'unknown' }}</span>
                             <input name="reason" placeholder="Reason to unlock (required)" class="{{ $field }}" required minlength="5" aria-label="Reason to unlock">
-                            <button class="px-3 py-2 bg-gray-700 text-white rounded-lg">Unlock</button>
+                            <button class="px-3 py-2 bg-gray-700 text-white rounded-lg" data-confirm="Unlock this pay period? Its numbers can change again until it is locked.">Unlock</button>
                         </form>
                     @else
-                        <form method="POST" action="{{ route('admin.payroll.lock') }}" onsubmit="return confirm('Lock this pay period? Exports will use the figures as of now.')">
+                        <form method="POST" action="{{ route('admin.payroll.lock') }}" data-confirm="Lock this pay period? Exports will use the figures as of now.">
                             @csrf
                             <input type="hidden" name="period" value="{{ $p }}">
                             <button class="px-4 py-2 bg-amber-600 text-white rounded-lg">Lock period</button>
@@ -89,9 +84,9 @@
                     <ul class="space-y-1 text-gray-600">
                         @foreach ($history as $h)
                             <li>
-                                Locked {{ $h->locked_at->format('d M Y H:i') }} by {{ $h->locker?->name ?? 'unknown' }}
+                                Locked {{ $h->locked_at->uiDateTime() }} by {{ $h->locker?->name ?? 'unknown' }}
                                 @if ($h->unlocked_at)
-                                    &middot; unlocked {{ $h->unlocked_at->format('d M Y H:i') }} by {{ $h->unlocker?->name ?? 'unknown' }}: {{ $h->unlock_reason }}
+                                    &middot; unlocked {{ $h->unlocked_at->uiDateTime() }} by {{ $h->unlocker?->name ?? 'unknown' }}: {{ $h->unlock_reason }}
                                 @endif
                             </li>
                         @endforeach

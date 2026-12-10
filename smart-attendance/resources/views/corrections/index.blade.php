@@ -9,10 +9,8 @@
     @endphp
 
     <div class="py-6">
-        <div class="max-w-xl mx-auto px-4 space-y-4">
-            @if (session('status'))
-                <div class="bg-green-100 text-green-800 rounded-lg p-3 text-sm" role="status">{{ session('status') }}</div>
-            @endif
+        <div class="max-w-3xl mx-auto px-4 space-y-4">
+            <x-flash :show-errors="false" />
 
             <form method="POST" action="{{ route('corrections.store') }}" enctype="multipart/form-data" class="bg-white shadow rounded-2xl p-5 space-y-3 text-sm">
                 @csrf
@@ -50,7 +48,7 @@
                 @forelse ($requests as $r)
                     <div class="p-4 space-y-1">
                         <div class="flex flex-wrap gap-2 items-center">
-                            <span class="font-medium">{{ $r->work_date->format('D d M Y') }}</span>
+                            <span class="font-medium">{{ $r->work_date->uiDay() }}</span>
                             <span class="text-gray-500">
                                 @if ($r->isAppeal()) appeal of {{ $r->record?->type === 'out' ? 'check-out' : 'check-in' }} {{ $r->record?->server_time?->format('H:i') }} @endif
                                 @isset($r->requested_change['check_in']) in {{ $r->requested_change['check_in'] }} @endisset

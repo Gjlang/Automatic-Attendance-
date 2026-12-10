@@ -12,9 +12,9 @@
                     {{-- One wrapper per cell: on phones the cell is a flex row (label | value). --}}
                     <td data-label="Asset"><span><span class="font-medium">{{ $loan->asset->code }}</span> · {{ $loan->asset->name }}</span></td>
                     <td data-label="Borrower">{{ $loan->user->name }}</td>
-                    <td data-label="Dates" class="whitespace-nowrap">{{ $loan->date_out->format('d M') }} – {{ $loan->expected_return->format('d M Y') }}</td>
+                    <td data-label="Dates" class="whitespace-nowrap">{{ $loan->date_out->format('d M') }} – {{ $loan->expected_return->uiDate() }}</td>
                     <td data-label="Returned" class="whitespace-nowrap"><span>
-                        {{ $loan->returned_on?->format('d M Y') ?? '—' }}
+                        {{ $loan->returned_on?->uiDate() ?? '—' }}
                         @if ($loan->isLate() || $loan->isOverdue())
                             <span class="text-red-800 font-medium">({{ $loan->daysLate() }}d late)</span>
                         @endif
@@ -29,7 +29,7 @@
                                 <button class="btn-primary">Mark returned</button>
                             </form>
                         @elseif ($loan->canCancel())
-                            <form method="POST" action="{{ route('loans.cancel', $loan) }}" class="inline" onsubmit="return confirm('Cancel this booking?')">
+                            <form method="POST" action="{{ route('loans.cancel', $loan) }}" class="inline" data-confirm="Cancel this booking?">
                                 @csrf
                                 <button class="btn-ghost-danger">Cancel</button>
                             </form>

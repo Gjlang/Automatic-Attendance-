@@ -7,7 +7,7 @@
     </x-slot>
 
     <div class="py-6">
-        <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 space-y-4">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-4">
             <x-flash />
 
             <div class="bg-white shadow rounded-xl">
@@ -23,7 +23,7 @@
                                     <button type="button" @click="open = !open" class="px-3 py-1.5 bg-gray-800 text-white rounded-lg">Return</button>
                                 @endif
                                 @if ($loan->canCancel())
-                                    <form method="POST" action="{{ route('loans.cancel', $loan) }}" onsubmit="return confirm('Cancel this booking?')">
+                                    <form method="POST" action="{{ route('loans.cancel', $loan) }}" data-confirm="Cancel this booking?">
                                         @csrf
                                         <button class="px-3 py-1.5 border border-red-300 text-red-700 rounded-lg">Cancel</button>
                                     </form>
@@ -55,7 +55,7 @@
                             <span class="flex-1">{{ $loan->asset->code }} · {{ $loan->asset->name }}</span>
                             <span class="text-gray-500">{{ $loan->period() }}</span>
                             @if ($loan->returned_on)
-                                <span class="text-gray-500">Returned {{ $loan->returned_on->format('d M Y') }}@if ($loan->isLate()) ({{ $loan->daysLate() }} day(s) late)@endif</span>
+                                <span class="text-gray-500">Returned {{ $loan->returned_on->uiDate() }}@if ($loan->isLate()) ({{ $loan->daysLate() }} day(s) late)@endif</span>
                             @endif
                             <x-asset-status :status="$loan->displayStatus()" />
                             @if ($loan->status === 'rejected' && $loan->loanRequest?->rejection_reason)

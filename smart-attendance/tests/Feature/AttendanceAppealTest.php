@@ -82,7 +82,7 @@ class AttendanceAppealTest extends TestCase
         $this->assertStringContainsString('score', (string) $record->review_reason); // the HR text has one...
 
         $page = $this->actingAs($worker)->get('/my-attendance')->assertOk()
-            ->assertSeeInOrder(['Appeal check-in at 08:55', '(rejected face mismatch)']);
+            ->assertSeeInOrder(['Appeal check-in at 08:55', '(Rejected face mismatch)']);
         $this->assertStringNotContainsStringIgnoringCase('score', $page->getContent()); // ...the employee never sees it
 
         $this->appeal($worker, $record)->assertRedirect('/my-attendance?month=2026-12');
@@ -263,7 +263,7 @@ class AttendanceAppealTest extends TestCase
 
         $page = $this->actingAs($this->hr)->get('/admin/corrections')->assertOk()
             ->assertSee('Appeal')
-            ->assertSee('rejected face mismatch')
+            ->assertSee('Rejected face mismatch')
             ->assertSee(route('admin.days.show', $record->attendance_day_id), false);
         $this->assertStringNotContainsStringIgnoringCase('score', $page->getContent());
     }

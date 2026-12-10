@@ -7,13 +7,20 @@
         <div class="max-w-md mx-auto px-4">
             @if (session('attendance_flash'))
                 @php($flash = session('attendance_flash'))
+                @if ($flash['kind'] === 'success')
+                    {{-- Big, unmistakable confirmation: the scan went through. --}}
+                    <div class="mb-4 rounded-2xl p-6 bg-green-600 text-white text-center space-y-2 shadow" role="status" data-testid="scan-success">
+                        <svg class="mx-auto h-14 w-14" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                        <div class="text-xl font-semibold">{{ $flash['message'] }}</div>
+                    </div>
+                @else
                 <div class="mb-4 rounded-xl p-4 text-sm
-                    {{ $flash['kind'] === 'success' ? 'bg-green-100 text-green-800' : '' }}
                     {{ in_array($flash['kind'], ['error', 'rejected', 'location_denied']) ? 'bg-red-100 text-red-800' : '' }}
                     {{ in_array($flash['kind'], ['info', 'confirm', 'no_checkin', 'retry', 'pending']) ? 'bg-amber-100 text-amber-800' : '' }}"
                     role="status">
                     <span x-data="attemptPoller({{ (int) ($flash['verify_attempt'] ?? 0) }}, @js($flash['message']))" x-text="text">{{ $flash['message'] }}</span>
                 </div>
+                @endif
             @endif
             @if ($errors->any())
                 <div class="mb-4 rounded-xl p-4 text-sm bg-red-100 text-red-800" role="alert">
@@ -25,7 +32,7 @@
             @if ($retake)
                 <div class="mb-4 rounded-xl p-4 text-sm bg-amber-100 text-amber-900" role="status">
                     HR asked you to scan again for your {{ $retake->type === 'in' ? 'check-in' : 'check-out' }} of
-                    {{ $retake->server_time->format('d M H:i') }}: "{{ $retake->review_comment }}"
+                    {{ $retake->server_time->uiDateTime() }}: "{{ $retake->review_comment }}"
                 </div>
             @endif
 
@@ -36,7 +43,7 @@
                 @if ($shift['start'])
                     <div class="text-xs text-gray-500">
                         Working hours {{ $shift['start']->format('H:i') }} - {{ $shift['end']->format('H:i') }}
-                        &middot; late after {{ $shift['start']->copy()->addMinutes($graceMinutes)->format('H:i') }} (Malaysia time)
+                        &middot; late after {{ $shift['start']->copy()->addMinutes($graceMinutes)->format('H:i') }} ({{ \Illuminate\Support\Str::of(config('app.timezone'))->afterLast('/')->replace('_', ' ') }} time)
                     </div>
                 @endif
 
@@ -66,8 +73,9 @@
                 @endif
 
                 @if ($state['mode'] !== 'done' || $state['can_update'])
+                    @php($needsConfirm = ($state['mode'] === 'checkin' && $state['no_checkin_warning']) || ($state['mode'] === 'checkout' && $state['needs_confirm']))
                     <form method="POST" action="{{ route('attendance.store') }}" class="space-y-3" enctype="multipart/form-data"
-                        x-data="gpsCapture({{ (int) $gpsMaxAccuracy }})" @if ($perfTiming) @submit="window.FaceCamera.fillTiming($el)" @endif>
+                        x-data="gpsCapture({{ (int) $gpsMaxAccuracy }}, {{ $needsConfirm ? 'true' : 'false' }})" @submit="submit($event, {{ $perfTiming ? 'true' : 'false' }})">
                         @csrf
                         <input type="hidden" name="nonce" value="{{ $nonce }}">
                         @if ($perfTiming)
@@ -99,9 +107,10 @@
                             <template x-if="status === 'denied'">
                                 <div class="text-red-700 space-y-2">
                                     <div class="font-medium">Location is blocked. Attendance needs your location.</div>
-                                    <div><strong>iPhone (Safari):</strong> tap <em>aA</em> in the address bar &rarr; Website Settings &rarr; Location &rarr; Allow.
+                                    {{-- Only the steps for this phone; an unknown device sees both. --}}
+                                    <div x-show="ios || !android"><strong>iPhone (Safari):</strong> tap <em>aA</em> in the address bar &rarr; Website Settings &rarr; Location &rarr; Allow.
                                         Also check Settings &rarr; Privacy &amp; Security &rarr; Location Services is on, and Safari Websites is set to "While Using".</div>
-                                    <div><strong>Android (Chrome):</strong> tap the icon left of the address &rarr; Permissions &rarr; Location &rarr; Allow.
+                                    <div x-show="android || !ios"><strong>Android (Chrome):</strong> tap the icon left of the address &rarr; Permissions &rarr; Location &rarr; Allow.
                                         Also turn on Location in the quick settings.</div>
                                     <button type="button" class="underline" @click="location.reload()">I allowed it, reload</button>
                                 </div>
@@ -144,33 +153,40 @@
                             <input type="hidden" name="action" value="update">
                         @endif
 
-                        @if ($state['mode'] === 'checkin' && $state['no_checkin_warning'])
-                            <label class="flex items-center justify-center gap-2 text-sm text-gray-700">
-                                <input type="checkbox" name="confirm" value="1" class="rounded border-gray-300">
-                                I am starting work now
-                            </label>
+                        {{-- The server asks for this box anyway; asking first saves a wasted scan. --}}
+                        @if ($needsConfirm)
+                            <div class="rounded-xl bg-amber-50 p-3 text-sm text-amber-900 space-y-1">
+                                <label class="flex items-center justify-center gap-2 font-medium">
+                                    <input type="checkbox" name="confirm" value="1" x-model="confirmed" class="rounded border-gray-300">
+                                    {{ $state['mode'] === 'checkin' ? 'I am starting work now' : 'Yes, I am leaving now' }}
+                                </label>
+                                <p class="text-xs">
+                                    {{ $state['mode'] === 'checkin'
+                                        ? 'It is late in the day for a check-in. Tick this only if you are really starting work now; if you forgot this morning, request a correction instead.'
+                                        : 'You checked in only a few minutes ago. Tick this to confirm you are leaving.' }}
+                                </p>
+                            </div>
                         @endif
 
-                        @if ($state['mode'] === 'checkout' && $state['needs_confirm'])
-                            <label class="flex items-center justify-center gap-2 text-sm text-gray-700">
-                                <input type="checkbox" name="confirm" value="1" class="rounded border-gray-300">
-                                Yes, I am leaving now
-                            </label>
-                        @endif
-
-                        {{-- Two buttons; only the one that applies right now is enabled. The server decides in/out from the open day. --}}
-                        @php($canIn = $state['mode'] === 'checkin')
-                        <div class="grid grid-cols-2 gap-3">
-                            <button type="submit" @if (! $canIn) disabled @endif :disabled="{{ $canIn ? 'false' : 'true' }} || !canSubmit || !selfieDone" @click="sending = true"
-                                class="py-4 rounded-xl text-white text-lg font-semibold bg-indigo-600 hover:bg-indigo-700 disabled:opacity-40">
-                                Check in
-                            </button>
-                            <button type="submit" @if ($canIn) disabled @endif :disabled="{{ $canIn ? 'true' : 'false' }} || !canSubmit || !selfieDone" @click="sending = true"
-                                class="py-4 rounded-xl text-white text-lg font-semibold bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40">
-                                {{ $state['mode'] === 'done' ? 'Update check-out' : 'Check out' }}
-                            </button>
+                        {{-- What is still missing before the button works. --}}
+                        <div class="flex flex-wrap justify-center gap-x-4 gap-y-1 text-xs" x-show="!sending" aria-live="polite" data-testid="scan-steps">
+                            <span :class="canSubmit ? 'text-green-700' : 'text-gray-400'" x-text="(canSubmit ? '✓' : '○') + ' Location'"></span>
+                            @if ($faceRequired)
+                                <span :class="selfieDone ? 'text-green-700' : 'text-gray-400'" x-text="(selfieDone ? '✓' : '○') + ' Selfie'"></span>
+                            @endif
+                            @if ($needsConfirm)
+                                <span :class="confirmed ? 'text-green-700' : 'text-gray-400'" x-text="(confirmed ? '✓' : '○') + ' Tick the box'"></span>
+                            @endif
                         </div>
-                        <div x-show="sending" class="text-sm text-gray-500">Verifying...</div>
+
+                        {{-- One button for what applies now; the server decides in / out from the open day. --}}
+                        <button type="submit" :disabled="!canSubmit || !selfieDone || (needsConfirm && !confirmed)" :class="sending && 'pointer-events-none opacity-70'"
+                            class="w-full py-4 rounded-xl text-white text-lg font-semibold disabled:opacity-40 inline-flex items-center justify-center gap-2
+                                {{ $state['mode'] === 'checkin' ? 'bg-indigo-600 hover:bg-indigo-700' : 'bg-emerald-600 hover:bg-emerald-700' }}">
+                            <svg x-show="sending" x-cloak class="h-5 w-5 animate-spin" fill="none" viewBox="0 0 24 24" aria-hidden="true"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path></svg>
+                            <span x-text="sending ? 'Sending...' : @js(['checkin' => 'Check in', 'checkout' => 'Check out'][$state['mode']] ?? 'Update check-out')">{{ ['checkin' => 'Check in', 'checkout' => 'Check out'][$state['mode']] ?? 'Update check-out' }}</span>
+                        </button>
+                        <div x-show="sending" x-cloak class="text-sm text-gray-500">Checking your location and face. Keep this page open.</div>
                         </div>
                     </form>
                 @else
@@ -219,10 +235,22 @@
         // Fast: the first reading within the accuracy limit is used at once, and a position the phone found in the
         // last 30 s counts (often instant). Otherwise waits at most 8 s and sends the best it got.
         // Sends the 10 best readings; the server picks one and computes the distance.
-        function gpsCapture(maxAccuracy) {
+        function gpsCapture(maxAccuracy, needsConfirm) {
             return {
                 status: 'locating', readings: [], best: null, error: '', done: false, watch: null, timer: null,
-                init() { this.start(); },
+                needsConfirm, confirmed: false, sending: false,
+                ios: /iphone|ipad|ipod/i.test(navigator.userAgent), android: /android/i.test(navigator.userAgent),
+                init() {
+                    this.start();
+                    // Back button after a scan can restore this page from cache: unlock the button again.
+                    window.addEventListener('pageshow', (e) => { if (e.persisted) this.sending = false; });
+                },
+                // One scan per tap: a second tap while sending is ignored (the button itself stays enabled so it submits).
+                submit(e, perfTiming) {
+                    if (this.sending) { e.preventDefault(); return; }
+                    this.sending = true;
+                    if (perfTiming) window.FaceCamera.fillTiming(this.$el);
+                },
                 start() {
                     if (!navigator.geolocation) { this.fail('unavailable'); return; }
                     this.watch = navigator.geolocation.watchPosition((p) => {
@@ -253,7 +281,7 @@
         // for this attempt (tied to the nonce), the employee is asked to blink / turn the head while the burst is taken.
         function selfieCapture(required, challenge, burst) {
             return {
-                taken: false, preview: null, cameraError: '', message: required ? 'Starting camera...' : '', stream: null, sending: false,
+                taken: false, preview: null, cameraError: '', message: required ? 'Starting camera...' : '', stream: null,
                 ready: false, snapping: false, misses: 0,
                 get selfieDone() { return !required || this.taken || this.cameraError !== ''; },
                 init() { if (required) { window.FaceCamera.preloadFaceModels(); this.capture(); } },
@@ -327,7 +355,9 @@
                             const data = await r.json();
                             if (data.done) { this.text = data.message; return; }
                         } catch (e) {}
-                        if (tries < 40) setTimeout(tick, 3000); else this.text = initial;
+                        // After ~2 minutes stop asking, but say so: the scan is saved and HR sees the result.
+                        if (tries < 40) setTimeout(tick, 3000);
+                        else this.text = 'Still checking your face. Your scan is saved and HR will see the result; you can close this page and look in My attendance later.';
                     };
                     tick();
                 },
@@ -359,7 +389,7 @@
                 if (dt) dt.value = d.toISOString();
             }
             tick();
-            setInterval(tick, 15000);
+            setInterval(tick, 1000); // every second: the minute must flip on time around the start / late time
         })();
     </script>
 </x-app-layout>

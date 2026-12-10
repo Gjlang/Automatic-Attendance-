@@ -13,7 +13,7 @@
     @php($field = 'rounded-lg border-gray-300 text-sm')
 
     <div class="py-6">
-        <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 space-y-4">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-4">
             <x-flash />
 
             <form method="GET" class="bg-white shadow rounded-xl p-4 flex flex-wrap gap-2">
@@ -55,7 +55,7 @@
                                 <td class="p-3 whitespace-nowrap text-right space-x-2">
                                     <a href="{{ route('admin.assets.edit', $asset) }}" class="text-indigo-600">Edit</a>
                                     <form method="POST" action="{{ route('admin.assets.destroy', $asset) }}" class="inline"
-                                          onsubmit="return confirm('{{ $asset->loans_count ? 'This asset has loan history, so it will be deactivated instead.' : 'Delete this asset?' }}')">
+                                          data-confirm="{{ $asset->loans_count ? 'This asset has loan history, so it will be deactivated instead.' : 'Delete this asset?' }}">
                                         @csrf @method('DELETE')
                                         <button class="text-red-600">{{ $asset->loans_count ? 'Deactivate' : 'Delete' }}</button>
                                     </form>

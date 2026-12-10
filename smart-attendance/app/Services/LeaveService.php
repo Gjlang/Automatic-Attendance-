@@ -2,11 +2,13 @@
 
 namespace App\Services;
 
+use App\Models\Holiday;
 use App\Models\Leave;
 use App\Models\LeaveType;
 use App\Models\User;
 use App\Notifications\LeaveUpdate;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
@@ -18,6 +20,9 @@ class LeaveService
     /** Proof files live on the private disk (storage/app/private), served only by LeaveProofController. */
     public const PROOF_DISK = 'local';
 
+    /** A drawn signature is a small PNG; anything bigger is not a signature. */
+    public const SIGNATURE_MAX_BYTES = 200_000;
+
     /** Allowed status changes: action => [from statuses, to status]. */
     public const TRANSITIONS = [
         'approve' => [['pending'], 'approved'],
@@ -27,6 +32,7 @@ class LeaveService
 
     public function create(array $data, User $actor): Leave
     {
+        $data['days'] ??= $this->workingDays(User::findOrFail($data['user_id']), $data['start_date'], $data['end_date']);
         $leave = Leave::create($data + [
             'approved_by' => ($data['status'] ?? 'pending') === 'approved' ? $actor->id : null,
         ]);
@@ -41,7 +47,7 @@ class LeaveService
      * (one conditional UPDATE, so two people clicking at the same time cannot both decide). Nobody decides their own
      * request. Approve / reject email the employee.
      */
-    public function transition(Leave $leave, string $action, ?string $reason, User $actor): void
+    public function transition(Leave $leave, string $action, ?string $reason, User $actor, ?string $signature = null): void
     {
         [$from, $to] = self::TRANSITIONS[$action];
         $decision = in_array($to, ['approved', 'rejected'], true);
@@ -49,6 +55,12 @@ class LeaveService
         if ($decision && (int) $leave->user_id === (int) $actor->id) {
             throw ValidationException::withMessages(['reason' => 'You cannot approve or reject your own leave request.']);
         }
+        // A signed form gets the approver's signature too (the paper's "HOD's Approval" box). Leave HR recorded
+        // itself, and requests made before signatures existed, can be decided without one.
+        if ($decision && $leave->applicant_signature && ! $signature) {
+            throw ValidationException::withMessages(['signature' => 'Please sign to '.($to === 'approved' ? 'approve' : 'reject').' this leave form.']);
+        }
+        $signed = $decision && $signature ? $this->storeSignature($leave, 'approver', $signature) : null;
 
         $old = $leave->status;
         $changed = Leave::whereKey($leave->id)->whereIn('status', $from)->update(array_filter([
@@ -56,9 +68,13 @@ class LeaveService
             'approved_by' => $decision ? $actor->id : null,
             'decided_at' => $decision ? now() : null,
             'decision_reason' => $decision ? $reason : null,
+            'approver_signature' => $signed,
             'updated_at' => now(),
         ], fn ($v) => $v !== null));
         if ($changed === 0) {
+            if ($signed) {
+                Storage::disk(self::PROOF_DISK)->delete($signed); // someone else decided first: drop this signature
+            }
             $now = $leave->fresh()?->status ?? $old;
             throw ValidationException::withMessages(['reason' => "This leave is already {$now}; it cannot be {$to}."]);
         }
@@ -78,6 +94,10 @@ class LeaveService
      */
     public function request(User $employee, array $data, array $proofs = []): Leave
     {
+        if ($this->workingDays($employee, $data['start_date'], $data['end_date']) === 0) {
+            throw ValidationException::withMessages(['start_date' => 'These dates have no working days (weekend or public holiday).']);
+        }
+
         $overlaps = Leave::where('user_id', $employee->id)
             ->whereIn('status', ['pending', 'approved'])
             ->whereDate('start_date', '<=', $data['end_date'])
@@ -98,7 +118,14 @@ class LeaveService
                     'end_date' => $data['end_date'],
                     'status' => 'pending',
                     'note' => $data['note'] ?? null,
+                    'company' => $data['company'] ?? null,
+                    'key_holder_id' => $data['key_holder_id'] ?? null,
                 ], $employee);
+                if (! empty($data['signature'])) {
+                    $path = $this->storeSignature($leave, 'applicant', $data['signature']);
+                    $stored[] = ['path' => $path, 'signature' => true];
+                    $leave->applicant_signature = $path;
+                }
                 foreach ($proofs as $file) {
                     $ext = $file->guessExtension() === 'pdf' ? 'pdf' : ($file->guessExtension() === 'png' ? 'png' : 'jpg'); // from content
                     $path = $file->storeAs('leave-proofs/'.$leave->id, Str::random(40).'.'.$ext, self::PROOF_DISK);
@@ -108,7 +135,8 @@ class LeaveService
                     $stored[] = ['path' => $path, 'name' => Str::limit(basename($file->getClientOriginalName()), 100, ''),
                         'mime' => $file->getMimeType(), 'size' => $file->getSize()];
                 }
-                $leave->update(['attachments' => $stored ?: null]);
+                $files = array_values(array_filter($stored, fn ($f) => empty($f['signature'])));
+                $leave->update(['attachments' => $files ?: null, 'applicant_signature' => $leave->applicant_signature]);
 
                 return $leave;
             });
@@ -148,6 +176,63 @@ class LeaveService
         }
 
         return $to;
+    }
+
+    /**
+     * Days applied for: the employee's working days in the range, minus public / company holidays.
+     * shortcut: uses the schedule in force on the first day for the whole range; split the leave if a schedule changes mid-leave.
+     */
+    public function workingDays(User $user, mixed $start, mixed $end): int
+    {
+        $start = Carbon::parse($start)->startOfDay();
+        $end = Carbon::parse($end)->startOfDay();
+        $schedule = $user->schedule($start);
+        $holidays = Holiday::whereBetween('date', [$start->toDateString(), $end->toDateString().' 23:59:59'])
+            ->where(fn ($q) => $q->whereNull('department_id')->orWhere('department_id', $user->department_id))
+            ->get()->map(fn ($h) => $h->date->toDateString())->all();
+
+        $days = 0;
+        for ($d = $start->copy(); $d->lte($end); $d->addDay()) {
+            $working = $schedule ? $schedule->isWorkingDay($d) : $d->isWeekday();
+            $days += ($working && ! in_array($d->toDateString(), $holidays, true)) ? 1 : 0;
+        }
+
+        return $days;
+    }
+
+    /**
+     * The form's right-hand boxes for one calendar year: annual leave entitlement, taken, balance, and medical leave taken.
+     * Approved leave only, counted in the year it starts. Entitlement is null until HR sets it on the employee.
+     *
+     * @return array{year: int, entitlement: ?int, taken: int, balance: ?int, medical: int}
+     */
+    public function balance(User $user, ?int $year = null): array
+    {
+        $year ??= (int) now()->year;
+        $approved = Leave::where('user_id', $user->id)->where('status', 'approved')->whereYear('start_date', (string) $year)->get();
+        $sum = fn (array $types) => (int) $approved->whereIn('type', $types)
+            ->sum(fn (Leave $l) => $l->days ?? $this->workingDays($user, $l->start_date, $l->end_date));
+        $taken = $sum(Leave::ANNUAL_TYPES);
+        $entitlement = $user->annual_leave_days;
+
+        return ['year' => $year, 'entitlement' => $entitlement, 'taken' => $taken,
+            'balance' => $entitlement === null ? null : $entitlement - $taken, 'medical' => $sum(Leave::MEDICAL_TYPES)];
+    }
+
+    /** Saves a drawn signature (PNG data URL from the signature pad) on the private disk and returns its path. */
+    public function storeSignature(Leave $leave, string $who, string $dataUrl): string
+    {
+        $png = preg_match('#^data:image/png;base64,([A-Za-z0-9+/=]+)$#', $dataUrl, $m) ? base64_decode($m[1], true) : false;
+        $info = $png ? @getimagesizefromstring($png) : false;
+        if (! $info || $info['mime'] !== 'image/png' || strlen($png) > self::SIGNATURE_MAX_BYTES || $info[0] > 2000 || $info[1] > 1000) {
+            throw ValidationException::withMessages(['signature' => 'The signature could not be read. Please sign again.']);
+        }
+        $path = "leave-signatures/{$leave->id}/{$who}-".Str::random(20).'.png';
+        if (! Storage::disk(self::PROOF_DISK)->put($path, $png)) {
+            throw ValidationException::withMessages(['signature' => 'The signature could not be saved. Please try again.']);
+        }
+
+        return $path;
     }
 
     /** An email problem never undoes a saved request or decision. */

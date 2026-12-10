@@ -4,7 +4,7 @@
     <div class="font-semibold">Last attendance</div>
     @if ($lastDay)
         <div>
-            {{ $lastDay->work_date->format('D d M Y') }}:
+            {{ $lastDay->work_date->uiDay() }}:
             in {{ $lastDay->checkIn?->server_time?->format('H:i') ?? '-' }}
             ({{ $lastDay->checkIn?->status ?? '-' }}),
             out {{ $lastDay->checkOut?->server_time?->format('H:i') ?? '-' }}
@@ -18,8 +18,9 @@
 <div class="bg-white shadow rounded-xl p-6 space-y-3 text-sm">
     <div class="font-semibold">Face registration</div>
     @if ($faceProfile)
-        <div>Registered {{ $employee->face_registered_at?->format('d M Y H:i') }} &middot; model {{ $faceProfile->model_version }}</div>
-        <form method="POST" action="{{ route('admin.employees.face.reset', $employee) }}" class="flex gap-2">
+        <div>Registered {{ $employee->face_registered_at?->uiDateTime() }} &middot; model {{ $faceProfile->model_version }}</div>
+        <form method="POST" action="{{ route('admin.employees.face.reset', $employee) }}" class="flex gap-2"
+            data-confirm="Reset this face? The employee must register their face again before the next scan.">
             @csrf
             <input name="reason" placeholder="Reason for reset (required)" class="{{ $field }} flex-1" required aria-label="Reason for face reset">
             <button class="px-3 py-2 bg-red-600 text-white rounded-lg">Reset face</button>
@@ -33,7 +34,7 @@
         <div class="font-medium pt-2">Recent face checks</div>
         @foreach ($faceChecks as $check)
             <div class="flex flex-wrap gap-3">
-                <span class="w-36">{{ $check->created_at->format('d M H:i') }}</span>
+                <span class="w-36">{{ $check->created_at->uiDateTime() }}</span>
                 <span>{{ $check->match_result }}</span>
                 <span class="text-gray-500">score {{ $check->match_score ?? '-' }}</span>
                 @if ($photoUrls->has($check->id))
@@ -51,13 +52,14 @@
             <div class="flex flex-wrap justify-between gap-2">
                 <span class="break-all">{{ $device->label ?: 'Unknown device' }}</span>
                 <span class="text-gray-500">
-                    first {{ $device->first_seen_at?->format('d M Y') }}, last {{ $device->last_seen_at?->format('d M Y H:i') }}
+                    first {{ $device->first_seen_at?->uiDate() }}, last {{ $device->last_seen_at?->uiDateTime() }}
                 </span>
             </div>
             @if ($device->revoked_at)
-                <div class="text-red-700">Revoked {{ $device->revoked_at->format('d M Y H:i') }}</div>
+                <div class="text-red-700">Revoked {{ $device->revoked_at->uiDateTime() }}</div>
             @else
-                <form method="POST" action="{{ route('admin.employees.devices.revoke', [$employee, $device]) }}" class="flex gap-2">
+                <form method="POST" action="{{ route('admin.employees.devices.revoke', [$employee, $device]) }}" class="flex gap-2"
+                    data-confirm="Revoke this device? The next scan from it counts as a new device.">
                     @csrf
                     <input name="reason" placeholder="Reason for revoking (required)" class="{{ $field }} flex-1" required aria-label="Reason for revoking">
                     <button class="px-3 py-2 bg-red-600 text-white rounded-lg">Revoke</button>
@@ -75,7 +77,7 @@
     @foreach ($scheduleHistory as $period)
         <div class="flex justify-between">
             <span>{{ $period->workSchedule->name }}</span>
-            <span class="text-gray-500">{{ $period->effective_from->format('d M Y') }} &ndash; {{ $period->effective_to?->format('d M Y') ?? 'now' }}</span>
+            <span class="text-gray-500">{{ $period->effective_from->uiDate() }} &ndash; {{ $period->effective_to?->uiDate() ?? 'now' }}</span>
         </div>
     @endforeach
     <form method="POST" action="{{ route('admin.employees.schedules.store', $employee) }}" class="grid sm:grid-cols-2 gap-2">

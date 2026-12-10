@@ -4,7 +4,7 @@
     </x-slot>
 
     <div class="py-6">
-        <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 space-y-4">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-4">
             <p class="text-sm text-gray-600">Live from the database: roles and their permissions. Every cell is checked by an automated test.</p>
             <div class="bg-white shadow rounded-xl overflow-x-auto">
                 <table class="min-w-full text-sm">

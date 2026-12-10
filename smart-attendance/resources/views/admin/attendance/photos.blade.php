@@ -4,11 +4,11 @@
     </x-slot>
 
     <div class="py-6">
-        <div class="max-w-4xl mx-auto px-4 space-y-4">
+        <div class="max-w-7xl mx-auto px-4 space-y-4">
             <div class="bg-white shadow rounded-xl p-4 text-sm flex flex-wrap gap-x-6 gap-y-1">
                 <div><span class="text-gray-500">Employee</span> <strong>{{ $day->user->name }}</strong> ({{ $day->user->employee_id }})</div>
-                <div><span class="text-gray-500">Date</span> <strong>{{ $day->work_date->format('D d M Y') }}</strong></div>
-                <div><span class="text-gray-500">Status</span> <strong>{{ str_replace('_', ' ', $day->day_status ?? '-') }}</strong></div>
+                <div><span class="text-gray-500">Date</span> <strong>{{ $day->work_date->uiDay() }}</strong></div>
+                <div><span class="text-gray-500">Status</span> <x-status-badge :status="$day->day_status" /></div>
                 <a href="{{ route('admin.attendance.index', ['from' => $day->work_date->toDateString()]) }}" class="ml-auto text-indigo-600">&larr; Back to dashboard</a>
             </div>
 
@@ -23,7 +23,7 @@
                     [$label, $cls] = match ($check->match_result) {
                         'face_verified' => ['Matched', 'bg-green-100 text-green-800'],
                         'rejected_face_mismatch' => ['Did not match', 'bg-red-600 text-white'],
-                        default => [str_replace('_', ' ', (string) $check->match_result), 'bg-amber-100 text-amber-800'],
+                        default => [\App\Support\Status::label($check->match_result), 'bg-amber-100 text-amber-800'],
                     };
                 @endphp
                 <div class="bg-white shadow rounded-xl p-4 space-y-3" data-check="{{ $check->id }}">
@@ -58,12 +58,7 @@
                 <div class="bg-white shadow rounded-xl p-6 text-center text-sm text-gray-500">No face photos for this day.</div>
             @endforelse
 
-            @if (session('status'))
-                <div class="bg-green-100 text-green-800 rounded-lg p-3 text-sm" role="status">{{ session('status') }}</div>
-            @endif
-            @if ($errors->any())
-                <div class="bg-red-100 text-red-800 rounded-lg p-3 text-sm" role="alert">{{ $errors->first() }}</div>
-            @endif
+            <x-flash />
 
             @can('review-attendance')
                 @if ($pending->isNotEmpty())
@@ -77,7 +72,7 @@
                                 <input id="comment-{{ $record->id }}" name="comment" required minlength="3" placeholder="Comment (required)"
                                        class="rounded-lg border-gray-300 text-sm flex-1 min-w-[10rem]">
                                 <button formaction="{{ route('admin.review.decide', [$record, 'approve']) }}" class="px-3 py-2 bg-green-600 text-white rounded-lg">Approve, they were in</button>
-                                <button formaction="{{ route('admin.review.decide', [$record, 'reject']) }}" class="px-3 py-2 bg-red-600 text-white rounded-lg">Reject</button>
+                                <button formaction="{{ route('admin.review.decide', [$record, 'reject']) }}" data-confirm="Reject this scan? A rejected check-in counts as absent." class="px-3 py-2 bg-red-600 text-white rounded-lg">Reject</button>
                             </form>
                         @endforeach
                     </section>

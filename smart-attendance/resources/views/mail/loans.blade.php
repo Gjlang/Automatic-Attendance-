@@ -13,7 +13,7 @@
 @if ($details)
 Category: {{ $loan->asset->category?->name }}<br>
 @endif
-{{ $loan->date_out->format('d M Y') }} to {{ $loan->expected_return->format('d M Y') }}@if ($loan->returned_on)<br>Returned {{ $loan->returned_on->format('d M Y') }}@endif @if ($loan->isOverdue())<br>**{{ $loan->daysLate() }} day(s) late**@endif
+{{ $loan->date_out->uiDate() }} to {{ $loan->expected_return->uiDate() }}@if ($loan->returned_on)<br>Returned {{ $loan->returned_on->uiDate() }}@endif @if ($loan->isOverdue())<br>**{{ $loan->daysLate() }} day(s) late**@endif
 @if ($details)
 <br>Status: {{ ucfirst($loan->displayStatus() === 'pending' ? 'waiting for approval' : $loan->displayStatus()) }}
 @endif

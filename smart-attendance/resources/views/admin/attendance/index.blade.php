@@ -65,7 +65,7 @@
             {{-- Overview for today, refreshed every 60 s from a small endpoint --}}
             <section x-data="overviewCards(@js($overview), '{{ route('admin.attendance.overview') }}')" aria-labelledby="today-heading">
                 <div class="flex items-baseline justify-between mb-2">
-                    <h3 id="today-heading" class="font-semibold">Today &middot; {{ now()->format('D d M Y') }}</h3>
+                    <h3 id="today-heading" class="font-semibold">Today &middot; {{ now()->uiDay() }}</h3>
                     <span class="text-xs text-gray-500">Updated <span x-text="data.generated_at.slice(11, 16)"></span></span>
                 </div>
                 <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
@@ -83,7 +83,7 @@
                     </div>
                 </div>
                 @unless ($from->isToday() && $to->isToday())
-                    <p class="mt-2 text-xs text-gray-500">These cards count today. The table below shows {{ $from->eq($to) ? $from->format('D d M Y') : $from->format('d M').' – '.$to->format('d M Y') }}.</p>
+                    <p class="mt-2 text-xs text-gray-500">These cards count today. The table below shows {{ $from->eq($to) ? $from->uiDay() : $from->format('d M').' – '.$to->uiDate() }}.</p>
                 @endunless
             </section>
 
@@ -95,21 +95,21 @@
                 $deptName = ($filters['department_id'] ?? null) ? $departments->firstWhere('id', $filters['department_id'])?->name : null;
                 // Active filters as removable chips (dates only when not the default "today").
                 $chips = array_filter([
-                    'from' => ! ($single && $from->isToday()) ? ['Dates', $single ? $from->format('d M Y') : $from->format('d M').' – '.$to->format('d M Y')] : null,
+                    'from' => ! ($single && $from->isToday()) ? ['Dates', $single ? $from->uiDate() : $from->format('d M').' – '.$to->uiDate()] : null,
                     'q' => ($filters['q'] ?? null) ? ['Search', $filters['q']] : null,
                     'department_id' => $deptName ? ['Department', $deptName] : null,
-                    'status' => ($filters['status'] ?? null) ? ['Status', ucfirst(str_replace('_', ' ', $filters['status']))] : null,
-                    'verification' => ($filters['verification'] ?? null) ? ['Verification', ucfirst(str_replace('_', ' ', $filters['verification']))] : null,
+                    'status' => ($filters['status'] ?? null) ? ['Status', \App\Support\Status::label($filters['status'])] : null,
+                    'verification' => ($filters['verification'] ?? null) ? ['Verification', \App\Support\Status::label($filters['verification'])] : null,
                     'needs_review' => ! empty($filters['needs_review']) ? ['Needs review', 'yes'] : null,
                 ]);
             @endphp
             <nav class="flex flex-wrap items-center gap-2 text-sm" aria-label="Quick date filter">
                 @if ($single)
                     <a href="{{ $range($from->copy()->subDay(), $from->copy()->subDay()) }}" class="px-3 py-1.5 bg-white shadow rounded-lg" aria-label="Previous day">&larr;</a>
-                    <span class="px-2 font-medium">{{ $from->format('D d M Y') }}</span>
+                    <span class="px-2 font-medium">{{ $from->uiDay() }}</span>
                     <a href="{{ $range($from->copy()->addDay(), $from->copy()->addDay()) }}" class="px-3 py-1.5 bg-white shadow rounded-lg" aria-label="Next day">&rarr;</a>
                 @else
-                    <span class="px-2 font-medium">{{ $from->format('d M') }} – {{ $to->format('d M Y') }}</span>
+                    <span class="px-2 font-medium">{{ $from->format('d M') }} – {{ $to->uiDate() }}</span>
                 @endif
                 @foreach ($quick as $label => [$a, $b])
                     @php($on = $from->eq($a) && $to->eq($b))
@@ -140,14 +140,14 @@
                 <select name="status" class="{{ $field }} min-w-[10rem]" aria-label="Status" onchange="this.form.requestSubmit()">
                     <option value="">Any status</option>
                     @foreach (\App\Services\DashboardService::STATUS_FILTERS as $s)
-                        <option value="{{ $s }}" @selected(($filters['status'] ?? null) === $s)>{{ ucfirst(str_replace('_', ' ', $s)) }}</option>
+                        <option value="{{ $s }}" @selected(($filters['status'] ?? null) === $s)>{{ \App\Support\Status::label($s) }}</option>
                     @endforeach
                 </select>
                 @if ($showDetails)
                     <select name="verification" class="{{ $field }} min-w-[11rem]" aria-label="Verification result" onchange="this.form.requestSubmit()">
                         <option value="">Any verification</option>
                         @foreach (\App\Services\DashboardService::VERIFICATION_FILTERS as $v)
-                            <option value="{{ $v }}" @selected(($filters['verification'] ?? null) === $v)>{{ ucfirst(str_replace('_', ' ', $v)) }}</option>
+                            <option value="{{ $v }}" @selected(($filters['verification'] ?? null) === $v)>{{ \App\Support\Status::label($v) }}</option>
                         @endforeach
                     </select>
                 @endif
@@ -238,7 +238,7 @@
                                     @endforeach
                                 @endif
                                 <td class="px-3 py-2">
-                                    <span class="px-2 py-0.5 rounded-full text-xs whitespace-nowrap {{ $badge[$row['status']] ?? 'bg-gray-100' }}">{{ ucfirst(str_replace('_', ' ', $row['status'])) }}</span>
+                                    <span class="px-2 py-0.5 rounded-full text-xs whitespace-nowrap {{ $badge[$row['status']] ?? 'bg-gray-100' }}">{{ \App\Support\Status::label($row['status']) }}</span>
                                 </td>
                                 <td class="px-3 py-2 whitespace-nowrap space-y-1">
                                     @if ($row['needs_review'] && $row['day_id'] && $canReview)
@@ -262,7 +262,7 @@
                                                 <div class="text-xs text-gray-500">{{ $row['name'] }} · {{ $row['date'] }}</div>
                                                 <select name="status" class="{{ $field }} w-full" aria-label="New status">
                                                     @foreach (\App\Services\CorrectionService::MANUAL_STATUSES as $s)
-                                                        <option value="{{ $s }}" @selected($row['status'] === $s)>{{ ucfirst(str_replace('_', ' ', $s)) }}</option>
+                                                        <option value="{{ $s }}" @selected($row['status'] === $s)>{{ \App\Support\Status::label($s) }}</option>
                                                     @endforeach
                                                 </select>
                                                 <input name="reason" required minlength="3" placeholder="Reason (required)" class="{{ $field }} w-full" aria-label="Reason">

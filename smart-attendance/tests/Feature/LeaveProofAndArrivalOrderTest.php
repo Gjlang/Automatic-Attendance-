@@ -62,10 +62,14 @@ class LeaveProofAndArrivalOrderTest extends TestCase
         return UploadedFile::fake()->createWithContent($name, "%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\ntrailer << >>\n%%EOF\n");
     }
 
+    /** A real 1x1 PNG, as the signature pad sends it. */
+    public const SIGNATURE = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
+
     private function ask(User $u, array $data = [])
     {
         return $this->actingAs($u)->post('/my-leave', $data + [
             'type' => 'sick', 'start_date' => '2026-12-10', 'end_date' => '2026-12-11', 'note' => 'Fever',
+            'company' => 'Bluedale Integrated (M) Sdn Bhd', 'signature' => self::SIGNATURE,
             'proofs' => [UploadedFile::fake()->image('mc.jpg'), $this->pdf()],
         ]);
     }
@@ -104,7 +108,7 @@ class LeaveProofAndArrivalOrderTest extends TestCase
         $html = (string) $mail->render();
         $this->assertStringContainsString('Bala', $html);
         $this->assertStringContainsString('Fever', $html);
-        $this->assertStringContainsString('/admin/leaves?status=pending', $html);
+        $this->assertStringContainsString('/leaves/'.Leave::sole()->id.'/form', $html); // straight to the form HR signs
     }
 
     public function test_emergency_leave_also_emails_chang_and_lyndon(): void
@@ -170,16 +174,19 @@ class LeaveProofAndArrivalOrderTest extends TestCase
         [$one, $two] = Leave::orderBy('id')->get();
 
         // HR approves (no reason needed); a second decision is refused.
-        $this->actingAs($this->hr)->post("/admin/leaves/{$one->id}/approve")->assertSessionHasNoErrors();
+        // A signed form needs the approver's signature too.
+        $this->actingAs($this->hr)->post("/admin/leaves/{$one->id}/approve")->assertSessionHasErrors('signature');
+        $this->actingAs($this->hr)->post("/admin/leaves/{$one->id}/approve", ['signature' => self::SIGNATURE])->assertSessionHasNoErrors();
+        $this->assertNotNull($one->fresh()->approver_signature);
         $one->refresh();
         $this->assertSame(['approved', $this->hr->id], [$one->status, (int) $one->approved_by]);
         $this->assertNotNull($one->decided_at);
-        $this->actingAs($this->annie)->post("/admin/leaves/{$one->id}/reject", ['reason' => 'Late'])->assertSessionHasErrors('reason');
+        $this->actingAs($this->annie)->post("/admin/leaves/{$one->id}/reject", ['reason' => 'Late', 'signature' => self::SIGNATURE])->assertSessionHasErrors('reason');
         $this->assertSame('approved', $one->fresh()->status);
 
         // Super Admin rejects: a reason is required and goes to the employee.
         $this->actingAs($this->annie)->post("/admin/leaves/{$two->id}/reject")->assertSessionHasErrors('reason');
-        $this->actingAs($this->annie)->post("/admin/leaves/{$two->id}/reject", ['reason' => 'Busy week'])->assertSessionHasNoErrors();
+        $this->actingAs($this->annie)->post("/admin/leaves/{$two->id}/reject", ['reason' => 'Busy week', 'signature' => self::SIGNATURE])->assertSessionHasNoErrors();
         $this->assertSame(['rejected', 'Busy week'], [$two->fresh()->status, $two->fresh()->decision_reason]);
 
         $audit = AuditLog::where('action', 'leave.rejected')->sole();
@@ -197,7 +204,7 @@ class LeaveProofAndArrivalOrderTest extends TestCase
         $own = Leave::where('user_id', $this->hr->id)->sole();
         $this->actingAs($this->hr)->post("/admin/leaves/{$own->id}/approve")->assertSessionHasErrors('reason');
         $this->assertSame('pending', $own->fresh()->status);
-        $this->actingAs($this->annie)->post("/admin/leaves/{$own->id}/approve")->assertSessionHasNoErrors();
+        $this->actingAs($this->annie)->post("/admin/leaves/{$own->id}/approve", ['signature' => self::SIGNATURE])->assertSessionHasNoErrors();
 
         // Employees cannot decide at all.
         $this->ask($bala, ['start_date' => '2026-12-28', 'end_date' => '2026-12-28']);
@@ -214,7 +221,7 @@ class LeaveProofAndArrivalOrderTest extends TestCase
         $this->actingAs($this->hr)->get('/admin/leaves?month=2027-01')->assertSee('05 Jan 2027')->assertDontSee('10 Dec 2026');
         $this->actingAs($this->hr)->get("/admin/leaves?user_id={$bala->id}")->assertSee('10 Dec 2026')->assertDontSee('05 Jan 2027');
         $this->actingAs($this->hr)->get('/admin/leaves?status=approved')->assertSee('No leave records.');
-        $this->actingAs($bala)->get('/my-leave')->assertOk()->assertSee('pending')->assertSee('mc.jpg');
+        $this->actingAs($bala)->get('/my-leave')->assertOk()->assertSee('Pending')->assertSee('mc.jpg');
     }
 
     public function test_approved_leave_is_on_leave_in_dashboard_and_excel_and_blocks_archive_while_pending(): void
@@ -227,7 +234,7 @@ class LeaveProofAndArrivalOrderTest extends TestCase
         $this->actingAs($this->annie)->post("/admin/employees/{$bala->id}/archive")->assertSessionHasErrors('archive');
         $this->assertNull($bala->fresh()->archived_at);
 
-        $this->actingAs($this->hr)->post("/admin/leaves/{$leave->id}/approve")->assertSessionHasNoErrors();
+        $this->actingAs($this->hr)->post("/admin/leaves/{$leave->id}/approve", ['signature' => self::SIGNATURE])->assertSessionHasNoErrors();
         $row = collect($this->actingAs($this->hr)->get('/admin/attendance')->viewData('rows')->items())->firstWhere('name', 'Bala');
         $this->assertSame('on_leave', $row['status']);
 
