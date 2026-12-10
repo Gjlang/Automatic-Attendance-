@@ -88,7 +88,12 @@
                         <x-home-tile :href="route('admin.departments.index')" title="Departments" text="Teams employees belong to." />
                         <x-home-tile :href="route('admin.schedules.index')" title="Work schedules" text="Start, end and grace minutes." />
                         <x-home-tile :href="route('admin.holidays.index')" title="Holidays" text="Public and company holidays." />
-                        <x-home-tile :href="route('admin.leaves.index')" title="Leave records" text="Record, approve, reject or cancel leave." />
+                        <x-home-tile :href="route('admin.leaves.index')" title="Leave records" text="Record, approve, reject or cancel leave.">
+                            @php($leavePending = \App\Models\Leave::where('status', 'pending')->count())
+                            @if ($leavePending)
+                                <span class="ms-1 inline-flex items-center justify-center min-w-5 px-1.5 rounded-full bg-amber-500 text-white text-xs" aria-label="{{ $leavePending }} pending leave requests">{{ $leavePending }}</span>
+                            @endif
+                        </x-home-tile>
                     </div>
                 </x-home-section>
             @endcan

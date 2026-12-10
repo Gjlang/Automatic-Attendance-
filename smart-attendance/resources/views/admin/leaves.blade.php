@@ -1,6 +1,10 @@
 <x-app-layout>
     <x-slot name="header">
-        <h2 class="font-semibold text-xl text-gray-800 leading-tight">Leave records</h2>
+        <h2 class="font-semibold text-xl text-gray-800 leading-tight">Leave records
+            @if ($pending)
+                <a href="{{ route('admin.leaves.index', ['status' => 'pending']) }}" class="ms-2 inline-flex items-center px-2 py-0.5 rounded-full bg-amber-500 text-white text-sm align-middle" data-testid="leave-pending-badge">{{ $pending }} pending</a>
+            @endif
+        </h2>
     </x-slot>
 
     @php
@@ -72,14 +76,22 @@
             </details>
 
             <form method="GET" class="flex flex-wrap gap-2">
-                <input type="search" name="q" value="{{ request('q') }}" placeholder="Search name or employee ID" class="{{ $field }} flex-1" aria-label="Search">
+                <input type="search" name="q" value="{{ request('q') }}" placeholder="Search name or employee ID" class="{{ $field }} flex-1 min-w-[10rem]" aria-label="Search">
                 <select name="status" class="{{ $field }}" aria-label="Filter status">
                     <option value="">All statuses</option>
                     @foreach (\App\Models\Leave::STATUSES as $s)
                         <option value="{{ $s }}" @selected(request('status') === $s)>{{ ucfirst($s) }}</option>
                     @endforeach
                 </select>
+                <select name="user_id" class="{{ $field }} max-w-[14rem]" aria-label="Filter employee">
+                    <option value="">All employees</option>
+                    @foreach ($employees as $e)
+                        <option value="{{ $e->id }}" @selected(request('user_id') == $e->id)>{{ $e->name }}</option>
+                    @endforeach
+                </select>
+                <input type="month" name="month" value="{{ request('month') }}" class="{{ $field }}" aria-label="Filter month">
                 <button class="px-4 py-2 bg-gray-800 text-white rounded-lg text-sm">Filter</button>
+                <a href="{{ route('admin.leaves.index') }}" class="px-4 py-2 border rounded-lg text-sm">Reset</a>
             </form>
 
             <div class="bg-white shadow rounded-xl divide-y">
@@ -91,17 +103,30 @@
                             <span>{{ $leave->start_date->format('d M Y') }} &ndash; {{ $leave->end_date->format('d M Y') }}</span>
                             <span class="px-2 py-1 rounded-full text-xs {{ $badge[$leave->status] ?? '' }}">{{ $leave->status }}</span>
                             @if ($leave->approver)
-                                <span class="text-gray-500">by {{ $leave->approver->name }}</span>
+                                <span class="text-gray-500">by {{ $leave->approver->name }}@if ($leave->decided_at) on {{ $leave->decided_at->format('d M Y H:i') }}@endif</span>
                             @endif
                         </div>
                         @if ($leave->note)
-                            <div class="text-gray-600">{{ $leave->note }}</div>
+                            <div class="text-gray-600"><span class="text-gray-500">Reason:</span> {{ $leave->note }}</div>
                         @endif
-                        @php($available = collect($actions)->filter(fn ($t) => in_array($leave->status, $t[0], true))->keys())
+                        @if ($leave->decision_reason)
+                            <div class="text-gray-600"><span class="text-gray-500">Decision note:</span> {{ $leave->decision_reason }}</div>
+                        @endif
+                        @if ($leave->attachments)
+                            <div class="flex flex-wrap gap-2">
+                                <span class="text-gray-500">Proof:</span>
+                                @foreach ($leave->attachments as $i => $file)
+                                    <a href="{{ route('leaves.proof', [$leave, $i]) }}" target="_blank" rel="noopener" class="text-indigo-700 underline">{{ $file['name'] }}</a>
+                                @endforeach
+                            </div>
+                        @endif
+                        {{-- Nobody decides their own request (checked again on the server). --}}
+                        @php($own = (int) $leave->user_id === (int) auth()->id())
+                        @php($available = collect($actions)->filter(fn ($t) => in_array($leave->status, $t[0], true))->keys()->reject(fn ($a) => $own && $a !== 'cancel'))
                         @if ($available->isNotEmpty())
                             <form method="POST" class="flex flex-wrap gap-2" action="{{ route('admin.leaves.transition', [$leave, $available->first()]) }}">
                                 @csrf
-                                <input name="reason" placeholder="Reason (required, saved in the audit log)" class="{{ $field }} flex-1" required aria-label="Reason">
+                                <input name="reason" placeholder="Reason (needed to reject or cancel; saved in the audit log)" class="{{ $field }} flex-1 min-w-[12rem]" aria-label="Reason">
                                 @foreach ($available as $a)
                                     <button type="submit" formaction="{{ route('admin.leaves.transition', [$leave, $a]) }}"
                                         class="px-3 py-2 rounded-lg text-white {{ $a === 'approve' ? 'bg-green-600' : ($a === 'reject' ? 'bg-red-600' : 'bg-gray-600') }}">

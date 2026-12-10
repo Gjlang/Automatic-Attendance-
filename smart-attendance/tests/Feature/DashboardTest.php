@@ -178,7 +178,7 @@ class DashboardTest extends TestCase
         $hr = $this->viewer();
 
         $this->assertSame(['Bala'], $this->names('status=late', $hr));
-        $this->assertSame(['Aisha', 'Bala', 'Chen'], $this->names('status=present', $hr));
+        $this->assertEqualsCanonicalizing(['Aisha', 'Bala', 'Chen'], $this->names('status=present', $hr)); // one day: arrival order (own test)
         $this->assertSame(['Chen'], $this->names('status=checked_out', $hr));
         $this->assertSame(['Dina'], $this->names('status=pending', $hr));
         $this->assertSame(['Ehsan'], $this->names('status=on_leave', $hr));

@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
-use App\Exports\AttendanceMonthExport;
+use App\Exports\AttendanceWorkbook;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\AttendanceFilterRequest;
 use App\Models\Department;
@@ -122,16 +122,19 @@ class AttendanceDashboardController extends Controller
         $dates = collect($grid['dates'])->map->toDateString();
         $workdays = collect($grid['dates'])->reject->isWeekend()->map->toDateString()->flip();
         $today = today()->toDateString();
+        $printed = now('Asia/Kuala_Lumpur')->format('d M Y');
+        $described = $this->describe($filters, $request->user()->can('view-verification-details'));
 
         return $exports->downloadReport($request->user(), [
             'type' => 'attendance_month',
-            'sheet' => $format === 'xlsx' ? AttendanceMonthExport::class : null, // coloured table; CSV stays plain
+            'sheet' => $format === 'xlsx' ? AttendanceWorkbook::class : null, // tabs Monthly + Daily, coloured; CSV = Monthly, plain
+            'daily' => $format === 'xlsx' ? $this->daily($filters, $month, $grid['employees'], $dashboard, $printed, $described) : null,
             'filename' => $this->fileName($month),
-            'printed' => now('Asia/Kuala_Lumpur')->format('d M Y'),
+            'printed' => $printed,
             'title' => 'Monthly attendance '.$month->format('F Y'),
             'generated_at' => now()->toDateTimeString(),
             'raw_filters' => $this->rawFilters($filters, $month),
-            'filters' => ['Month' => $month->format('F Y')] + $this->describe($filters, $request->user()->can('view-verification-details')),
+            'filters' => ['Month' => $month->format('F Y')] + $described,
             'columns' => array_merge(['No.', 'Employee', 'Employee ID', 'Department'],
                 collect($grid['dates'])->flatMap(fn (Carbon $d) => [$d->format('d D').' In', $d->format('d D').' Out'])->all(),
                 ['Present', 'Late', 'Absent', 'Leave']),
@@ -150,6 +153,47 @@ class AttendanceDashboardController extends Controller
                     && ($status === 'absent' || ($status === 'not_checked_in' && $d < $today));
             })->values()->all())->all(),
         ], $format);
+    }
+
+    /**
+     * The "Daily" tab: one day of the exported month, the same employees as the Monthly tab (filters + exclusions),
+     * in arrival order (first check-in, earliest first), everyone without a check-in below.
+     * Which day: the exported month is the current month -> today; a past month -> its last day; a future month -> its
+     * first day. Absent (red) = same rule as the Monthly tab: a working day before today, or marked absent by close-day.
+     */
+    private function daily(array $filters, Carbon $month, $employees, DashboardService $dashboard, string $printed, array $described): array
+    {
+        $date = match (true) {
+            $month->isSameMonth(today()) => today(),
+            $month->lt(today()) => $month->copy()->endOfMonth()->startOfDay(),
+            default => $month->copy()->startOfMonth()->startOfDay(),
+        };
+        $ids = $employees->pluck('user_id')->flip();
+        $rows = DashboardService::arrivalOrder($dashboard->rows($date, $date, $filters)->filter(fn ($r) => $ids->has($r['user_id'])));
+        $absent = fn ($r) => $r['status'] === 'absent' || ($r['status'] === 'not_checked_in' && $date->lt(today()) && ! $date->isWeekend()
+            && $date->toDateString() >= (string) $r['since']);
+        $status = fn ($r) => match (true) {
+            $absent($r) => 'Absent',
+            $r['status'] === 'off' && $date->isWeekend() => 'Weekend',
+            $r['status'] === 'off' => 'Day off',
+            in_array($r['status'], ['on_leave', 'authorized_absence'], true) => 'On leave',
+            default => ucfirst($this->label($r['status'])),
+        };
+
+        return [
+            'title' => 'Daily attendance '.$date->format('D d M Y'),
+            'printed' => $printed,
+            'generated_at' => now()->toDateTimeString(),
+            'filters' => ['Date' => $date->format('d M Y').' (arrival order: earliest check-in first)'] + $described,
+            'columns' => ['No.', 'Name', 'First check-in', 'Check-out', 'Late', 'Status'],
+            'rows' => $rows->values()->map(fn ($r, $i) => [
+                $i + 1, $r['name'], $r['check_in'] ?? '', $r['check_out'] ?? '',
+                $r['check_in'] === null ? '' : ($r['late_minutes'] !== null ? 'yes, '.$r['late_minutes'].' min' : 'no'),
+                $status($r),
+            ]),
+            'totals' => ['Employees' => $rows->count()] + $rows->countBy($status)->sortKeys()->all(),
+            'absent' => $rows->values()->filter($absent)->keys()->all(),
+        ];
     }
 
     /** BGOC-attendance-December-2026-09-Dec-2026: the month exported, then the export day in Malaysia time. */

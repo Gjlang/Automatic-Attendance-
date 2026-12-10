@@ -54,6 +54,8 @@
         };
         $sortLink = fn ($key) => request()->fullUrlWithQuery(['sort' => $key, 'dir' => ($filters['sort'] ?? 'name') === $key && ($filters['dir'] ?? 'asc') === 'asc' ? 'desc' : 'asc', 'page' => null]);
         $hm = fn ($m) => $m === null ? '' : intdiv((int) $m, 60).'h '.((int) $m % 60).'m';
+        // One day, default sort: arrival order (DashboardService::arrivalOrder), so No. = who came first.
+        $arrival = $from->eq($to) && empty($filters['sort']);
     @endphp
 
     <div class="py-6">
@@ -193,6 +195,7 @@
                     <caption class="sr-only">Employee attendance {{ $from->toDateString() }} to {{ $to->toDateString() }}</caption>
                     <thead class="bg-gray-50 text-left text-gray-500">
                         <tr>
+                            <th class="px-2 py-2 w-8 text-right" scope="col"><span title="{{ $arrival ? 'Arrival order' : 'Row' }}">No.</span></th>
                             <th class="px-3 py-2"><a href="{{ $sortLink('name') }}">Employee</a></th>
                             <th class="px-3 py-2 hidden md:table-cell"><a href="{{ $sortLink('department') }}">Department</a></th>
                             @if ($from->ne($to)) <th class="px-3 py-2"><a href="{{ $sortLink('date') }}">Date</a></th> @endif
@@ -209,9 +212,13 @@
                     </thead>
                     <tbody class="divide-y">
                         @forelse ($rows as $row)
+                            @if ($arrival && $row['check_in'] === null && ($loop->first || $rows[$loop->index - 1]['check_in'] !== null))
+                                <tr class="bg-gray-50" data-testid="not-in-divider"><th colspan="11" scope="rowgroup" class="px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-gray-600">Not yet checked in / On leave / Absent</th></tr>
+                            @endif
                             {{-- Late = checked in after start + grace of their schedule (09:10 for 09:00 with 10 min grace). Marked by the red bar + badge only, so a bad day is not a wall of red. --}}
                             <tr class="{{ $row['status'] === 'late' ? 'border-l-4 border-red-500' : '' }}"
                                 @if ($row['status'] === 'late') data-late="1" @endif>
+                                <td class="px-2 py-2 text-right tabular-nums text-gray-500" data-testid="row-no">{{ $rows->firstItem() + $loop->index }}</td>
                                 <td class="px-3 py-2">
                                     <a class="font-medium text-indigo-700" href="{{ route('admin.employees.attendance', $row['user_id']) }}">{{ $row['name'] }}</a>
                                     <div class="text-xs text-gray-500">{{ $row['employee_id'] }}</div>
@@ -266,7 +273,7 @@
                                 </td>
                             </tr>
                         @empty
-                            <tr><td colspan="10" class="px-3 py-6 text-center text-gray-500">No rows match these filters.</td></tr>
+                            <tr><td colspan="11" class="px-3 py-6 text-center text-gray-500">No rows match these filters.</td></tr>
                         @endforelse
                     </tbody>
                 </table>

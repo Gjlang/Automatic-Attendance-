@@ -32,10 +32,22 @@ class MyLeaveController extends Controller
             // Sick leave is often asked for afterwards; same look-back as corrections.
             'start_date' => ['required', 'date_format:Y-m-d', 'after_or_equal:'.today()->subDays((int) config('attendance.corrections.max_days_back'))->toDateString()],
             'end_date' => ['required', 'date_format:Y-m-d', 'after_or_equal:start_date', 'before_or_equal:'.today()->addYear()->toDateString()],
-            'note' => ['nullable', 'string', 'max:1000'],
+            'note' => ['required', 'string', 'max:1000'],
+            // Proof for every request. mimes checks the type from the file's content (not its name); mimetypes too.
+            'proofs' => ['required', 'array', 'min:1', 'max:'.Leave::MAX_PROOFS],
+            'proofs.*' => ['required', 'file', 'max:'.(int) config('attendance.leave.proof_max_kb'),
+                'mimes:jpg,jpeg,png,pdf', 'mimetypes:image/jpeg,image/png,application/pdf'],
+        ], [
+            'note.required' => 'Please give a reason.',
+            'proofs.required' => 'Please attach proof (a photo or PDF).',
+            'proofs.max' => 'Attach at most '.Leave::MAX_PROOFS.' files.',
+            'proofs.*.max' => 'Each file must be 5 MB or smaller.',
+            'proofs.*.mimes' => 'Only JPG, PNG or PDF files are allowed.',
+            'proofs.*.mimetypes' => 'Only JPG, PNG or PDF files are allowed.',
+            'proofs.*.uploaded' => 'A file could not be uploaded (too large?). Each file must be 5 MB or smaller.',
         ]);
 
-        $service->request($request->user(), $data);
+        $service->request($request->user(), $data, $request->file('proofs', []));
 
         return redirect()->route('leaves.mine')->with('status', 'Leave requested. HR will decide.');
     }

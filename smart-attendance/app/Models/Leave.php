@@ -10,7 +10,10 @@ class Leave extends Model
 {
     use HasFactory;
 
-    public const TYPES = ['annual', 'sick', 'unpaid', 'other'];
+    public const TYPES = ['annual', 'sick', 'emergency', 'unpaid', 'other'];
+
+    /** Proof files per request (employee requests need at least one). */
+    public const MAX_PROOFS = 3;
 
     public const STATUSES = ['pending', 'approved', 'rejected', 'cancelled'];
 
@@ -18,7 +21,7 @@ class Leave extends Model
 
     protected function casts(): array
     {
-        return ['start_date' => 'date', 'end_date' => 'date'];
+        return ['start_date' => 'date', 'end_date' => 'date', 'attachments' => 'array', 'decided_at' => 'datetime'];
     }
 
     public function user(): BelongsTo

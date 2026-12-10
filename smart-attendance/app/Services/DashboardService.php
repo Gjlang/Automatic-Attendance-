@@ -84,8 +84,12 @@ class DashboardService
         [$from, $to] = $this->range($f);
         $rows = $this->filterRows($this->rows($from, $to, $f), $f);
 
-        $sort = in_array($f['sort'] ?? null, self::SORTS, true) ? $f['sort'] : 'name';
-        $rows = $rows->sortBy([[$sort === 'department' ? 'department_name' : $sort, ($f['dir'] ?? 'asc') === 'desc' ? 'desc' : 'asc'], ['name', 'asc']])->values();
+        $sort = in_array($f['sort'] ?? null, self::SORTS, true) ? $f['sort'] : null;
+        $rows = match (true) {
+            // One day, no sort chosen: arrival order (who came first), the rest below.
+            $sort === null && $from->eq($to) => self::arrivalOrder($rows),
+            default => $rows->sortBy([[$sort === 'department' ? 'department_name' : ($sort ?? 'name'), ($f['dir'] ?? 'asc') === 'desc' ? 'desc' : 'asc'], ['name', 'asc']])->values(),
+        };
 
         $page = LengthAwarePaginator::resolveCurrentPage();
 
@@ -93,6 +97,23 @@ class DashboardService
             'path' => LengthAwarePaginator::resolveCurrentPath(),
             'query' => array_filter($f, fn ($v) => $v !== null && $v !== ''),
         ]);
+    }
+
+    /** Rows without a check-in, in this order under the checked-in ones. */
+    public const NOT_IN_ORDER = ['not_checked_in', 'absent', 'on_leave', 'authorized_absence', 'holiday', 'off'];
+
+    /**
+     * One day's rows by first check-in (earliest first; ties by name), then everyone without a check-in grouped by
+     * status (NOT_IN_ORDER) and name. Used by the dashboard's one-day list and the Excel "Daily" tab.
+     */
+    public static function arrivalOrder(Collection $rows): Collection
+    {
+        [$in, $out] = $rows->partition(fn ($r) => $r['check_in_at'] !== null);
+        $rank = array_flip(self::NOT_IN_ORDER);
+
+        return $in->sortBy([['check_in_at', 'asc'], ['name', 'asc']])
+            ->concat($out->sortBy([fn ($a, $b) => ($rank[$a['status']] ?? 99) <=> ($rank[$b['status']] ?? 99), ['name', 'asc']]))
+            ->values();
     }
 
     /** Status / verification / needs-review filters on built rows (search and department are applied in rows()). */
@@ -308,6 +329,10 @@ class DashboardService
             'date' => $date->toDateString(),
             'day_id' => $day?->id,
             'check_in' => $day?->checkIn?->server_time?->format('H:i'),
+            'check_in_at' => $day?->checkIn?->server_time?->format('Y-m-d H:i:s'), // arrival order (seconds break minute ties)
+            // Minutes after the shift start, only when the day is marked late (the grace period decides "late").
+            'late_minutes' => $status === 'late' && $schedule && $day?->checkIn?->server_time
+                ? max(0, (int) $schedule->shiftOn($date)['start']->diffInMinutes($day->checkIn->server_time, false)) : null,
             'check_out' => $day?->checkOut?->server_time?->format('H:i'),
             'checked_out' => (bool) ($day?->check_out_record_id && $day->status === 'closed'),
             'total_minutes' => $day?->total_minutes,

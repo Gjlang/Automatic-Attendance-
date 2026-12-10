@@ -71,9 +71,10 @@ class ExcelExportAndArchiveTest extends TestCase
     private function sheet(User $as, string $month = '2026-12'): array
     {
         $response = $this->actingAs($as)->get("/admin/attendance/export-month?format=xlsx&month=$month")->assertOk();
-        $sheet = IOFactory::load($response->baseResponse->getFile()->getPathname())->getActiveSheet();
+        $book = IOFactory::load($response->baseResponse->getFile()->getPathname());
+        $this->assertSame(['Monthly', 'Daily'], $book->getSheetNames());
 
-        return [$sheet, $response->headers->get('content-disposition')];
+        return [$book->getSheetByName('Monthly'), $response->headers->get('content-disposition'), $book->getSheetByName('Daily')];
     }
 
     /** Row number of $name (column B) and the In column letter of day $dd. */
@@ -158,6 +159,60 @@ class ExcelExportAndArchiveTest extends TestCase
         // Web pages still show Annie and Lyndon.
         $this->actingAs($this->hr)->get('/admin/attendance?from=2026-12-01&to=2026-12-09')->assertOk()->assertSee('Annie')->assertSee('Lyndon');
         $this->actingAs($this->hr)->get('/admin/employees')->assertOk()->assertSee('Annie')->assertSee('Lyndon');
+    }
+
+    public function test_daily_tab_is_in_arrival_order_numbered_without_excluded_people_and_red_only_for_absent(): void
+    {
+        $lyndon = $this->person('Lyndon', 'Employee', 'lyndon@bluedale.com.my');
+        $early = $this->person('Zara Early');
+        $late = $this->person('Adam Late');
+        $tie1 = $this->person('Tie B');
+        $tie2 = $this->person('Tie A');
+        $this->person('Nobody');                  // no check-in on a past working day: Absent, red
+        $onLeave = $this->person('Leave Person');
+        Leave::create(['user_id' => $onLeave->id, 'type' => 'sick', 'start_date' => '2026-11-30', 'end_date' => '2026-11-30', 'status' => 'approved']);
+        $at = function (User $u, string $time) {
+            $this->checkIn($u, '2026-11-30');
+            AttendanceRecord::where('user_id', $u->id)->update(['server_time' => "2026-11-30 $time"]);
+        };
+        $at($late, '09:42:00');
+        AttendanceDay::where('user_id', $late->id)->update(['day_status' => 'late']);
+        $at($early, '08:01:00');
+        $at($tie1, '08:30:00');
+        $at($tie2, '08:30:00');
+        $at($lyndon, '07:00:00');
+        $at($this->annie, '07:30:00');
+
+        // November is a past month: the Daily tab shows its last day (Monday 30 Nov).
+        [, , $daily] = $this->sheet($this->hr, '2026-11');
+        $this->assertSame('Printed: 09 Dec 2026', $daily->getCell('A2')->getValue());
+        $this->assertTrue($daily->getStyle('A2')->getFont()->getBold());
+        $this->assertStringContainsString('Mon 30 Nov 2026', (string) $daily->getCell('A1')->getValue());
+        $head = $this->find($daily, 'Name');
+        $this->assertSame(['No.', 'Name', 'First check-in', 'Check-out', 'Late', 'Status'],
+            $daily->rangeToArray("A$head:F$head")[0]);
+        $rows = collect($daily->rangeToArray('A'.($head + 1).':F'.($head + 6)));
+        // Earliest first, minute ties by name, then no check-in (not checked in / absent before leave).
+        $this->assertSame(['Zara Early', 'Tie A', 'Tie B', 'Adam Late', 'Nobody', 'Leave Person'], $rows->pluck(1)->all());
+        $this->assertSame([1, 2, 3, 4, 5, 6], $rows->pluck(0)->map(fn ($v) => (int) $v)->all());
+        $this->assertSame(['no', 'no', 'no', 'yes, 42 min', '', ''], $rows->pluck(4)->map(fn ($v) => (string) $v)->all());
+        $this->assertSame(['Present', 'Present', 'Present', 'Late', 'Absent', 'On leave'], $rows->pluck(5)->all());
+        $this->assertSame(0, $this->find($daily, 'Annie'));
+        $this->assertSame(0, $this->find($daily, 'Lyndon'));
+        // Red: only the Status cell of the absent row.
+        $this->assertTrue($this->isRed($daily, 'F'.($head + 5)));
+        $this->assertSame('991B1B', $daily->getStyle('F'.($head + 5))->getFont()->getColor()->getRGB());
+        $this->assertFalse($this->isRed($daily, 'B'.($head + 5)));
+        $this->assertFalse($this->isRed($daily, 'F'.($head + 6)));
+        $this->assertFalse($this->isRed($daily, 'F'.($head + 4)));
+
+        // Current month: today (Wed 9 Dec), nobody red yet (the day is not over).
+        [, , $today] = $this->sheet($this->hr);
+        $this->assertStringContainsString('Wed 09 Dec 2026', (string) $today->getCell('A1')->getValue());
+        $h = $this->find($today, 'Name');
+        foreach (range($h + 1, $h + 6) as $r) {
+            $this->assertFalse($this->isRed($today, "F$r"));
+        }
     }
 
     public function test_range_export_uses_the_start_month_in_its_name_and_excludes_the_same_people(): void

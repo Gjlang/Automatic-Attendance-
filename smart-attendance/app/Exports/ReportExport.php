@@ -50,6 +50,6 @@ class ReportExport implements FromGenerator, WithTitle
 
     public function title(): string
     {
-        return substr($this->report['title'], 0, 31);
+        return substr($this->report['sheet_title'] ?? $this->report['title'], 0, 31);
     }
 }

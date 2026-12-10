@@ -74,6 +74,15 @@ return [
         'excel_excluded_emails' => ['annie@bluedale.com.my', 'lyndon@bluedale.com.my'],
     ],
 
+    // Employee leave requests (switched on in Admin > Settings: leave_requests_enabled). Proof is required.
+    'leave' => [
+        'proof_max_kb' => 5120,  // per file; jpg / jpeg / png / pdf, checked by content; up to Leave::MAX_PROOFS files
+        // "New leave request" goes to active Super Admins and HR Admins, plus these addresses (comma-separated) ...
+        'notify_emails' => '',
+        // ... and for Emergency leave also these.
+        'emergency_notify_emails' => 'chang@bluedale.com.my, lyndon@bluedale.com.my',
+    ],
+
     // POST /attendance limits. Per IP is higher because a whole office can share one Wi-Fi address.
     'rate_limits' => [
         'per_user_per_minute' => (int) env('ATTENDANCE_RATE_PER_USER', 10),

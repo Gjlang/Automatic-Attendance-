@@ -297,7 +297,8 @@ class AdminFoundationTest extends TestCase
         ])->assertSessionHasNoErrors();
         $leave = Leave::firstOrFail();
 
-        $this->actingAs($hr)->post("/admin/leaves/{$leave->id}/approve")->assertSessionHasErrors('reason');
+        // Reject needs a reason (R11: approving does not).
+        $this->actingAs($hr)->post("/admin/leaves/{$leave->id}/reject")->assertSessionHasErrors('reason');
         $this->assertSame('pending', $leave->fresh()->status);
 
         $this->actingAs($hr)->post("/admin/leaves/{$leave->id}/approve", ['reason' => 'Manager agreed'])->assertSessionHasNoErrors();

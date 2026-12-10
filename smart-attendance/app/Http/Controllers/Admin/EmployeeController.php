@@ -266,6 +266,9 @@ class EmployeeController extends Controller
             return $employee->name.' has open loans or pending loan requests. Return the items or reject the requests '
                 .'in Assets & Loans first.';
         }
+        if (\App\Models\Leave::where('user_id', $employee->id)->where('status', 'pending')->exists()) {
+            return $employee->name.' has pending leave requests. Approve or reject them in Leave records first.';
+        }
 
         return null;
     }
