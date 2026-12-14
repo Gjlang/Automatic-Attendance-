@@ -38,7 +38,7 @@
 </head>
 <body>
     <div class="toolbar">
-        <button type="button" onclick="window.print()">Print</button>
+        <button type="button" data-print>Print</button>
         <a href="{{ $backUrl }}">Back to attendance</a>
         <span>In Chrome: Layout "Landscape", and tick "Background graphics" under More settings for the grey days.</span>
     </div>
@@ -109,7 +109,8 @@
     </div>
 
     @if (request()->boolean('autoprint'))
-        <script>window.addEventListener('load', () => window.print());</script>
+        <script nonce="{{ Vite::cspNonce() }}">window.addEventListener('load', () => window.print());</script>
     @endif
+<script nonce="{{ Vite::cspNonce() }}">document.querySelectorAll('[data-print]').forEach((b) => b.addEventListener('click', () => window.print()));</script>
 </body>
 </html>

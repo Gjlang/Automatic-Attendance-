@@ -135,7 +135,7 @@
             @endif
         </div>
     </div>
-    <script>
+    <script nonce="{{ Vite::cspNonce() }}">
         // Same camera, framing and oval as the attendance selfie, so the check-in comparison is like for like.
         function facePhoto() {
             return {

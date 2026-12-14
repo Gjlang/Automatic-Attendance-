@@ -98,7 +98,7 @@
         </div>
     </div>
 
-    <script>
+    <script nonce="{{ Vite::cspNonce() }}">
         // Takes one picture on "Identify", makes the face code here (same model as check-in) and asks the server who it is.
         function faceIdentify(url) {
             return {

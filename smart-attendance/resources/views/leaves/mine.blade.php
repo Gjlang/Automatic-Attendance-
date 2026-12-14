@@ -178,7 +178,7 @@
         </div>
     </div>
 
-    <script>
+    <script nonce="{{ Vite::cspNonce() }}">
         // My leave form: live days / notice / balance / key holder check (server-side, same rules as sending).
         function leavePreview(type, proofTypes, url, noticeDays) {
             return {

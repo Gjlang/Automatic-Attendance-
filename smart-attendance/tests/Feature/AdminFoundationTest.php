@@ -443,7 +443,22 @@ class AdminFoundationTest extends TestCase
             ->assertHeader('X-Content-Type-Options', 'nosniff')
             ->assertHeader('X-Frame-Options', 'DENY')
             ->assertHeader('Referrer-Policy', 'strict-origin-when-cross-origin')
-            ->assertHeader('Content-Security-Policy-Report-Only');
+            ->assertHeader('Content-Security-Policy');
+    }
+
+    public function test_csp_uses_a_nonce_and_can_be_switched_to_report_only(): void
+    {
+        config(['attendance.security.csp_mode' => 'enforce']);
+        $response = $this->get('/login');
+        $policy = (string) $response->headers->get('Content-Security-Policy');
+        $this->assertMatchesRegularExpression("/script-src 'self' 'nonce-[A-Za-z0-9]+' 'unsafe-eval' 'wasm-unsafe-eval';/", $policy);
+        $this->assertStringNotContainsString('unsafe-inline', explode(';', explode('script-src', $policy)[1])[0]); // scripts: nonce only
+        preg_match("/'nonce-([A-Za-z0-9]+)'/", $policy, $m);
+        $this->assertStringContainsString('nonce="'.$m[1].'"', (string) $response->getContent()); // @vite tags carry it
+        $this->assertNull($response->headers->get('Content-Security-Policy-Report-Only'));
+
+        config(['attendance.security.csp_mode' => 'report']); // the kill switch
+        $this->get('/login')->assertHeader('Content-Security-Policy-Report-Only')->assertHeaderMissing('Content-Security-Policy');
     }
 
     public function test_public_registration_is_closed(): void

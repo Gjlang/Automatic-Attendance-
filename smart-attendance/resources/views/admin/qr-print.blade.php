@@ -24,7 +24,7 @@
 </head>
 <body>
     <div class="noprint">
-        <button onclick="window.print()" style="padding:10px 24px;font-size:16px;">Print</button>
+        <button data-print style="padding:10px 24px;font-size:16px;">Print</button>
         <a href="{{ route('admin.qr') }}" style="margin-left:16px;">Back</a>
     </div>
 
@@ -61,5 +61,6 @@
             <div class="url">{{ $url }}</div>
         </div>
     </div>
+<script nonce="{{ Vite::cspNonce() }}">document.querySelectorAll('[data-print]').forEach((b) => b.addEventListener('click', () => window.print()));</script>
 </body>
 </html>

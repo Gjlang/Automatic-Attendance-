@@ -87,7 +87,7 @@
         </div>
     </div>
 
-    <script>
+    <script nonce="{{ Vite::cspNonce() }}">
         function labCapture() {
             return {
                 challenge: 'none', message: '', busy: false,

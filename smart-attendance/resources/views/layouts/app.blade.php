@@ -43,7 +43,7 @@
                 {{ $slot }}
             </main>
         </div>
-        <script>
+        <script nonce="{{ Vite::cspNonce() }}">
             if ('serviceWorker' in navigator) {
                 window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js'));
             }

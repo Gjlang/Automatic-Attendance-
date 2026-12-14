@@ -8,7 +8,7 @@
         $fallback = route('dashboard'); // that index needs parameters we do not have
     }
 @endphp
-<a href="{{ $fallback }}" onclick="event.preventDefault(); window.goBack(this.href)" data-testid="back-button"
+<a href="{{ $fallback }}" data-go-back data-testid="back-button"
    class="inline-flex items-center gap-1 min-h-[44px] min-w-[44px] -ms-2 px-2 rounded-xl text-sm font-medium text-gray-700 hover:text-brand-700 hover:bg-gray-100">
     <svg class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M12.7 4.3a1 1 0 010 1.4L8.4 10l4.3 4.3a1 1 0 01-1.4 1.4l-5-5a1 1 0 010-1.4l5-5a1 1 0 011.4 0z" clip-rule="evenodd"/></svg>
     Back

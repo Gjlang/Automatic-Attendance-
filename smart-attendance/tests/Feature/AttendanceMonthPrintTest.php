@@ -466,7 +466,8 @@ class AttendanceMonthPrintTest extends TestCase
             ->assertSee('in / out')->assertSee('Check photo')
             ->getContent();
         $this->assertStringNotContainsString('bg-red-50', $html);
-        $this->assertStringContainsString('onchange="this.form.requestSubmit()"', $html); // choices apply at once
+        $this->assertStringContainsString('data-autosubmit', $html); // choices apply at once (app.js; no inline handlers under the CSP)
+        $this->assertStringNotContainsString('onchange=', $html);
     }
 
     public function test_several_days_show_as_a_grid_one_row_per_person(): void

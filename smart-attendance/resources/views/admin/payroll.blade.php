@@ -14,7 +14,7 @@
                 <form method="GET" class="flex items-end gap-2">
                     <label class="flex flex-col">
                         <span class="font-medium">Pay period</span>
-                        <select name="period" class="{{ $field }}" onchange="this.form.submit()">
+                        <select name="period" class="{{ $field }}" data-autosubmit>
                             @foreach ($periods as [$ps, $pe])
                                 <option value="{{ $ps->toDateString() }}" @selected($ps->eq($start))>{{ $ps->uiDate() }} &ndash; {{ $pe->uiDate() }}</option>
                             @endforeach

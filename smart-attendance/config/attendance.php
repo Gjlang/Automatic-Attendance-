@@ -97,6 +97,8 @@ return [
     'security' => [
         'admin_idle_minutes' => (int) env('ADMIN_IDLE_MINUTES', 30), // admin sessions end after this much inactivity
         'session_max_hours' => (int) env('SESSION_MAX_HOURS', 12),   // everyone signs in again after this (shared phones)
+        // HTML Content-Security-Policy: 'enforce' (blocks) or 'report' (console warnings only). Switch: .env CSP_MODE + config:cache.
+        'csp_mode' => env('CSP_MODE', 'enforce') === 'report' ? 'report' : 'enforce',
         'password_history' => 5,                                     // last N password hashes kept (no longer used to refuse a reuse)
         'max_image_pixels' => 4096 * 4096,                           // refuse to decode larger uploads (decompression bombs)
         // Roles with the short admin idle timeout. (Password length: setting password_min_length, the same for every role.)

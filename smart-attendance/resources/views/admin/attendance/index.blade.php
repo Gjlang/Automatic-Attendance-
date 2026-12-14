@@ -124,7 +124,7 @@
             <form method="GET" class="bg-white shadow rounded-xl p-4 flex flex-wrap items-end gap-2 text-sm">
                 @if ($layout === 'list' && ! $single) <input type="hidden" name="view" value="list"> @endif
                 <input type="search" name="q" value="{{ $filters['q'] ?? '' }}" placeholder="Name or ID" class="{{ $field }} flex-1 min-w-[12rem]" aria-label="Search name or employee ID">
-                <select name="department_id" class="{{ $field }} min-w-[11rem]" aria-label="Department" onchange="this.form.requestSubmit()">
+                <select name="department_id" class="{{ $field }} min-w-[11rem]" aria-label="Department" data-autosubmit>
                     <option value="">All departments</option>
                     @foreach ($departments as $d)
                         <option value="{{ $d->id }}" @selected(($filters['department_id'] ?? null) == $d->id)>{{ $d->name }}</option>
@@ -133,25 +133,25 @@
                 <label class="flex flex-col"><span class="text-xs text-gray-500">From</span>
                     <input type="date" name="from" value="{{ old('from', $from->toDateString()) }}" @class([$field, 'border-red-500 ring-1 ring-red-500' => $dateError])
                            @if ($dateError) aria-invalid="true" aria-describedby="date-error" @endif
-                           onchange="if (this.form.to.value < this.value) this.form.to.value = this.value; this.form.requestSubmit()"></label>
+                           data-autosubmit data-sync-min="to"></label>
                 <label class="flex flex-col"><span class="text-xs text-gray-500">To</span>
                     <input type="date" name="to" value="{{ old('to', $to->toDateString()) }}" @class([$field, 'border-red-500 ring-1 ring-red-500' => $dateError])
-                           @if ($dateError) aria-invalid="true" aria-describedby="date-error" @endif onchange="this.form.requestSubmit()"></label>
-                <select name="status" class="{{ $field }} min-w-[10rem]" aria-label="Status" onchange="this.form.requestSubmit()">
+                           @if ($dateError) aria-invalid="true" aria-describedby="date-error" @endif data-autosubmit></label>
+                <select name="status" class="{{ $field }} min-w-[10rem]" aria-label="Status" data-autosubmit>
                     <option value="">Any status</option>
                     @foreach (\App\Services\DashboardService::STATUS_FILTERS as $s)
                         <option value="{{ $s }}" @selected(($filters['status'] ?? null) === $s)>{{ \App\Support\Status::label($s) }}</option>
                     @endforeach
                 </select>
                 @if ($showDetails)
-                    <select name="verification" class="{{ $field }} min-w-[11rem]" aria-label="Verification result" onchange="this.form.requestSubmit()">
+                    <select name="verification" class="{{ $field }} min-w-[11rem]" aria-label="Verification result" data-autosubmit>
                         <option value="">Any verification</option>
                         @foreach (\App\Services\DashboardService::VERIFICATION_FILTERS as $v)
                             <option value="{{ $v }}" @selected(($filters['verification'] ?? null) === $v)>{{ \App\Support\Status::label($v) }}</option>
                         @endforeach
                     </select>
                 @endif
-                <label class="flex items-center gap-1 py-2"><input type="checkbox" name="needs_review" value="1" @checked(! empty($filters['needs_review'])) onchange="this.form.requestSubmit()"> Needs review</label>
+                <label class="flex items-center gap-1 py-2"><input type="checkbox" name="needs_review" value="1" @checked(! empty($filters['needs_review'])) data-autosubmit> Needs review</label>
                 <div class="flex gap-2 ms-auto">
                     <button class="px-4 py-2 bg-gray-800 text-white rounded-lg">Apply</button>
                     <a href="{{ route('admin.attendance.index') }}" class="px-4 py-2 border rounded-lg text-center">Reset</a>
@@ -289,7 +289,7 @@
         </div>
     </div>
 
-    <script>
+    <script nonce="{{ Vite::cspNonce() }}">
         // Swap in a fresh copy of today's table every 60 s (same filters, same page).
         setInterval(async () => {
             const box = document.getElementById('attendance-table');

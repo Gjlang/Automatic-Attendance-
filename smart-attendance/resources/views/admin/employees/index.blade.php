@@ -75,7 +75,7 @@
                                         @php($to = $employee->status === 'active' ? 'inactive' : 'active')
                                         {{-- The reason is required for the audit log: asked in a prompt, cancel = nothing sent. --}}
                                         <form method="POST" action="{{ route('admin.employees.status', $employee) }}" class="inline"
-                                            onsubmit="const r = prompt(@js(($to === 'inactive' ? 'Deactivate ' : 'Reactivate ').$employee->name.'? Reason (saved in the audit log):')); if (!r || r.trim().length < 3) return false; this.reason.value = r;">
+                                            data-reason-prompt="{{ ($to === 'inactive' ? 'Deactivate ' : 'Reactivate ').$employee->name.'? Reason (saved in the audit log):' }}">
                                             @csrf
                                             <input type="hidden" name="status" value="{{ $to }}"><input type="hidden" name="reason">
                                             <button class="ml-4 {{ $to === 'inactive' ? 'text-amber-700' : 'text-green-700' }}">{{ $to === 'inactive' ? 'Deactivate' : 'Reactivate' }}</button>

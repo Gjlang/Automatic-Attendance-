@@ -76,7 +76,7 @@
         </div>
     </div>
 
-    <script>
+    <script nonce="{{ Vite::cspNonce() }}">
         function gpsRecorder() {
             return {
                 target: 20, readings: [], last: null, running: false, watch: null, error: '',

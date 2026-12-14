@@ -84,7 +84,7 @@
                         <option value="{{ $key }}" @selected(request('type') === $key)>{{ $label }}</option>
                     @endforeach
                 </select>
-                <select name="user_id" class="{{ $field }} max-w-[14rem]" aria-label="Filter employee" onchange="this.form.submit()">
+                <select name="user_id" class="{{ $field }} max-w-[14rem]" aria-label="Filter employee" data-autosubmit>
                     <option value="">All employees</option>
                     @foreach ($people as $e)
                         <option value="{{ $e->id }}" @selected(request('user_id') == $e->id)>{{ $e->name }} ({{ $e->employee_id }})</option>

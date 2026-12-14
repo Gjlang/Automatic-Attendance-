@@ -23,6 +23,33 @@ window.goBack = (fallback) => {
     }
 };
 
+// No inline on...= handlers (the Content-Security-Policy blocks them): these data attributes do the same jobs.
+//  data-autosubmit (+ data-sync-min="to"): a filter field sends its form when changed
+//  data-print / data-go-back / data-submit-form (log out link): click actions
+//  data-reason-prompt="Question": asks for a reason (3+ characters) into the form's "reason" field before sending
+document.addEventListener('change', (e) => {
+    const el = e.target;
+    if (!el.matches?.('[data-autosubmit]') || !el.form) return;
+    const other = el.dataset.syncMin && el.form.elements[el.dataset.syncMin];
+    if (other && other.value < el.value) other.value = el.value;
+    el.form.requestSubmit();
+});
+document.addEventListener('click', (e) => {
+    const el = e.target.closest?.('[data-print], [data-go-back], [data-submit-form]');
+    if (!el) return;
+    e.preventDefault();
+    if ('print' in el.dataset) window.print();
+    else if ('goBack' in el.dataset) window.goBack(el.href);
+    else el.closest('form')?.submit();
+});
+document.addEventListener('submit', (e) => {
+    const form = e.target;
+    if (!form.dataset.reasonPrompt) return;
+    const reason = window.prompt(form.dataset.reasonPrompt);
+    if (!reason || reason.trim().length < 3) { e.preventDefault(); e.stopImmediatePropagation(); return; }
+    form.elements.reason.value = reason;
+}, true);
+
 // Confirm before a risky submit: data-confirm="Question?" on the form or on the button pressed.
 // Uses the layout's <dialog id="confirm-dialog"> (falls back to the browser's confirm on pages without it).
 const askConfirm = (message) => {

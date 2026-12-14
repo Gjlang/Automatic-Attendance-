@@ -231,7 +231,7 @@
         </div>
     </div>
 
-    <script>
+    <script nonce="{{ Vite::cspNonce() }}">
         // Fast: the first reading within the accuracy limit is used at once, and a position the phone found in the
         // last 30 s counts (often instant). Otherwise waits at most 8 s and sends the best it got.
         // Sends the 10 best readings; the server picks one and computes the distance.
@@ -379,7 +379,7 @@
         }
     </script>
 
-    <script>
+    <script nonce="{{ Vite::cspNonce() }}">
         (function () {
             const clock = document.getElementById('clock');
             const dt = document.getElementById('device_time');

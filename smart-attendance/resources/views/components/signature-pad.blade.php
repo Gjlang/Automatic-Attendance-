@@ -19,7 +19,7 @@
 </div>
 
 @once
-    <script>
+    <script nonce="{{ Vite::cspNonce() }}">
         function signaturePad() {
             return {
                 drawing: false, drawn: false, error: false, ctx: null,

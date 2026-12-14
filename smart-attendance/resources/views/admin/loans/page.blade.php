@@ -7,7 +7,7 @@
                 @can('manage-assets')
                     <a href="{{ route('admin.assets.index') }}" class="btn-secondary btn-sm">Manage assets</a>
                 @endcan
-                <button type="button" onclick="window.print()" class="btn-secondary btn-sm">Print</button>
+                <button type="button" data-print class="btn-secondary btn-sm">Print</button>
             </div>
         </div>
     </x-slot>

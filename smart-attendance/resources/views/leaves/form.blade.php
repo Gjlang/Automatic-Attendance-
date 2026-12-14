@@ -22,7 +22,7 @@
     <div class="print:hidden max-w-3xl mx-auto px-4 pt-4 flex flex-wrap items-center gap-3 text-sm">
         <a href="{{ url()->previous() !== url()->current() ? url()->previous() : route('dashboard') }}" class="text-indigo-700">&larr; Back</a>
         <x-status-badge :status="$leave->status" />
-        <button type="button" onclick="window.print()" class="ms-auto px-4 py-2 rounded-lg bg-gray-800 text-white">Print / save as PDF</button>
+        <button type="button" data-print class="ms-auto px-4 py-2 rounded-lg bg-gray-800 text-white">Print / save as PDF</button>
     </div>
 
     <main class="sheet max-w-3xl mx-auto my-4 bg-white shadow rounded-xl p-8 text-sm space-y-6" data-testid="leave-form">
