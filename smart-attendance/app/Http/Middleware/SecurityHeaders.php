@@ -15,6 +15,7 @@ use Symfony\Component\HttpFoundation\Response;
  *   then config:cache, no code upload). Scripts: this site's files plus inline <script> blocks carrying this request's
  *   nonce, never a wildcard. 'unsafe-eval' is for Alpine.js (x-data / @click expressions), 'wasm-unsafe-eval' for the
  *   face-api WebAssembly code. There are no inline on...= handlers (resources/js/app.js data attributes instead).
+ * Images: blob: is the page's own camera/upload preview (URL.createObjectURL), data: the signature and QR images.
  * Non-HTML responses (JSON, downloads, photos, videos) always get a locked-down CSP, enforced.
  * Behind a load balancer, configure trusted proxies so isSecure() sees the original scheme.
  */
@@ -65,7 +66,7 @@ class SecurityHeaders
     {
         return "default-src 'self'; script-src 'self' 'nonce-{$nonce}' 'unsafe-eval' 'wasm-unsafe-eval'; "
             ."style-src 'self' 'unsafe-inline' https://fonts.bunny.net; font-src 'self' https://fonts.bunny.net; "
-            ."img-src 'self' data:; connect-src 'self'; worker-src 'self'; object-src 'none'; "
+            ."img-src 'self' data: blob:; connect-src 'self'; worker-src 'self'; object-src 'none'; "
             ."frame-ancestors 'none'; form-action 'self'; base-uri 'self'";
     }
 }
