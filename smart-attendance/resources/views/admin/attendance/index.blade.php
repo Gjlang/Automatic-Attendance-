@@ -2,9 +2,16 @@
     <x-slot name="header">
         <div class="flex flex-wrap items-center justify-between gap-2">
             <h2 class="font-semibold text-xl text-gray-800 leading-tight">Attendance dashboard</h2>
-            @can('review-attendance')
-                <a href="{{ route('admin.review.index') }}" class="px-3 py-2 bg-amber-500 text-white rounded-lg text-sm">Review queue ({{ $overview['pending'] }} pending today)</a>
-            @endcan
+            <div class="flex flex-wrap items-center gap-2 text-sm">
+                {{-- Export = the table below with the same dates and filters, all rows. (Kept inline on purpose: a short php directive here breaks the php block below.) --}}
+                <span class="text-gray-500">Export:</span>
+                @foreach (['xlsx' => 'Excel', 'csv' => 'CSV', 'pdf' => 'PDF'] as $fmt => $name)
+                    <a href="{{ route('admin.attendance.export', array_filter($filters, fn ($v) => $v !== null && $v !== '') + ['from' => $from->toDateString(), 'to' => $to->toDateString(), 'format' => $fmt]) }}" class="px-3 py-2 bg-white border rounded-lg hover:bg-gray-50">{{ $name }}</a>
+                @endforeach
+                @can('review-attendance')
+                    <a href="{{ route('admin.review.index') }}" class="px-3 py-2 bg-amber-500 text-white rounded-lg">Review queue ({{ $overview['pending'] }} pending today)</a>
+                @endcan
+            </div>
         </div>
     </x-slot>
 
@@ -37,6 +44,7 @@
 
     <div class="py-6">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
+            <x-flash />
             {{-- Overview for today, refreshed every 60 s from a small endpoint --}}
             <section x-data="overviewCards(@js($overview), '{{ route('admin.attendance.overview') }}')" aria-labelledby="today-heading">
                 <div class="flex items-baseline justify-between mb-2">
