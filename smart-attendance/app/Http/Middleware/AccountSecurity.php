@@ -10,6 +10,7 @@ use Symfony\Component\HttpFoundation\Response;
 
 /**
  * For signed-in users, in this order:
+ *  0. everyone: signed out attendance.security.session_max_hours after signing in (phones can be shared);
  *  1. admin roles: session ends after attendance.security.admin_idle_minutes without activity
  *     (employees keep their long session so the evening scan needs no login);
  *  2. accounts flagged must_change_password (seeded / demo accounts) must pick a new password first.
@@ -26,6 +27,17 @@ class AccountSecurity
             return $next($request);
         }
         $session = $request->session();
+        $since = (int) $session->get('signed_in_at', 0);
+        if ($since === 0) {
+            $session->put('signed_in_at', now()->getTimestamp());
+        } elseif (now()->getTimestamp() - $since > config('attendance.security.session_max_hours') * 3600) {
+            SecurityLog::record('session_timeout', $user);
+            Auth::guard('web')->logout();
+            $session->invalidate();
+            $session->regenerateToken();
+
+            return redirect()->route('login')->withErrors(['email' => 'Please sign in again (sign-ins last '.config('attendance.security.session_max_hours').' hours).']);
+        }
 
         if ($user->hasAdminRole()) {
             $last = (int) $session->get('last_activity_at', now()->getTimestamp());

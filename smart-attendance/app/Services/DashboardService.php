@@ -308,9 +308,10 @@ class DashboardService
     {
         $status = match (true) {
             $day !== null => $day->day_status ?? 'present',
-            $onLeave => 'on_leave',
+            // Leave covers working days only: a weekend or holiday inside a leave stays H / off, not L.
             $holiday => 'holiday',
             $schedule && ! $schedule->isWorkingDay($date) => 'off',
+            $onLeave => 'on_leave',
             default => 'not_checked_in',
         };
 

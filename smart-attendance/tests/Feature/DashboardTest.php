@@ -477,7 +477,7 @@ class DashboardTest extends TestCase
 
         // Already reviewed ones are skipped, not decided twice.
         $this->actingAs($hr)->post('/admin/review/bulk', ['ids' => [$a->id, $untouched->id], 'decision' => 'reject', 'comment' => 'second pass'])
-            ->assertSessionHas('status', '1 record(s) updated. 1 skipped (already reviewed).');
+            ->assertSessionHas('status', '1 record(s) updated. 1 skipped (already reviewed, or your own scan).');
         $this->assertSame('present_on_time', $a->fresh()->status);
         $this->assertSame('rejected', $untouched->fresh()->review_decision);
 

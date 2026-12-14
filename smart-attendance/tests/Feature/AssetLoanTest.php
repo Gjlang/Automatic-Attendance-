@@ -269,8 +269,18 @@ class AssetLoanTest extends TestCase
     {
         $loan = $this->loan($this->staff, 'L01', '2026-12-01', '2026-12-05');
 
+        // The borrower reports it; it is not returned until an approver confirms.
         $this->actingAs($this->staff)->post("/loans/{$loan->id}/return")->assertSessionHasNoErrors();
+        $loan->refresh();
+        $this->assertSame('approved', $loan->status);
+        $this->assertTrue($loan->returnRequested());
+        $this->assertSame('return_requested', $loan->displayStatus());
+        Notification::assertSentTo($this->approver, LoanUpdate::class, fn ($n) => $n->kind === 'return_requested');
+        Notification::assertNotSentTo($this->staff, LoanUpdate::class, fn ($n) => $n->kind === 'returned');
+        $this->actingAs($this->staff)->post("/loans/{$loan->id}/return")->assertSessionHasErrors('loan'); // reported once
 
+        $this->flushSession();
+        $this->actingAs($this->approver)->post("/loans/{$loan->id}/return")->assertSessionHasNoErrors();
         $loan->refresh();
         $this->assertSame('returned', $loan->status);
         $this->assertSame('2026-12-03', $loan->returned_on->toDateString());
@@ -332,12 +342,17 @@ class AssetLoanTest extends TestCase
         $loan = $this->loan($this->staff, 'L01', '2026-11-25', '2026-11-30');
 
         $this->actingAs($this->staff)->post("/loans/{$loan->id}/return");
+        $this->flushSession();
+        $this->actingAs($this->approver)->post("/loans/{$loan->id}/return"); // approver confirms the reported date
 
         $loan->refresh();
+        $this->assertSame('returned', $loan->status);
         $this->assertTrue($loan->isLate());
         $this->assertSame(3, $loan->daysLate());
         $this->assertSame('late', $loan->displayStatus());
+        $this->flushSession();
         $this->actingAs($this->staff)->get('/my-loans')->assertSee('3 day(s) late');
+        $this->flushSession();
         $this->actingAs($this->approver)->get('/admin/assets-loans?status=late')->assertSee('Lenovo Y50');
     }
 

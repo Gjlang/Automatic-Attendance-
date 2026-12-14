@@ -55,7 +55,7 @@
             <span class="font-medium">Position:</span><span class="{{ $line }}">{{ $leave->user->position }}</span>
             <span class="font-medium">Date(s) of Leave:</span>
             <span class="{{ $line }}">{{ $leave->start_date->uiDate() }}@if (! $leave->start_date->isSameDay($leave->end_date)) &ndash; {{ $leave->end_date->uiDate() }}@endif</span>
-            <span class="font-medium">No of days applied:</span><span class="{{ $line }}">{{ $leave->days }}</span>
+            <span class="font-medium">No of days applied:</span><span class="{{ $line }}">{{ $leave->days }} working day(s)</span>
             <span></span><span></span>
         </div>
         <div class="grid grid-cols-[auto_1fr] gap-3 items-end">

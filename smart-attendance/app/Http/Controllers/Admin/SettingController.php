@@ -37,6 +37,7 @@ class SettingController extends Controller
             'retention_attempt_days' => ['required', 'integer', 'min:1', 'max:3650'],
             'retention_attendance_days' => ['required', 'integer', 'min:1', 'max:3650'],
             'retention_audit_days' => ['required', 'integer', 'min:1', 'max:3650'],
+            'retention_leave_proof_days' => ['sometimes', 'required', 'integer', 'min:1', 'max:3650'],
             'retention_replaced_biometric_days' => ['required', 'integer', 'min:1', 'max:3650'],
             'leaver_biometric_days' => ['required', 'integer', 'min:1', 'max:3650'],
             'notifications_mode' => ['sometimes', 'required', 'in:instant,daily_digest'],

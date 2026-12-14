@@ -24,6 +24,10 @@ Category: {{ $loan->asset->category?->name }}<br>
 <x-mail::button :url="$url">
 {{ $actionText }}
 </x-mail::button>
+@if (! empty($pageUrl))
+
+This button is personal to you. Please do not forward this email. Or [open Assets & Loans]({{ $pageUrl }}) (login needed).
+@endif
 
 {{ config('app.name') }}
 </x-mail::message>

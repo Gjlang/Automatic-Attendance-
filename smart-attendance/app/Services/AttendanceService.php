@@ -897,9 +897,10 @@ class AttendanceService
         for ($d = $from->copy(); $d->lte($to); $d->addDay()) {
             $key = $d->toDateString();
             $day = $days->get($key);
+            // Leave counts on working days only: holidays and off days inside a leave are not leave days.
             $status = $day?->day_status
-                ?? ($leaves->contains(fn ($l) => $d->between($l->start_date, $l->end_date)) ? 'on_leave' : null)
-                ?? (in_array($key, $holidays, true) ? 'holiday' : null);
+                ?? (in_array($key, $holidays, true) ? 'holiday' : null)
+                ?? ($leaves->contains(fn ($l) => $d->between($l->start_date, $l->end_date)) && $this->isWorkingDay($user, $d) ? 'on_leave' : null);
 
             $bucket = $status === 'authorized_absence' ? 'on_leave' : $status; // authorised absence counts like leave
             if ($bucket && isset($totals[$bucket])) {
@@ -1001,5 +1002,13 @@ class AttendanceService
     protected function result(bool $ok, string $kind, string $message, ?string $deviceToken = null): array
     {
         return ['ok' => $ok, 'kind' => $kind, 'message' => $message, 'device_token' => $deviceToken];
+    }
+
+    /** The employee's schedule for that date says it is a working day (no schedule: Monday to Friday). */
+    private function isWorkingDay(User $user, Carbon $date): bool
+    {
+        $schedule = $user->schedule($date);
+
+        return $schedule ? $schedule->isWorkingDay($date) : $date->isWeekday();
     }
 }

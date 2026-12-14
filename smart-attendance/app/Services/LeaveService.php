@@ -32,6 +32,10 @@ class LeaveService
 
     public function create(array $data, User $actor): Leave
     {
+        // HR recording leave for someone (Leave records screen). An employee's own request comes through request().
+        if (($data['status'] ?? 'pending') === 'approved') {
+            $actor->refuseOwn($data['user_id'], 'user_id', 'record approved leave');
+        }
         $data['days'] ??= $this->workingDays(User::findOrFail($data['user_id']), $data['start_date'], $data['end_date']);
         $leave = Leave::create($data + [
             'approved_by' => ($data['status'] ?? 'pending') === 'approved' ? $actor->id : null,
@@ -52,8 +56,8 @@ class LeaveService
         [$from, $to] = self::TRANSITIONS[$action];
         $decision = in_array($to, ['approved', 'rejected'], true);
 
-        if ($decision && (int) $leave->user_id === (int) $actor->id) {
-            throw ValidationException::withMessages(['reason' => 'You cannot approve or reject your own leave request.']);
+        if ($decision || $leave->status === 'approved') { // own pending leave: "Withdraw" on My leave
+            $actor->refuseOwn($leave->user_id, 'reason', $decision ? 'approve or reject leave' : 'cancel approved leave');
         }
         // A signed form gets the approver's signature too (the paper's "HOD's Approval" box). Leave HR recorded
         // itself, and requests made before signatures existed, can be decided without one.
@@ -98,19 +102,20 @@ class LeaveService
             throw ValidationException::withMessages(['start_date' => 'These dates have no working days (weekend or public holiday).']);
         }
 
-        $overlaps = Leave::where('user_id', $employee->id)
-            ->whereIn('status', ['pending', 'approved'])
-            ->whereDate('start_date', '<=', $data['end_date'])
-            ->whereDate('end_date', '>=', $data['start_date'])
-            ->exists();
-
-        if ($overlaps) {
-            throw ValidationException::withMessages(['start_date' => 'You already have leave requested or approved on these dates.']);
-        }
-
         $stored = [];
         try {
             $leave = DB::transaction(function () use ($employee, $data, $proofs, &$stored) {
+                // Checked inside the transaction (user row locked): a double tap cannot create the same leave twice.
+                User::whereKey($employee->id)->lockForUpdate()->first();
+                $overlaps = Leave::where('user_id', $employee->id)
+                    ->whereIn('status', ['pending', 'approved'])
+                    ->whereDate('start_date', '<=', $data['end_date'])
+                    ->whereDate('end_date', '>=', $data['start_date'])
+                    ->exists();
+                if ($overlaps) {
+                    throw ValidationException::withMessages(['start_date' => 'You already have leave requested or approved on these dates.']);
+                }
+
                 $leave = $this->create([
                     'user_id' => $employee->id,
                     'type' => $data['type'],

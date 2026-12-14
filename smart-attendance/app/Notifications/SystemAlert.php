@@ -12,7 +12,7 @@ class SystemAlert extends Notification
 
     public function via(object $notifiable): array
     {
-        return ['mail', 'database'];
+        return ['database', 'mail']; // in-app first: still recorded when the mail server is the problem
     }
 
     public function toMail(object $notifiable): MailMessage

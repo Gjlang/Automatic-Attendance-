@@ -33,6 +33,8 @@
                 <button class="btn-danger">Reject request</button>
             </form>
         </div>
+    @else
+        <p class="text-sm text-gray-600">Already {{ $req->status }}@if ($req->decider) by {{ $req->decider->name }}@endif @if ($req->decided_at) on {{ $req->decided_at->uiDateTime() }}@endif. Nothing more to do.</p>
     @endif
 </main>
 </body>

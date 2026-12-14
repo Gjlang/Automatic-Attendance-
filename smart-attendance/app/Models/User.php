@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Carbon;
+use Illuminate\Validation\ValidationException;
 use Spatie\Permission\Traits\HasRoles;
 
 class User extends Authenticatable
@@ -157,6 +158,17 @@ class User extends Authenticatable
     }
 
     /** Active and not archived: archived employees cannot sign in, scan or borrow. */
+    /**
+     * Nobody approves, rejects, corrects or records their own attendance, corrections or leave: another HR Admin or
+     * Super Admin must do it. (Loans have the same rule in LoanService, which also covers the email link.)
+     */
+    public function refuseOwn(int|string|null $ownerId, string $field, string $what): void
+    {
+        if ($ownerId !== null && (int) $ownerId === (int) $this->id) {
+            throw ValidationException::withMessages([$field => "You cannot {$what} for yourself. Another HR Admin or Super Admin must do it."]);
+        }
+    }
+
     public function isActive(): bool
     {
         return $this->status === 'active' && $this->archived_at === null;

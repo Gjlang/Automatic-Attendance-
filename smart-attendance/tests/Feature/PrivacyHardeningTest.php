@@ -405,6 +405,8 @@ class PrivacyHardeningTest extends TestCase
 
     public function test_health_endpoint_reports_ok_and_failing_dependencies(): void
     {
+        $this->getJson('/health')->assertOk()->assertExactJson(['status' => 'ok']); // public: no details
+        $this->actingAs($this->user('Super Admin'));
         $this->getJson('/health')->assertOk()->assertJson(['status' => 'ok', 'checks' => ['database' => true, 'face_service' => true]]);
 
         config(['attendance.face.driver' => 'managed']); // stub: never healthy

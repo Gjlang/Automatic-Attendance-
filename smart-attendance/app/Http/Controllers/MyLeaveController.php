@@ -31,6 +31,7 @@ class MyLeaveController extends Controller
     public function store(Request $request, LeaveService $service)
     {
         $this->allow($request);
+        $mb = intdiv((int) config('attendance.leave.proof_max_kb'), 1024);
 
         $data = $request->validate([
             'type' => ['required', Rule::in(array_keys(LeaveType::choices()))],
@@ -54,10 +55,10 @@ class MyLeaveController extends Controller
             'company.required' => 'Please choose your company.',
             'key_holder_id.not_in' => 'The key holder must be someone else.',
             'proofs.max' => 'Attach at most '.Leave::MAX_PROOFS.' files.',
-            'proofs.*.max' => 'Each file must be 5 MB or smaller.',
+            'proofs.*.max' => 'Each file must be '.$mb.' MB or smaller.',
             'proofs.*.mimes' => 'Only JPG, PNG or PDF files are allowed.',
             'proofs.*.mimetypes' => 'Only JPG, PNG or PDF files are allowed.',
-            'proofs.*.uploaded' => 'A file could not be uploaded (too large?). Each file must be 5 MB or smaller.',
+            'proofs.*.uploaded' => 'A file could not be uploaded (too large?). Each file must be '.$mb.' MB or smaller.',
         ]);
 
         $service->request($request->user(), $data, $request->file('proofs', []));

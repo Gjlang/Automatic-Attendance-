@@ -13,6 +13,16 @@
     <div class="py-8">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
 
+            {{-- Emails are queued and sent by the every-minute cron: say so when that cron has stopped. --}}
+            @can('manage-settings')
+                @if (rescue(fn () => app(\App\Services\HealthService::class)->queueStuck(), false, false))
+                    <div role="alert" class="rounded-xl border border-red-300 bg-red-50 p-4 text-sm text-red-800">
+                        <strong>Emails are not being sent.</strong> Messages have been waiting more than 10 minutes, so the every-minute
+                        cron job (queue:work / schedule:run) is probably not running. Check cPanel &gt; Cron Jobs.
+                    </div>
+                @endif
+            @endcan
+
             {{-- SETUP: shown to settings admins until every checkable step is done. --}}
             @can('manage-settings')
                 @php

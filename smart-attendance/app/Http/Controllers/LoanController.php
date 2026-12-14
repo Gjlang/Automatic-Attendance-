@@ -38,11 +38,30 @@ class LoanController extends Controller
         ]);
     }
 
+    /**
+     * Borrower: reports the return, an approver confirms it. Approver on someone else's loan: confirms it at once
+     * (also when the borrower already reported it). An approver's own loan goes the borrower way.
+     */
     public function return(ReturnLoanRequest $request, Loan $loan, LoanService $loans)
     {
-        $loan = $loans->return($loan, $request->validated('returned_on'));
+        $user = $request->user();
+        if ($user->can('approve-loans') && (int) $loan->user_id !== (int) $user->id) {
+            $loan = $loans->return($loan, $request->validated('returned_on'), $user);
 
-        return back()->with('status', "{$loan->asset->code} returned".($loan->isLate() ? " ({$loan->daysLate()} day(s) late)." : '.'));
+            return back()->with('status', "{$loan->asset->code} returned".($loan->isLate() ? " ({$loan->daysLate()} day(s) late)." : '.'));
+        }
+
+        $loan = $loans->requestReturn($loan, $request->validated('returned_on'));
+
+        return back()->with('status', "Return of {$loan->asset->code} reported. It shows as returned once an approver confirms it.");
+    }
+
+    /** Approver: the reported item is not back. */
+    public function declineReturn(Request $request, Loan $loan, LoanService $loans)
+    {
+        $loans->declineReturn($loan, $request->user());
+
+        return back()->with('status', "Return of {$loan->asset->code} declined: it stays on loan. The borrower was told.");
     }
 
     public function cancel(Request $request, Loan $loan, LoanService $loans)

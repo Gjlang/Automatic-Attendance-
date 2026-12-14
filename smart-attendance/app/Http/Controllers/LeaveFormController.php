@@ -29,7 +29,8 @@ class LeaveFormController extends Controller
             'typeLabels' => LeaveType::labels(),
             'balance' => $service->balance($leave->user, (int) $leave->start_date->year),
             'canDecide' => $canDecide,
-            'canCancel' => $user->can('manage-employees') && in_array($leave->status, ['pending', 'approved'], true),
+            'canCancel' => $user->can('manage-employees') && in_array($leave->status, ['pending', 'approved'], true)
+                && ! ($leave->status === 'approved' && (int) $leave->user_id === (int) $user->id),
         ]);
     }
 

@@ -98,6 +98,7 @@ class CorrectionService
     public function approve(CorrectionRequest $request, string $decisionReason, User $actor): void
     {
         $this->ensurePending($request);
+        $actor->refuseOwn($request->user_id, 'decision_reason', 'decide a correction request');
 
         DB::transaction(function () use ($request, $decisionReason, $actor) {
             if ($request->isAppeal()) {
@@ -116,6 +117,7 @@ class CorrectionService
     public function reject(CorrectionRequest $request, string $decisionReason, User $actor): void
     {
         $this->ensurePending($request);
+        $actor->refuseOwn($request->user_id, 'decision_reason', 'decide a correction request');
         DB::transaction(fn () => $this->decide($request, 'rejected', $decisionReason, $actor));
         $this->notifyDecision($request->fresh());
     }

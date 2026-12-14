@@ -35,6 +35,7 @@ use App\Http\Controllers\LeaveProofController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\PrivacyController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\SopVideoController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', fn () => redirect()->route('dashboard'));
@@ -61,6 +62,11 @@ Route::get('/manifest.webmanifest', fn () => response()->json([
 Route::middleware('throttle:30,1')->whereNumber('loanRequest')->group(function () {
     Route::get('/loan-requests/{loanRequest}/email-decision', [EmailDecisionController::class, 'show'])->name('loan-requests.email-decision');
     Route::post('/loan-requests/{loanRequest}/email-decision', [EmailDecisionController::class, 'decide'])->name('loan-requests.email-decision.store');
+});
+// Confirm (or decline) a return the borrower reported, from the email, no login: same rules as above.
+Route::middleware('throttle:30,1')->whereNumber('loan')->group(function () {
+    Route::get('/loans/{loan}/email-return', [EmailDecisionController::class, 'showReturn'])->name('loans.email-return');
+    Route::post('/loans/{loan}/email-return', [EmailDecisionController::class, 'decideReturn'])->name('loans.email-return.store');
 });
 
 Route::middleware('auth')->group(function () {
@@ -89,6 +95,9 @@ Route::middleware('auth')->group(function () {
     Route::get('/leave-proofs/{leave}/{index}', [LeaveProofController::class, 'show'])->whereNumber('index')->middleware('throttle:60,1')->name('leaves.proof');
     // The signed leave form (printable) and its signature images: same rule as proofs (owner or HR / Super Admin).
     Route::get('/leaves/{leave}/form', [LeaveFormController::class, 'show'])->name('leaves.form');
+    // SOP videos next to the leave form (private disk, signed-in staff only).
+    Route::get('/sop-videos/{file}', [SopVideoController::class, 'show'])->whereIn('file', array_keys(SopVideoController::VIDEOS))
+        ->middleware('throttle:120,1')->name('sop.video');
     Route::get('/leaves/{leave}/signature/{who}', [LeaveFormController::class, 'signature'])
         ->whereIn('who', ['applicant', 'approver'])->middleware('throttle:60,1')->name('leaves.signature');
     Route::get('/attendance/attempts/{attempt}/status', [AttendanceController::class, 'attemptStatus'])
@@ -118,6 +127,7 @@ Route::middleware('auth')->group(function () {
             Route::get('loan-requests/{loanRequest}', [LoanRequestController::class, 'show'])->whereNumber('loanRequest')->name('loan-requests.show');
             Route::get('loans', [AdminLoanController::class, 'legacy'])->defaults('section', 'history')->name('loans.index');
             Route::get('loans/export', [AdminLoanController::class, 'export'])->middleware('throttle:20,1')->name('loans.export');
+            Route::post('loans/{loan}/return-decline', [LoanController::class, 'declineReturn'])->name('loans.return-decline');
         });
         Route::middleware('can:manage-assets')->group(function () {
             // Import before the resource so "import" is not read as an {asset} id.

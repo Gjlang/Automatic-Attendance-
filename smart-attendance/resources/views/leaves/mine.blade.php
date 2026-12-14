@@ -13,6 +13,30 @@
         <div class="max-w-3xl mx-auto px-4 space-y-4">
             <x-flash />
 
+            {{-- SOP videos: how to apply. Collapsed so the form stays near the top; a video downloads only when played. --}}
+            @if ($sopVideos = \App\Http\Controllers\SopVideoController::available())
+                <details class="bg-white shadow rounded-2xl p-4 text-sm" id="sop">
+                    <summary class="cursor-pointer font-semibold text-gray-800">SOP: watch how to apply for leave ({{ count($sopVideos) }} video{{ count($sopVideos) > 1 ? 's' : '' }})</summary>
+                    <div class="mt-3 grid gap-4 sm:grid-cols-2">
+                        @foreach ($sopVideos as $file => $title)
+                            <figure class="space-y-1">
+                                <video controls playsinline preload="none" class="w-full rounded-lg bg-black aspect-video"
+                                       src="{{ route('sop.video', $file) }}" aria-label="{{ $title }}"></video>
+                                <figcaption class="text-gray-700">{{ $title }}</figcaption>
+                            </figure>
+                        @endforeach
+                    </div>
+                </details>
+            @endif
+
+            {{-- On a phone the form is long: jump straight to the status of earlier forms. --}}
+            @if ($leaves->total())
+                <a href="#my-forms" class="flex items-center justify-between rounded-xl bg-white shadow px-4 py-3 text-sm">
+                    <span>My leave forms ({{ $leaves->total() }})@if ($waiting = $leaves->where('status', 'pending')->count()) · <span class="font-medium text-amber-800">{{ $waiting }} waiting for HR</span>@endif</span>
+                    <span class="text-indigo-700 underline">See status &darr;</span>
+                </a>
+            @endif
+
             {{-- The paper "Leave Form", online. HR / Super Admin approve it and sign below the applicant. --}}
             <form method="POST" action="{{ route('leaves.store') }}" enctype="multipart/form-data" class="bg-white shadow rounded-2xl p-5 space-y-4 text-sm"
                 x-data="leavePreview(@js(old('type', array_key_first($typeChoices))), @js($proofTypes), @js(route('leaves.preview')), @js(config('attendance.leave.notice_days')))"
@@ -27,7 +51,7 @@
                     <legend class="font-medium">Company</legend>
                     <div class="mt-1 grid sm:grid-cols-3 gap-2">
                         @foreach ($companies as $c)
-                            <label class="flex items-center gap-2 rounded-lg border p-2">
+                            <label class="flex items-center gap-2 rounded-lg border p-3">
                                 <input type="radio" name="company" value="{{ $c }}" required @checked(old('company', count($companies) === 1 ? $c : null) === $c)> {{ $c }}
                             </label>
                         @endforeach
@@ -38,7 +62,7 @@
                     <legend class="font-medium">Type of leave</legend>
                     <div class="mt-1 grid sm:grid-cols-2 gap-2">
                         @foreach ($typeChoices as $key => $label)
-                            <label class="flex items-center gap-2 rounded-lg border p-2">
+                            <label class="flex items-center gap-2 rounded-lg border p-3">
                                 <input type="radio" name="type" value="{{ $key }}" x-model="type" required>
                                 <span>{{ $label }} @if (in_array($key, $proofTypes, true))<span class="text-xs text-gray-500">(attach document)</span>@endif</span>
                             </label>
@@ -73,7 +97,7 @@
                     </div>
                 </div>
                 <div class="-mt-2 space-y-1" aria-live="polite">
-                    <p class="text-xs text-gray-500" x-show="info === null">No. of days applied is counted for you: your working days, public holidays left out.</p>
+                    <p class="text-xs text-gray-500" x-show="info === null">No. of days applied is counted for you: working days only, weekends and public holidays are not counted.</p>
                     <template x-if="info">
                         <div class="space-y-1">
                             <p class="font-medium" data-testid="days-preview">No. of days applied: <span x-text="info.days"></span> working day(s)</p>
@@ -96,7 +120,10 @@
                     <input id="proofs" type="file" name="proofs[]" multiple :required="proofTypes.includes(type)" accept="image/jpeg,image/png,application/pdf,.jpg,.jpeg,.png,.pdf"
                            class="mt-1 block w-full text-sm file:me-3 file:px-3 file:py-2 file:rounded-lg file:border-0 file:bg-indigo-50 file:text-indigo-700"
                            aria-describedby="proofs-help">
-                    <p id="proofs-help" class="mt-1 text-xs text-gray-500">Photo or PDF (JPG, PNG, PDF), up to {{ \App\Models\Leave::MAX_PROOFS }} files, 5 MB each. Only you and HR can see them.</p>
+                    <p id="proofs-help" class="mt-1 text-xs text-gray-500">Photo or PDF (JPG, PNG, PDF), up to {{ \App\Models\Leave::MAX_PROOFS }} files, {{ intdiv((int) config('attendance.leave.proof_max_kb'), 1024) }} MB each. Only you and HR can see them.</p>
+                    @if ($errors->any())
+                        <p class="mt-1 text-xs font-medium text-amber-700">Files are not kept after an error: please attach them again.</p>
+                    @endif
                 </div>
 
                 <ul class="list-disc ms-5 text-xs text-gray-600 space-y-1">
@@ -126,7 +153,7 @@
                     <div class="p-4 flex flex-wrap items-center gap-3">
                         <span class="font-medium">{{ $typeLabels[$leave->type] ?? ucfirst($leave->type) }}</span>
                         <span>{{ $leave->start_date->uiDate() }} &ndash; {{ $leave->end_date->uiDate() }}</span>
-                        @if ($leave->days !== null) <span class="text-gray-500">{{ $leave->days }} day(s)</span> @endif
+                        @if ($leave->days !== null) <span class="text-gray-500">{{ $leave->days }} working day(s)</span> @endif
                         <x-status-badge :status="$leave->status" />
                         <a href="{{ route('leaves.form', $leave) }}" class="text-xs text-indigo-700 underline">View / print form</a>
                         @if ($leave->decision_reason)

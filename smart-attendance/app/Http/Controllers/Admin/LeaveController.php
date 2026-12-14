@@ -47,7 +47,7 @@ class LeaveController extends Controller
 
         return response()->streamDownload(function () use ($rows, $labels, $cell) {
             $out = fopen('php://output', 'w');
-            fputcsv($out, ['Employee ID', 'Name', 'Company', 'Type', 'From', 'To', 'Days', 'Status', 'Reason', 'Key holder', 'Decided by', 'Decided at', 'Decision note']);
+            fputcsv($out, ['Employee ID', 'Name', 'Company', 'Type', 'From', 'To', 'Working days', 'Status', 'Reason', 'Key holder', 'Decided by', 'Decided at', 'Decision note']);
             foreach ($rows as $l) {
                 fputcsv($out, array_map($cell, [$l->user?->employee_id, $l->user?->name, $l->company, $labels[$l->type] ?? $l->type,
                     $l->start_date->toDateString(), $l->end_date->toDateString(), $l->days, $l->status, $l->note, $l->keyHolder?->name,
@@ -67,17 +67,22 @@ class LeaveController extends Controller
         $leaves = Leave::with('user')->whereIn('status', ['approved', 'pending'])
             ->whereDate('start_date', '<=', $end)->whereDate('end_date', '>=', $month)->orderBy('start_date')->get();
 
+        $holidays = \App\Models\Holiday::whereBetween('date', [$month->toDateString(), $end->toDateString().' 23:59:59'])->get();
+        // Leave covers working days only: same rule as LeaveService::workingDays (schedule of the leave's first day).
+        $schedules = $leaves->mapWithKeys(fn ($l) => [$l->id => $l->user->schedule($l->start_date)]);
+        $works = fn ($l, $d) => ($schedules[$l->id] ? $schedules[$l->id]->isWorkingDay($d) : $d->isWeekday())
+            && ! $holidays->contains(fn ($h) => $h->date->isSameDay($d) && ($h->department_id === null || (int) $h->department_id === (int) $l->user->department_id));
+
         $days = [];
         for ($d = $month->copy(); $d->lte($end); $d->addDay()) {
-            $days[$d->toDateString()] = $leaves->filter(fn ($l) => $l->start_date->lte($d) && $l->end_date->gte($d))->values();
+            $days[$d->toDateString()] = $leaves->filter(fn ($l) => $l->start_date->lte($d) && $l->end_date->gte($d) && $works($l, $d))->values();
         }
 
         return view('admin.leave-calendar', [
             'month' => $month,
             'days' => $days,
             'typeLabels' => LeaveType::labels(),
-            'holidays' => \App\Models\Holiday::whereBetween('date', [$month->toDateString(), $end->toDateString().' 23:59:59'])
-                ->get()->keyBy(fn ($h) => $h->date->toDateString()),
+            'holidays' => $holidays->keyBy(fn ($h) => $h->date->toDateString()),
         ]);
     }
 
@@ -132,8 +137,9 @@ class LeaveController extends Controller
             'signature' => ['nullable', 'string', 'starts_with:data:image/png;base64', 'max:'.(int) (LeaveService::SIGNATURE_MAX_BYTES * 1.4)],
         ], ['reason.required' => 'Please give a reason to '.$action.' this leave.']);
         $service->transition($leave, $action, $request->input('reason'), $request->user(), $request->input('signature'));
+        $told = $action === 'cancel' || $leave->user?->isActive();
 
-        return back()->with('status', 'Leave updated.');
+        return back()->with('status', 'Leave updated.'.($told ? '' : ' The employee is inactive, so no email was sent.'));
     }
 
     public function storeType(Request $request, LeaveService $service)

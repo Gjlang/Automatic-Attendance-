@@ -61,7 +61,8 @@ document.addEventListener('submit', (e) => {
         buttons.forEach((b) => { b.disabled = true; b.setAttribute('aria-busy', 'true'); });
         form.setAttribute('aria-busy', 'true');
         const reset = () => { buttons.forEach((b) => { b.disabled = false; b.removeAttribute('aria-busy'); }); form.removeAttribute('aria-busy'); };
-        setTimeout(reset, 10000);
+        // Uploads on mobile data can take longer than 10 s: those forms stay busy until the next page loads.
+        if (form.enctype !== 'multipart/form-data') setTimeout(reset, 10000);
         window.addEventListener('pageshow', reset, { once: true });
     }, 0);
 });

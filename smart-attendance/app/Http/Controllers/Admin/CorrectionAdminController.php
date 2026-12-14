@@ -60,6 +60,7 @@ class CorrectionAdminController extends Controller
             'evidence_note' => ['nullable', 'string', 'max:1000'],
         ]);
 
+        $request->user()->refuseOwn($data['user_id'], 'user_id', 'record an absence');
         $service->recordAuthorizedAbsence(User::findOrFail($data['user_id']), Carbon::parse($data['work_date']), $data['reason'], $data['evidence_note'] ?? null);
 
         return back()->with('status', 'Authorised absence recorded.');
@@ -91,6 +92,7 @@ class CorrectionAdminController extends Controller
             'reason' => ['required', 'string', 'min:3', 'max:1000'],
         ]);
 
+        $request->user()->refuseOwn($day->user_id, 'reason', 'correct attendance');
         $service->apply($day->user, $day->work_date, $data['check_in'] ?? null, $data['check_out'] ?? null, $data['reason']);
 
         return back()->with('status', 'Record corrected. The old values are kept in the history.');
@@ -107,6 +109,7 @@ class CorrectionAdminController extends Controller
             'reason' => ['required', 'string', 'min:3', 'max:1000'],
         ]);
 
+        $request->user()->refuseOwn($data['user_id'], 'reason', 'change attendance status');
         $service->setStatus(User::findOrFail($data['user_id']), Carbon::parse($data['work_date']), $data['status'], $data['reason']);
 
         return back()->with('status', 'Status changed to '.str_replace('_', ' ', $data['status']).'. The change is in the history.');

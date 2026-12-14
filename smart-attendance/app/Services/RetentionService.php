@@ -11,6 +11,7 @@ use App\Models\Export;
 use App\Models\FaceProfile;
 use App\Models\FaceVerification;
 use App\Models\GpsReading;
+use App\Models\Leave;
 use App\Models\Setting;
 use App\Models\User;
 use Illuminate\Support\Collection;
@@ -93,7 +94,18 @@ class RetentionService
             $leavers->each(fn ($u) => $this->wipeBiometrics($u, 'leaver retention period ended'));
         }
 
-        // 8. Export files past their download window.
+        // 8. Leave proof files (often medical): the files go, the leave and its signed form stay.
+        $proofs = Leave::whereNotNull('attachments')->whereDate('end_date', '<', $cutoff('retention_leave_proof_days'))
+            ->whereNotIn('user_id', $held)->get(['id', 'attachments']);
+        $counts['leave_proofs'] = $proofs->count();
+        if (! $dryRun) {
+            foreach ($proofs as $leave) {
+                Storage::disk(LeaveService::PROOF_DISK)->delete(array_column($leave->attachments ?? [], 'path'));
+                $leave->update(['attachments' => null]);
+            }
+        }
+
+        // 9. Export files past their download window.
         $counts['export_files'] = Export::whereIn('status', ['ready', 'failed'])->where('expires_at', '<', now())->count();
         if (! $dryRun) {
             app(ExportService::class)->prune();

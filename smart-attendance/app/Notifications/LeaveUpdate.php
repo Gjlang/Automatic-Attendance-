@@ -57,6 +57,8 @@ class LeaveUpdate extends Notification implements ShouldQueue
             'intro' => $intro,
             'leave' => $l,
             'type' => LeaveType::labels()[$l->type] ?? ucfirst($l->type),
+            // Working days only (weekends and public holidays are not counted), as saved when the leave was made.
+            'workingDays' => $l->days ?? app(\App\Services\LeaveService::class)->workingDays($l->user, $l->start_date, $l->end_date),
             'showEmployee' => $this->kind === 'submitted',
             'decisionReason' => $this->kind === 'decided' ? $l->decision_reason : null,
             'proofs' => count($l->attachments ?? []),

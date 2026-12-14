@@ -182,6 +182,10 @@
                             <input id="retention_audit_days" type="number" name="retention_audit_days" value="{{ $values['retention_audit_days'] }}" class="{{ $field }}">
                         </div>
                         <div>
+                            <label class="text-sm font-medium" for="retention_leave_proof_days">Leave proof files (after the leave ends)</label>
+                            <input id="retention_leave_proof_days" type="number" name="retention_leave_proof_days" value="{{ $values['retention_leave_proof_days'] }}" class="{{ $field }}">
+                        </div>
+                        <div>
                             <label class="text-sm font-medium" for="retention_replaced_biometric_days">Replaced face profiles</label>
                             <input id="retention_replaced_biometric_days" type="number" name="retention_replaced_biometric_days" value="{{ $values['retention_replaced_biometric_days'] }}" class="{{ $field }}">
                         </div>

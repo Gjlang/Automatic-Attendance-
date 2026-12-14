@@ -69,7 +69,8 @@ class LoanService
             'assets' => $request->loans->pluck('asset.code')->all(), 'date_out' => $from->toDateString(), 'expected_return' => $to->toDateString(),
         ]);
         // One email per address: approvers first (they also get the in-app notice), then the extra addresses.
-        foreach ($this->approvalMailTo() as $email => $to) {
+        // Not to the borrower: nobody decides their own request (an approver who borrows waits for another one).
+        foreach ($this->approvalMailTo($user) as $email => $to) {
             $this->notifyOnce("submitted:{$request->id}:{$email}", $to, new LoanUpdate('submitted', $request->loans));
         }
         $this->notifyOnce("received:{$request->id}", $user, new LoanUpdate('received', $request->loans));
@@ -83,14 +84,17 @@ class LoanService
      *
      * @return array<string, User|\Illuminate\Notifications\AnonymousNotifiable>
      */
-    public function approvalMailTo(): array
+    public function approvalMailTo(?User $except = null): array
     {
         $to = [];
         foreach ($this->approvalRecipients() as $user) {
             $to[Str::lower($user->email)] = $user;
         }
+        if ($except) {
+            unset($to[Str::lower($except->email)]);
+        }
         foreach (self::emailList(Setting::get('loan_notify_emails')) as $email) {
-            if (! isset($to[$email]) && filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            if (! isset($to[$email]) && $email !== Str::lower((string) $except?->email) && filter_var($email, FILTER_VALIDATE_EMAIL)) {
                 $to[$email] = Notification::route('mail', $email);
             }
         }
@@ -101,8 +105,8 @@ class LoanService
     /** $approver null + $viaEmail: decided from the email link by an address with no account (see EmailDecisionController). */
     public function approve(LoanRequest $request, ?User $approver, ?string $viaEmail = null): LoanRequest
     {
-        $request = DB::transaction(function () use ($request, $approver) {
-            $request = $this->lockPending($request);
+        $request = DB::transaction(function () use ($request, $approver, $viaEmail) {
+            $request = $this->lockPending($request, $approver, $viaEmail);
             $loans = $request->loans()->where('status', 'pending')->get();
             if ($loans->isEmpty()) {
                 $this->fail('request', 'This request has no items left to approve.');
@@ -124,8 +128,8 @@ class LoanService
     public function reject(LoanRequest $request, ?User $approver, ?string $reason = null, ?string $viaEmail = null): LoanRequest
     {
         $reason = trim((string) $reason) ?: null;
-        $request = DB::transaction(function () use ($request, $approver, $reason) {
-            $request = $this->lockPending($request);
+        $request = DB::transaction(function () use ($request, $approver, $reason, $viaEmail) {
+            $request = $this->lockPending($request, $approver, $viaEmail);
             $request->loans()->where('status', 'pending')->update(['status' => 'rejected']);
             $request->update(['status' => 'rejected', 'decided_by' => $approver?->id, 'decided_at' => now(), 'rejection_reason' => $reason]);
 
@@ -158,28 +162,103 @@ class LoanService
         return $loan;
     }
 
-    /** No approval needed. $returnedOn defaults to today and must be between Date Out and today. */
-    public function return(Loan $loan, ?string $returnedOn = null): Loan
+    /**
+     * The borrower reports a return. Nothing is "Returned" yet: the approvers (the borrow-request email list) are asked
+     * to confirm it, in the app or from the email. $returnedOn defaults to today and must be between Date Out and today.
+     */
+    public function requestReturn(Loan $loan, ?string $returnedOn = null): Loan
     {
         $loan = DB::transaction(function () use ($loan, $returnedOn) {
-            $loan = Loan::whereKey($loan->id)->lockForUpdate()->firstOrFail();
-            if (! $loan->canReturn()) {
-                $this->fail('loan', 'Only a borrowed item can be returned. Cancel a booking that has not started instead.');
+            $loan = $this->lockBorrowed($loan);
+            if ($loan->returnRequested()) {
+                $this->fail('loan', 'You already reported this return. An approver will confirm it.');
             }
-            $on = $returnedOn ? Carbon::parse($returnedOn)->startOfDay() : today();
-            if ($on->lt($loan->date_out) || $on->gt(today())) {
-                $this->fail('returned_on', 'The return date must be between Date Out and today.');
-            }
+            $loan->update(['returned_on' => $this->returnDate($loan, $returnedOn)]);
+
+            return $loan;
+        });
+
+        $loan->load('asset', 'user');
+        ActivityLogger::audit('loan.return_requested', $loan, null, ['returned_on' => $loan->returned_on->toDateString()]);
+        foreach ($this->approvalMailTo($loan->user) as $email => $to) {
+            $this->notifyOnce("return_requested:{$loan->id}:".now()->timestamp.":{$email}", $to, new LoanUpdate('return_requested', new Collection([$loan])));
+        }
+
+        return $loan;
+    }
+
+    /**
+     * An approver confirms the item is back (reported by the borrower, or marked directly by the approver).
+     * Never by the borrower: $approver (logged in) or $viaEmail (no-login link) must be someone else.
+     */
+    public function return(Loan $loan, ?string $returnedOn = null, ?User $approver = null, ?string $viaEmail = null): Loan
+    {
+        $loan = DB::transaction(function () use ($loan, $returnedOn, $approver, $viaEmail) {
+            $loan = $this->lockBorrowed($loan);
+            $this->refuseOwnLoan($loan, $approver, $viaEmail, 'confirm the return of your own loan');
+            $on = $returnedOn ? $this->returnDate($loan, $returnedOn) : ($loan->returned_on ?? today());
             $loan->update(['status' => 'returned', 'returned_on' => $on]);
 
             return $loan;
         });
 
         $loan->load('asset', 'user');
-        ActivityLogger::audit('loan.returned', $loan, null, ['returned_on' => $loan->returned_on->toDateString(), 'late' => $loan->isLate()]);
+        ActivityLogger::audit('loan.returned', $loan, null, ['returned_on' => $loan->returned_on->toDateString(), 'late' => $loan->isLate()]
+            + ($viaEmail ? ['via_email_link' => $viaEmail] : []));
         $this->notifyOnce("returned:{$loan->id}", $loan->user, new LoanUpdate('returned', new Collection([$loan])));
 
         return $loan;
+    }
+
+    /** The approver finds the item is not back: the report is cleared, the loan stays on loan, the borrower is told. */
+    public function declineReturn(Loan $loan, ?User $approver = null, ?string $viaEmail = null): Loan
+    {
+        $loan = DB::transaction(function () use ($loan, $approver, $viaEmail) {
+            $loan = $this->lockBorrowed($loan);
+            $this->refuseOwnLoan($loan, $approver, $viaEmail, 'decide on your own loan');
+            if (! $loan->returnRequested()) {
+                $this->fail('loan', 'There is no reported return to decline.');
+            }
+            $loan->update(['returned_on' => null]);
+
+            return $loan;
+        });
+
+        $loan->load('asset', 'user');
+        ActivityLogger::audit('loan.return_declined', $loan, null, ['status' => 'approved'] + ($viaEmail ? ['via_email_link' => $viaEmail] : []));
+        $this->notifyOnce('return_declined:'.$loan->id.':'.now()->timestamp, $loan->user, new LoanUpdate('return_declined', new Collection([$loan])));
+
+        return $loan;
+    }
+
+    private function lockBorrowed(Loan $loan): Loan
+    {
+        $loan = Loan::with('user')->whereKey($loan->id)->lockForUpdate()->firstOrFail();
+        if (! $loan->canReturn()) {
+            $this->fail('loan', $loan->status === 'returned'
+                ? 'This item was already returned.'
+                : 'Only a borrowed item can be returned. Cancel a booking that has not started instead.');
+        }
+
+        return $loan;
+    }
+
+    private function returnDate(Loan $loan, ?string $returnedOn): Carbon
+    {
+        $on = $returnedOn ? Carbon::parse($returnedOn)->startOfDay() : today();
+        if ($on->lt($loan->date_out) || $on->gt(today())) {
+            $this->fail('returned_on', 'The return date must be between Date Out and today.');
+        }
+
+        return $on;
+    }
+
+    private function refuseOwnLoan(Loan $loan, ?User $approver, ?string $viaEmail, string $what): void
+    {
+        if (($approver && (int) $approver->id === (int) $loan->user_id)
+            || ($viaEmail && Str::lower($viaEmail) === Str::lower((string) $loan->user?->email))) {
+            $this->fail('loan', "You cannot {$what}. Another approver must do it.");
+        }
     }
 
     /**
@@ -199,6 +278,7 @@ class LoanService
 
         $loans = Loan::with('asset', 'user')
             ->where('status', 'approved')
+            ->whereNull('returned_on') // reported back, waiting for an approver: do not remind the borrower
             ->where(fn ($q) => $q->whereDate('expected_return', '<=', $today)->orWhereDate('expected_return', $today->copy()->addDays($soonDays)))
             ->where(fn ($q) => $q->whereNull('last_reminder_at')->orWhereDate('last_reminder_at', '<', $today))
             ->whereHas('user', fn ($q) => $q->active()) // leavers and archived can't sign in; the digest still lists their items
@@ -435,11 +515,17 @@ class LoanService
         }
     }
 
-    private function lockPending(LoanRequest $request): LoanRequest
+    /** Still pending, and not decided by the borrower (logged in, or from an email link sent to their address). */
+    private function lockPending(LoanRequest $request, ?User $approver = null, ?string $viaEmail = null): LoanRequest
     {
-        $request = LoanRequest::whereKey($request->id)->lockForUpdate()->firstOrFail();
+        $request = LoanRequest::with('user')->whereKey($request->id)->lockForUpdate()->firstOrFail();
         if ($request->status !== 'pending') {
             $this->fail('request', "This request was already {$request->status}.");
+        }
+        $own = ($approver && (int) $approver->id === (int) $request->user_id)
+            || ($viaEmail && Str::lower($viaEmail) === Str::lower((string) $request->user?->email));
+        if ($own) {
+            $this->fail('request', 'You cannot approve or reject your own borrow request. Another approver must decide.');
         }
 
         return $request;

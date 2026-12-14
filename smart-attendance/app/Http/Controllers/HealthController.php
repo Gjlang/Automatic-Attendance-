@@ -3,14 +3,16 @@
 namespace App\Http\Controllers;
 
 use App\Services\HealthService;
+use Illuminate\Http\Request;
 
-/** GET /health: 200 when everything is fine, 503 when a dependency fails. No secrets or versions. */
+/** GET /health: 200 when everything is fine, 503 when a dependency fails. Which check failed: signed-in admins only. */
 class HealthController extends Controller
 {
-    public function __invoke(HealthService $health)
+    public function __invoke(Request $request, HealthService $health)
     {
         $result = $health->check();
+        $body = $request->user()?->can('manage-settings') ? $result : ['status' => $result['status']];
 
-        return response()->json($result, $result['status'] === 'ok' ? 200 : 503);
+        return response()->json($body, $result['status'] === 'ok' ? 200 : 503);
     }
 }

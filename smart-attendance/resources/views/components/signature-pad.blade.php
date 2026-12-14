@@ -12,7 +12,8 @@
         :class="error ? 'border-red-500' : 'border-gray-300'"
         role="img" aria-labelledby="{{ $name }}-label" aria-describedby="{{ $name }}-help"
         @pointerdown="start($event)" @pointermove="move($event)" @pointerup="end()" @pointerleave="end()" @pointercancel="end()"></canvas>
-    <input type="hidden" name="{{ $name }}" x-ref="input">
+    {{-- After a validation error the drawn signature comes back (old input), so nobody has to sign twice. --}}
+    <input type="hidden" name="{{ $name }}" x-ref="input" value="{{ str_starts_with((string) old($name), 'data:image/png;base64,') ? old($name) : '' }}">
     <p id="{{ $name }}-help" class="text-xs" :class="error ? 'text-red-600 font-medium' : 'text-gray-500'"
         x-text="error ? 'Please sign in the box before sending.' : 'Sign with your finger or mouse inside the box.'">Sign with your finger or mouse inside the box.</p>
 </div>
@@ -28,6 +29,12 @@
                     this.ctx = c.getContext('2d');
                     this.ctx.scale(ratio, ratio);
                     Object.assign(this.ctx, { lineWidth: 2.2, lineCap: 'round', lineJoin: 'round', strokeStyle: '#111827' });
+                    if (this.$refs.input.value) { // redraw the signature kept from before the error
+                        const img = new Image();
+                        img.onload = () => this.ctx.drawImage(img, 0, 0, c.offsetWidth, c.offsetHeight);
+                        img.src = this.$refs.input.value;
+                        this.drawn = true;
+                    }
                     // Only the form's own submit: a missing signature stops it and says why.
                     this.$el.closest('form')?.addEventListener('submit', (e) => {
                         if (!this.drawn) { e.preventDefault(); e.stopImmediatePropagation(); this.error = true; c.scrollIntoView({ block: 'center' }); }

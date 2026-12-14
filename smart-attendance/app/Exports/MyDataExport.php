@@ -25,7 +25,7 @@ class MyDataExport implements WithMultipleSheets
 
             public function array(): array
             {
-                return $this->r;
+                return array_map(fn ($row) => array_map([ReportExport::class, 'cell'], $row), $this->r); // formula-safe
             }
 
             public function title(): string

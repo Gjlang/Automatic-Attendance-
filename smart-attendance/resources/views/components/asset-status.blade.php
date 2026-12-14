@@ -10,6 +10,7 @@
         'late' => ['Returned late', 'bg-red-50 text-red-800 ring-red-600/30'],
         'pending' => ['Pending', 'bg-yellow-50 text-yellow-900 ring-yellow-600/40'],
         'returned' => ['Returned', 'bg-gray-50 text-gray-800 ring-gray-500/30'],
+        'return_requested' => ['Return waiting for confirmation', 'bg-yellow-50 text-yellow-900 ring-yellow-600/40'],
         'rejected' => ['Rejected', 'bg-rose-50 text-rose-800 ring-rose-600/30'],
         'cancelled' => ['Cancelled', 'bg-gray-100 text-gray-700 ring-gray-500/30'],
         'low' => ['Low stock', 'bg-orange-50 text-orange-900 ring-orange-600/40'],

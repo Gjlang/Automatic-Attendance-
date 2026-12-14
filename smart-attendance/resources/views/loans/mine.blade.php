@@ -19,7 +19,9 @@
                                 <span class="font-medium flex-1">{{ $loan->asset->code }} · {{ $loan->asset->name }}</span>
                                 <span class="text-gray-500">{{ $loan->period() }}</span>
                                 <x-asset-status :status="$loan->displayStatus()" />
-                                @if ($loan->canReturn())
+                                @if ($loan->returnRequested())
+                                    <span class="text-xs text-gray-600">You reported it back on {{ $loan->returned_on->uiDate() }}. Waiting for an approver to confirm.</span>
+                                @elseif ($loan->canReturn())
                                     <button type="button" @click="open = !open" class="px-3 py-1.5 bg-gray-800 text-white rounded-lg">Return</button>
                                 @endif
                                 @if ($loan->canCancel())
@@ -29,7 +31,7 @@
                                     </form>
                                 @endif
                             </div>
-                            @if ($loan->canReturn())
+                            @if ($loan->canReturn() && ! $loan->returnRequested())
                                 <form x-show="open" x-cloak method="POST" action="{{ route('loans.return', $loan) }}" class="flex flex-wrap items-end gap-2 text-sm">
                                     @csrf
                                     <div>
@@ -37,7 +39,8 @@
                                         <input id="returned_on_{{ $loan->id }}" type="date" name="returned_on" value="{{ today()->toDateString() }}"
                                                min="{{ $loan->date_out->toDateString() }}" max="{{ today()->toDateString() }}" class="rounded-lg border-gray-300 text-sm">
                                     </div>
-                                    <button class="px-3 py-2 bg-indigo-600 text-white rounded-lg">Confirm return</button>
+                                    <button class="px-3 py-2 bg-indigo-600 text-white rounded-lg">Report return</button>
+                                    <p class="basis-full text-xs text-gray-500">Hand the item to the office. Chang, Lyndon or Annie confirm the return.</p>
                                 </form>
                             @endif
                         </li>

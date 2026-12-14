@@ -16,7 +16,8 @@ use Illuminate\Support\Facades\URL;
 /**
  * Every asset-loan email (queued, after commit) + in-app notification. $kind: submitted (to the approval-email
  * recipients, users or plain addresses), received, approved, rejected, returned, due_tomorrow, due_soon, due_today,
- * overdue (to borrower), digest (overdue list, to approvers).
+ * overdue, return_declined (to borrower), digest (overdue list, to approvers), return_requested (to the same
+ * recipients as "submitted": the borrower says an item is back, an approver confirms).
  *
  * Queued jobs made by older versions must still run: every property has a default (never read uninitialised).
  */
@@ -24,14 +25,15 @@ class LoanUpdate extends Notification implements ShouldQueue
 {
     use Queueable;
 
-    public const KINDS = ['submitted', 'received', 'approved', 'rejected', 'returned', 'due_tomorrow', 'due_soon', 'due_today', 'overdue', 'digest'];
+    public const KINDS = ['submitted', 'received', 'approved', 'rejected', 'returned', 'due_tomorrow', 'due_soon', 'due_today', 'overdue', 'digest',
+        'return_requested', 'return_declined'];
 
     /** Rows shown in the stock table of the "submitted" email; the rest is a "+N more" line. */
     public const STOCK_ROWS = 100;
 
     /** Kinds that are only true while the loan still has this status (checked again when the queue sends them). */
     private const STILL = ['approved' => 'approved', 'rejected' => 'rejected', 'due_tomorrow' => 'approved',
-        'due_soon' => 'approved', 'due_today' => 'approved', 'overdue' => 'approved'];
+        'due_soon' => 'approved', 'due_today' => 'approved', 'overdue' => 'approved', 'return_requested' => 'approved'];
 
     public string $kind = '';
 
@@ -90,15 +92,25 @@ class LoanUpdate extends Notification implements ShouldQueue
             ]);
         }
 
+        $toApprover = in_array($this->kind, ['digest', 'return_requested'], true);
+        $confirmUrl = $this->kind === 'return_requested'
+            ? $this->returnUrl($notifiable instanceof AnonymousNotifiable ? $notifiable->routeNotificationFor('mail') : $notifiable->email)
+            : null;
+
         return $message->markdown('mail.loans', [
             'greeting' => $greeting,
             'intro' => $intro,
             'loans' => $this->loans,
-            'showBorrower' => $this->kind === 'digest',
+            'showBorrower' => $toApprover,
             'details' => in_array($this->kind, ['received', 'approved'], true),
             'reason' => $this->kind === 'rejected' ? $this->loans->first()?->loanRequest?->rejection_reason : null,
-            'actionText' => $this->kind === 'digest' ? 'Open Assets & Loans' : 'My loans',
-            'url' => $this->kind === 'digest' ? route('admin.assets-loans', [], true).'#overdue' : route('loans.mine'),
+            'actionText' => match (true) {
+                $confirmUrl !== null => 'Confirm or decline the return (no login needed)',
+                $toApprover => 'Open Assets & Loans',
+                default => 'My loans',
+            },
+            'url' => $confirmUrl ?? ($toApprover ? route('admin.assets-loans', [], true).($this->kind === 'digest' ? '#overdue' : '') : route('loans.mine')),
+            'pageUrl' => $confirmUrl ? route('admin.assets-loans', [], true) : null,
         ]);
     }
 
@@ -157,6 +169,19 @@ class LoanUpdate extends Notification implements ShouldQueue
             ['loanRequest' => $requestId, 'email' => strtolower($email)], absolute: false));
     }
 
+    /** Personal no-login link to confirm a reported return (same switch, expiry and address rules as decideUrl). */
+    private function returnUrl(?string $email): ?string
+    {
+        $loanId = $this->loans->first()?->id;
+        if (! $loanId || ! $email || ! Setting::get('loan_email_approval_enabled')) {
+            return null;
+        }
+        $days = max(1, (int) Setting::get('loan_review_link_days'));
+
+        return url(URL::temporarySignedRoute('loans.email-return', now()->addDays($days),
+            ['loan' => $loanId, 'email' => strtolower($email)], absolute: false));
+    }
+
     private function text(): array
     {
         $first = ($this->loans ?? new Collection)->first();
@@ -173,6 +198,8 @@ class LoanUpdate extends Notification implements ShouldQueue
             'due_today' => ['Reminder: return due today', 'Please return this item today.'],
             'overdue' => ['Overdue: please return '.$first?->asset?->code, "This item is {$first?->daysLate()} day(s) late. Please return it as soon as possible."],
             'digest' => ['Overdue items ('.$this->loans->count().')', 'These items are overdue and not returned yet.'],
+            'return_requested' => ["Please confirm a return from {$borrower}", "{$borrower} says this item is back. Please check it and confirm the return (or decline if it is not back)."],
+            'return_declined' => ['Return not confirmed: '.$first?->asset?->code, 'The approver could not confirm this return, so the item is still on loan to you. Please hand it back or contact the approver.'],
             default => ['Asset loan update', ''],
         };
     }

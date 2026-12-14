@@ -78,6 +78,7 @@ class ReviewService
         if ($record->reviewed_at || ! $record->needs_review || $record->superseded_at) {
             throw ValidationException::withMessages(['comment' => 'This record was already reviewed.']);
         }
+        $actor->refuseOwn($record->user_id, 'comment', 'review a scan');
 
         DB::transaction(function () use ($record, $comment, $actor, $decision, $change) {
             $old = $record->only(['status', 'needs_review', 'review_reason']);

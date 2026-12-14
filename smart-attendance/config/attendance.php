@@ -96,6 +96,7 @@ return [
 
     'security' => [
         'admin_idle_minutes' => (int) env('ADMIN_IDLE_MINUTES', 30), // admin sessions end after this much inactivity
+        'session_max_hours' => (int) env('SESSION_MAX_HOURS', 12),   // everyone signs in again after this (shared phones)
         'password_history' => 5,                                     // last N password hashes kept (no longer used to refuse a reuse)
         'max_image_pixels' => 4096 * 4096,                           // refuse to decode larger uploads (decompression bombs)
         // Roles with the short admin idle timeout. (Password length: setting password_min_length, the same for every role.)
@@ -151,7 +152,7 @@ return [
         // Asset-loan emails (Admin > Settings > Asset loans). Every default keeps the behaviour from before these settings.
         'loan_emails_enabled' => true,                                // OFF: in-app notices only, no loan email
         'loan_approval_email_recipients' => 'annie@bluedale.com.my',  // who gets "new borrow request"; empty = every approver
-        'loan_review_link_days' => 7,                                 // the signed review link in that email expires after this
+        'loan_review_link_days' => 2,                                 // the signed review link in that email expires after this
         'loan_due_soon_days' => 1,                                    // due-soon reminder this many days before (1 = "due tomorrow")
         'loan_overdue_reminder_interval_days' => 3,                   // days between overdue reminders (first one at once)
         'loan_overdue_reminder_max' => 5,                             // overdue reminders per loan; 0 = no limit
@@ -177,6 +178,7 @@ return [
         'retention_attempt_days' => 365,             // verification attempts (with their face / liveness / GPS rows)
         'retention_attendance_days' => 2555,         // attendance days and records (7 years, payroll / labour law)
         'retention_audit_days' => 2555,              // audit log
+        'retention_leave_proof_days' => 2555,        // leave proof files (medical letters etc.), counted from the leave's last day
         'retention_replaced_biometric_days' => 30,   // registration photo + template after HR replaced the profile
         'leaver_biometric_days' => 30,               // after deactivation, the leaver's face data is deleted
     ],

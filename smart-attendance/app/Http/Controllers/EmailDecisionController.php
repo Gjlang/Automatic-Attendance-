@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Loan;
 use App\Models\LoanRequest;
 use App\Models\Setting;
 use App\Models\User;
@@ -53,6 +54,35 @@ class EmailDecisionController extends Controller
 
         return redirect()->to($request->fullUrl())
             ->with('status', "Request #{$loanRequest->id} ".($data['decision'] === 'approve' ? 'approved' : 'rejected').'. The borrower gets an email.');
+    }
+
+    /** A return the borrower reported: the approver checks the item and confirms (or declines). Opening changes nothing. */
+    public function showReturn(Request $request, Loan $loan, LoanService $loans)
+    {
+        $email = $this->recipient($request, $loans);
+        $loan->load(['asset.category', 'user.department']);
+
+        return view('loans.email-return', ['loan' => $loan, 'email' => $email]);
+    }
+
+    public function decideReturn(Request $request, Loan $loan, LoanService $loans)
+    {
+        $email = $this->recipient($request, $loans);
+        $data = $request->validate(['decision' => ['required', 'in:confirm,decline']]);
+        $user = User::whereRaw('lower(email) = ?', [$email])->active()->first();
+        $approver = $user?->can('approve-loans') ? $user : null;
+
+        try {
+            $data['decision'] === 'confirm'
+                ? $loans->return($loan, null, $approver, $email)
+                : $loans->declineReturn($loan, $approver, $email);
+        } catch (ValidationException $e) {
+            return redirect()->to($request->fullUrl())->withErrors($e->errors());
+        }
+
+        return redirect()->to($request->fullUrl())->with('status', $data['decision'] === 'confirm'
+            ? 'Return confirmed. The borrower gets an email.'
+            : 'Return declined: the item stays on loan. The borrower gets an email.');
     }
 
     private function recipient(Request $request, LoanService $loans): string

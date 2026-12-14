@@ -21,13 +21,21 @@
                     </span></td>
                     <td data-label="Status"><x-asset-status :status="$loan->displayStatus()" /></td>
                     <td class="sm:text-right print:hidden">
-                        @if ($loan->canReturn())
+                        @if ($loan->canReturn() && (int) $loan->user_id === (int) auth()->id())
+                            <span class="text-xs text-gray-500">Your own loan: another approver confirms the return.</span>
+                        @elseif ($loan->canReturn())
                             <form method="POST" action="{{ route('loans.return', $loan) }}" class="inline-flex flex-wrap justify-end gap-2">
                                 @csrf
-                                <input type="date" name="returned_on" value="{{ $today }}" max="{{ $today }}"
+                                <input type="date" name="returned_on" value="{{ $loan->returned_on?->toDateString() ?? $today }}" max="{{ $today }}"
                                        min="{{ $loan->date_out->toDateString() }}" class="field w-auto" aria-label="Returned on, {{ $loan->asset->code }}">
-                                <button class="btn-primary">Mark returned</button>
+                                <button class="btn-primary">{{ $loan->returnRequested() ? 'Confirm return' : 'Mark returned' }}</button>
                             </form>
+                            @if ($loan->returnRequested())
+                                <form method="POST" action="{{ route('admin.loans.return-decline', $loan) }}" class="inline" data-confirm="The item stays on loan and the borrower is told. Continue?">
+                                    @csrf
+                                    <button class="btn-ghost-danger">Not back</button>
+                                </form>
+                            @endif
                         @elseif ($loan->canCancel())
                             <form method="POST" action="{{ route('loans.cancel', $loan) }}" class="inline" data-confirm="Cancel this booking?">
                                 @csrf

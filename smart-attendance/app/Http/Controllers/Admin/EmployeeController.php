@@ -154,6 +154,10 @@ class EmployeeController extends Controller
         }
         DB::transaction(function () use ($employee, $fill, $data, $request) {
             $employee->fill($fill)->save();
+            if (! empty($data['password']) && ! $employee->is($request->user())) {
+                // HR set a temporary password: the employee picks their own at the next sign-in (other devices are signed out).
+                $employee->forceFill(['must_change_password' => true])->saveQuietly();
+            }
             $employee->syncRoles([$data['role']]);
             $this->registerFace($employee, $request);
         });

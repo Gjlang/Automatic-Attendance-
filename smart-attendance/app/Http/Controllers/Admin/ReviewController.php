@@ -67,7 +67,7 @@ class ReviewController extends Controller
             }
         }
 
-        return back()->with('status', "{$done} record(s) updated.".($skipped ? " {$skipped} skipped (already reviewed)." : ''));
+        return back()->with('status', "{$done} record(s) updated.".($skipped ? " {$skipped} skipped (already reviewed, or your own scan)." : ''));
     }
 
     public function decide(Request $request, AttendanceRecord $record, string $decision, ReviewService $service)

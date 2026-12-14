@@ -77,15 +77,26 @@ class Loan extends Model
         return $this->status === 'pending' || ($this->status === 'approved' && ! $this->hasStarted());
     }
 
+    /** Borrowed (approved and started). The borrower may report the return once; an approver may confirm it. */
     public function canReturn(): bool
     {
         return $this->status === 'approved' && $this->hasStarted();
+    }
+
+    /**
+     * The borrower says it is back (returned_on filled in) but no approver has confirmed it yet. The item still counts
+     * as on loan for stock until Chang, Lyndon or Annie (approvers) confirm. No new column: returned_on while approved.
+     */
+    public function returnRequested(): bool
+    {
+        return $this->status === 'approved' && $this->returned_on !== null;
     }
 
     /** overdue | borrowed | booked | late | <status>, for badges. */
     public function displayStatus(): string
     {
         return match (true) {
+            $this->returnRequested() => 'return_requested',
             $this->isOverdue() => 'overdue',
             $this->status === 'approved' => $this->hasStarted() ? 'borrowed' : 'reserved',
             $this->status === 'returned' && $this->isLate() => 'late',

@@ -104,7 +104,7 @@
                             <span class="font-medium">{{ $leave->user->name }}</span>
                             <span class="text-gray-500">{{ $typeLabels[$leave->type] ?? ucfirst($leave->type) }}</span>
                             <span>{{ $leave->start_date->uiDate() }} &ndash; {{ $leave->end_date->uiDate() }}</span>
-                            @if ($leave->days !== null) <span class="text-gray-500">{{ $leave->days }} day(s)</span> @endif
+                            @if ($leave->days !== null) <span class="text-gray-500">{{ $leave->days }} working day(s)</span> @endif
                             <x-status-badge :status="$leave->status" />
                             @if ($leave->shortNotice() && $leave->status === 'pending')
                                 <span class="badge bg-red-50 text-red-800 ring-red-600/30" title="Annual leave needs {{ config('attendance.leave.notice_days') }} days' notice">Short notice: {{ max($leave->noticeDays(), 0) }} day(s)</span>

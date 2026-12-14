@@ -22,9 +22,17 @@ class HealthService
             }),
             'face_service' => $this->safely(fn () => (bool) app(FaceVerifier::class)->health()['ok']),
             'queue' => $this->safely(fn () => DB::table('failed_jobs')->where('failed_at', '>=', now()->subHour())->count() === 0),
+            // Emails waiting over 10 minutes: the every-minute cron (queue:work) is not running.
+            'queue_running' => $this->safely(fn () => ! $this->queueStuck()),
         ];
 
         return ['status' => in_array(false, $checks, true) ? 'degraded' : 'ok', 'checks' => $checks];
+    }
+
+    /** A job that could have run 10+ minutes ago and was never picked up. */
+    public function queueStuck(): bool
+    {
+        return DB::table('jobs')->whereNull('reserved_at')->where('available_at', '<', now()->subMinutes(10)->getTimestamp())->exists();
     }
 
     private function safely(callable $check): bool

@@ -583,7 +583,7 @@ class LoanEmailGapsTest extends TestCase
 
     public function test_settings_defaults(): void
     {
-        $this->assertSame(7, Setting::get('loan_review_link_days'));
+        $this->assertSame(2, Setting::get('loan_review_link_days'));
         $this->assertSame(1, Setting::get('loan_due_soon_days'));
         $this->assertSame(3, Setting::get('loan_overdue_reminder_interval_days'));
         $this->assertSame(5, Setting::get('loan_overdue_reminder_max'));

@@ -26,7 +26,8 @@ class LogSheet implements FromQuery, WithHeadings, WithMapping, WithTitle
 
     public function map($row): array
     {
-        return LogRegistry::row($this->type, $row);
+        // Log text comes from users (reasons, e-mails tried, browser names): never let a spreadsheet run it as a formula.
+        return array_map([ReportExport::class, 'cell'], LogRegistry::row($this->type, $row));
     }
 
     public function title(): string

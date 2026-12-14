@@ -332,6 +332,7 @@ class FaceVerificationTest extends TestCase
         $this->assertArrayNotHasKey('embedding_encrypted', $profile->toArray());
         $this->assertStringNotContainsString('embedding', json_encode(AuditLog::where('action', 'face.registered')->firstOrFail()->new_values));
 
+        $this->flushSession(); // a new sign-in (the session still holds HR's password check)
         $this->actingAs($user)->get('/attendance')->assertOk();
     }
 
