@@ -16,6 +16,9 @@ class Leave extends Model
     /** Types the paper form marks "(attached document)": proof is required. */
     public const PROOF_TYPES = ['emergency', 'sick', 'medical_unpaid', 'emergency_unpaid'];
 
+    /** Of those, may be sent without the document; the MC is added later on My leave ("Add document"). */
+    public const PROOF_LATER_TYPES = ['sick'];
+
     /** Taken from the annual leave entitlement ("Emergency Leave (AL)" counts as annual leave). */
     public const ANNUAL_TYPES = ['annual', 'emergency'];
 
@@ -49,6 +52,13 @@ class Leave extends Model
     public function shortNotice(): bool
     {
         return $this->type === 'annual' && $this->noticeDays() < (int) config('attendance.leave.notice_days');
+    }
+
+    /** Needs a document, has none yet, and is still open or approved: HR sees "No document yet". */
+    public function missingProof(): bool
+    {
+        return in_array($this->type, self::PROOF_TYPES, true) && empty($this->attachments)
+            && in_array($this->status, ['pending', 'approved'], true);
     }
 
     public function user(): BelongsTo

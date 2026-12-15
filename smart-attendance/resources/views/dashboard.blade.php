@@ -158,6 +158,13 @@
                 @endif
             </x-home-section>
 
+            {{-- SOP VIDEOS: everyone signed in --}}
+            <x-home-section title="SOP videos" subtitle="How-to videos for company procedures." color="gray">
+                <div class="{{ $grid }}">
+                    <x-home-tile :href="route('sop.index')" title="SOP videos" text="Watch the standard operating procedure videos." />
+                </div>
+            </x-home-section>
+
             {{-- PEOPLE (HR) --}}
             @can('manage-employees')
                 <x-home-section title="People" subtitle="Employees, schedules, holidays and leave." color="gray">

@@ -12,8 +12,9 @@ use Illuminate\Notifications\Notification;
 
 /**
  * Leave emails (queued, after commit) + in-app notice. $kind: submitted (to HR / Super Admins / configured addresses,
- * with a link to the review page; the proof files are never attached), decided (to the employee: approved or rejected
- * with the reason). Same look as the loan emails (markdown mail, panel, one button).
+ * with a link to the review page; the proof files are never attached), proof_added (same people: a document such as
+ * the MC was added later), decided (to the employee: approved or rejected with the reason; approved without the
+ * document yet also asks them to add it). Same look as the loan emails (markdown mail, panel, one button).
  */
 class LeaveUpdate extends Notification implements ShouldQueue
 {
@@ -42,6 +43,7 @@ class LeaveUpdate extends Notification implements ShouldQueue
 
         return $this->leave !== null && match ($this->kind) {
             'submitted' => $this->leave->status === 'pending',
+            'proof_added' => in_array($this->leave->status, ['pending', 'approved'], true),
             'decided' => in_array($this->leave->status, ['approved', 'rejected'], true),
             default => false,
         };
@@ -59,10 +61,10 @@ class LeaveUpdate extends Notification implements ShouldQueue
             'type' => LeaveType::labels()[$l->type] ?? ucfirst($l->type),
             // Working days only (weekends and public holidays are not counted), as saved when the leave was made.
             'workingDays' => $l->days ?? app(\App\Services\LeaveService::class)->workingDays($l->user, $l->start_date, $l->end_date),
-            'showEmployee' => $this->kind === 'submitted',
+            'showEmployee' => $this->kind !== 'decided', // HR emails: submitted, proof_added
             'decisionReason' => $this->kind === 'decided' ? $l->decision_reason : null,
             'proofs' => count($l->attachments ?? []),
-            'actionText' => $this->kind === 'submitted' ? 'Review the request' : 'View the form',
+            'actionText' => match ($this->kind) { 'submitted' => 'Review the request', 'proof_added' => 'See the document', default => 'View the form' },
             // Needs login: the form page lets the employee, HR and Super Admin in (and HR signs there).
             'url' => route('leaves.form', $l, true),
         ]);
@@ -79,6 +81,9 @@ class LeaveUpdate extends Notification implements ShouldQueue
 
         return match (true) {
             $this->kind === 'submitted' => ["New leave request from {$name}", "{$name} asked for leave. Please open the request, check the proof and approve or reject it."],
+            $this->kind === 'proof_added' => ["Document added by {$name}", "{$name} added a document (e.g. the MC) to their leave. Open the form to see it."],
+            $this->leave?->status === 'approved' && $this->leave->missingProof()
+                => ['Leave approved', 'Your leave request was approved. Please add your document (e.g. the MC) from My leave: tap "Add document" on this leave.'],
             $this->leave?->status === 'approved' => ['Leave approved', 'Your leave request was approved.'],
             $this->leave?->status === 'rejected' => ['Leave rejected', 'Sorry, your leave request was rejected.'],
             default => ['Leave update', ''],

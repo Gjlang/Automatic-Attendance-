@@ -137,7 +137,7 @@ class LeaveProofAndArrivalOrderTest extends TestCase
         $png = tempnam(sys_get_temp_dir(), 'lp');
         imagepng(imagecreatetruecolor(4, 4), $png);
         $this->ask($bala, ['proofs' => [$this->pdf('a.pdf'), $this->pdf('b.pdf'), $this->pdf('c.pdf'), $this->pdf('d.pdf')]])->assertSessionHasErrors('proofs');
-        $this->ask($bala, ['proofs' => []])->assertSessionHasErrors('proofs');
+        $this->ask($bala, ['type' => 'emergency', 'proofs' => []])->assertSessionHasErrors('proofs'); // sick may follow later
         $this->ask($bala, ['note' => ''])->assertSessionHasErrors('note');
         $this->assertSame(0, Leave::count());
         $this->assertSame([], Storage::disk('local')->allFiles());
@@ -147,6 +147,76 @@ class LeaveProofAndArrivalOrderTest extends TestCase
         $f = Leave::sole()->attachments[0];
         $this->assertSame('image/png', $f['mime']);
         $this->assertStringEndsWith('.png', $f['path']);
+    }
+
+    public function test_sick_leave_is_sent_without_mc_and_the_mc_is_added_later_for_hr_to_see(): void
+    {
+        $bala = $this->person('Bala');
+        $other = $this->person('Other');
+        $this->ask($bala, ['proofs' => []])->assertSessionHasNoErrors();
+        $leave = Leave::sole();
+        $this->assertTrue($leave->missingProof());
+        $this->actingAs($this->hr)->get('/admin/leaves')->assertSee('No document yet');
+        $this->actingAs($this->hr)->get("/leaves/{$leave->id}/form")->assertSee('No document yet', false);
+
+        // HR approves before the MC: allowed, and the approval email asks for the MC.
+        $this->actingAs($this->hr)->post("/admin/leaves/{$leave->id}/approve", ['signature' => self::SIGNATURE])->assertSessionHasNoErrors();
+        Notification::assertSentTo($bala, LeaveUpdate::class, fn ($n) => $n->kind === 'decided'
+            && str_contains((string) $n->toMail($bala)->render(), 'Please add your document'));
+
+        // Only the owner adds; nobody else can, even to see whether the leave exists.
+        $this->actingAs($other)->post("/my-leave/{$leave->id}/proofs", ['proofs' => [$this->pdf()]])->assertNotFound();
+        $this->actingAs($bala)->post("/my-leave/{$leave->id}/proofs", ['proofs' => [$this->pdf('mc.pdf')]])
+            ->assertRedirect('/my-leave')->assertSessionHasNoErrors();
+        $leave->refresh();
+        $this->assertFalse($leave->missingProof());
+        $this->assertSame(['mc.pdf'], array_column($leave->attachments, 'name'));
+        Storage::disk('local')->assertExists($leave->attachments[0]['path']);
+        $this->assertTrue(AuditLog::where('action', 'leave.proof_added')->exists());
+        // HR and Super Admin are emailed that the MC arrived (not the employee).
+        Notification::assertSentTo([$this->annie, $this->hr], LeaveUpdate::class, fn ($n) => $n->kind === 'proof_added'
+            && $n->shouldSend($this->hr, 'mail') && str_contains((string) $n->toMail($this->hr)->render(), 'added a document'));
+        Notification::assertNotSentTo($bala, LeaveUpdate::class, fn ($n) => $n->kind === 'proof_added');
+
+        // HR and Super Admin open it; another employee cannot.
+        $this->actingAs($this->hr)->get("/leave-proofs/{$leave->id}/0")->assertOk();
+        $this->actingAs($this->annie)->get("/leave-proofs/{$leave->id}/0")->assertOk();
+        $this->actingAs($other)->get("/leave-proofs/{$leave->id}/0")->assertForbidden();
+        $this->actingAs($this->hr)->get('/admin/leaves')->assertDontSee('No document yet')->assertSee('mc.pdf');
+
+        // At most 3 files in all; a refused upload leaves no file behind.
+        $this->actingAs($bala)->post("/my-leave/{$leave->id}/proofs", ['proofs' => [$this->pdf('a.pdf'), $this->pdf('b.pdf'), $this->pdf('c.pdf')]])
+            ->assertSessionHasErrors('proofs');
+        $this->assertCount(1, Storage::disk('local')->allFiles("leave-proofs/{$leave->id}"));
+
+        // Cancelled leave takes no more documents.
+        $this->actingAs($this->hr)->post("/admin/leaves/{$leave->id}/cancel", ['reason' => 'Back early'])->assertSessionHasNoErrors();
+        $this->actingAs($bala)->post("/my-leave/{$leave->id}/proofs", ['proofs' => [$this->pdf()]])->assertSessionHasErrors('proofs');
+        $this->assertCount(1, Leave::sole()->attachments);
+    }
+
+    public function test_a_holiday_added_moved_or_removed_later_is_never_counted_as_annual_leave(): void
+    {
+        $bala = $this->person('Bala');
+        $bala->update(['annual_leave_days' => 12]);
+        // Fri 18 Dec - Fri 25 Dec: the weekend is skipped -> 6 working days.
+        $leave = app(\App\Services\LeaveService::class)->create(['user_id' => $bala->id, 'type' => 'annual',
+            'start_date' => '2026-12-18', 'end_date' => '2026-12-25', 'status' => 'approved'], $this->hr);
+        $this->assertSame(6, $leave->days);
+        $balance = fn () => app(\App\Services\LeaveService::class)->balance($bala->fresh(), 2026);
+        $this->assertSame(['taken' => 6, 'balance' => 6], array_intersect_key($balance(), ['taken' => 0, 'balance' => 0]));
+
+        $xmas = \App\Models\Holiday::create(['name' => 'Christmas', 'date' => '2026-12-25']);
+        $this->assertSame(5, $leave->fresh()->days);
+        $this->assertSame(7, $balance()['balance']);
+
+        $xmas->update(['date' => '2027-01-01']); // moved out of the leave
+        $this->assertSame(6, $leave->fresh()->days);
+
+        $xmas->update(['date' => '2026-12-24']); // moved back in
+        $this->assertSame(5, $leave->fresh()->days);
+        $xmas->delete();
+        $this->assertSame(6, $leave->fresh()->days);
     }
 
     public function test_proof_is_only_reachable_by_owner_hr_and_super_admin(): void

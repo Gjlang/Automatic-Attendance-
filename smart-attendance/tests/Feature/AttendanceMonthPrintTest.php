@@ -230,7 +230,9 @@ class AttendanceMonthPrintTest extends TestCase
         $this->assertSame(['08:51', '18:01', 'L', ''], array_slice($row, 4 + 6 * 2, 4));
         $this->assertContains(['Month', 'December 2026'], $csv);
         $this->assertContains(['Total: Employees', '1'], $csv); // Aisha (the HR viewer has no attendance: left out)
-        $this->actingAs($this->viewer())->get('/admin/attendance/export-month?format=xlsx&month=2026-12')->assertOk();
+        $xlsx = $this->actingAs($this->viewer())->get('/admin/attendance/export-month?format=xlsx&month=2026-12')->assertOk();
+        // Same URL every day: never cached, or yesterday's file comes back (seen live on 15 Dec 2026).
+        $this->assertStringContainsString('no-store', $xlsx->headers->get('Cache-Control'));
         $this->actingAs($this->viewer())->get('/admin/attendance/export-month?format=pdf&month=2026-12')->assertSessionHasErrors('format');
     }
 

@@ -7,27 +7,13 @@
         $field = 'mt-1 block w-full rounded-lg border-gray-300 text-sm';
         $me = auth()->user();
         $proofTypes = \App\Models\Leave::PROOF_TYPES;
+        $laterTypes = \App\Models\Leave::PROOF_LATER_TYPES; // sick: the MC can be added after sending
+        $requiredNow = array_values(array_diff($proofTypes, $laterTypes));
     @endphp
 
     <div class="py-6">
         <div class="max-w-3xl mx-auto px-4 space-y-4">
             <x-flash />
-
-            {{-- SOP videos: how to apply. Collapsed so the form stays near the top; a video downloads only when played. --}}
-            @if ($sopVideos = \App\Http\Controllers\SopVideoController::available())
-                <details class="bg-white shadow rounded-2xl p-4 text-sm" id="sop">
-                    <summary class="cursor-pointer font-semibold text-gray-800">SOP: watch how to apply for leave ({{ count($sopVideos) }} video{{ count($sopVideos) > 1 ? 's' : '' }})</summary>
-                    <div class="mt-3 grid gap-4 sm:grid-cols-2">
-                        @foreach ($sopVideos as $file => $title)
-                            <figure class="space-y-1">
-                                <video controls playsinline preload="none" class="w-full rounded-lg bg-black aspect-video"
-                                       src="{{ route('sop.video', $file) }}" aria-label="{{ $title }}"></video>
-                                <figcaption class="text-gray-700">{{ $title }}</figcaption>
-                            </figure>
-                        @endforeach
-                    </div>
-                </details>
-            @endif
 
             {{-- On a phone the form is long: jump straight to the status of earlier forms. --}}
             @if ($leaves->total())
@@ -39,7 +25,7 @@
 
             {{-- The paper "Leave Form", online. HR / Super Admin approve it and sign below the applicant. --}}
             <form method="POST" action="{{ route('leaves.store') }}" enctype="multipart/form-data" class="bg-white shadow rounded-2xl p-5 space-y-4 text-sm"
-                x-data="leavePreview(@js(old('type', array_key_first($typeChoices))), @js($proofTypes), @js(route('leaves.preview')), @js(config('attendance.leave.notice_days')))"
+                x-data="leavePreview(@js(old('type', array_key_first($typeChoices))), @js($requiredNow),@js(route('leaves.preview')), @js(config('attendance.leave.notice_days')))"
                 @change="if (['start_date', 'end_date', 'key_holder_id', 'type'].includes($event.target.name)) check()">
                 @csrf
                 <div class="text-center">
@@ -64,7 +50,7 @@
                         @foreach ($typeChoices as $key => $label)
                             <label class="flex items-center gap-2 rounded-lg border p-3">
                                 <input type="radio" name="type" value="{{ $key }}" x-model="type" required>
-                                <span>{{ $label }} @if (in_array($key, $proofTypes, true))<span class="text-xs text-gray-500">(attach document)</span>@endif</span>
+                                <span>{{ $label }} @if (in_array($key, $laterTypes, true))<span class="text-xs text-gray-500">(attach document, can be added later)</span>@elseif (in_array($key, $proofTypes, true))<span class="text-xs text-gray-500">(attach document)</span>@endif</span>
                             </label>
                         @endforeach
                     </div>
@@ -116,7 +102,7 @@
 
                 <div>
                     {{-- No "capture" attribute: phones then offer Camera or Photos / Files. --}}
-                    <label for="proofs" class="font-medium">Document <span x-text="proofTypes.includes(type) ? '(required for this leave type)' : '(optional)'"></span></label>
+                    <label for="proofs" class="font-medium">Document <span x-text="proofTypes.includes(type) ? '(required for this leave type)' : (@js($laterTypes).includes(type) ? '(you can also add it later, from My leave forms below)' : '(optional)')"></span></label>
                     <input id="proofs" type="file" name="proofs[]" multiple :required="proofTypes.includes(type)" accept="image/jpeg,image/png,application/pdf,.jpg,.jpeg,.png,.pdf"
                            class="mt-1 block w-full text-sm file:me-3 file:px-3 file:py-2 file:rounded-lg file:border-0 file:bg-indigo-50 file:text-indigo-700"
                            aria-describedby="proofs-help">
@@ -162,6 +148,19 @@
                         @foreach ($leave->attachments ?? [] as $i => $file)
                             <a href="{{ route('leaves.proof', [$leave, $i]) }}" target="_blank" rel="noopener" class="text-xs text-indigo-700 underline">{{ $file['name'] }}</a>
                         @endforeach
+                        @if ($leave->missingProof())
+                            <span class="badge bg-amber-50 text-amber-800 ring-amber-600/30">No document yet</span>
+                        @endif
+                        @if (in_array($leave->status, ['pending', 'approved'], true) && count($leave->attachments ?? []) < \App\Models\Leave::MAX_PROOFS)
+                            {{-- e.g. the MC after sick leave was sent; HR and Super Admin see it on Leave records. --}}
+                            <form method="POST" action="{{ route('leaves.proofs', $leave) }}" enctype="multipart/form-data" class="basis-full flex flex-wrap items-center gap-2">
+                                @csrf
+                                <label for="add-proof-{{ $leave->id }}" class="text-xs text-gray-600">Add document (JPG, PNG, PDF):</label>
+                                <input id="add-proof-{{ $leave->id }}" type="file" name="proofs[]" multiple required accept="image/jpeg,image/png,application/pdf,.jpg,.jpeg,.png,.pdf"
+                                       class="text-xs file:me-2 file:px-2 file:py-1 file:rounded-lg file:border-0 file:bg-indigo-50 file:text-indigo-700">
+                                <button class="px-3 py-1 rounded-lg bg-indigo-600 text-white text-xs">Add document</button>
+                            </form>
+                        @endif
                         @if ($leave->status === 'pending')
                             <form method="POST" action="{{ route('leaves.cancel', $leave) }}" class="ml-auto" data-confirm="Withdraw this leave request?">
                                 @csrf

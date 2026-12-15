@@ -132,13 +132,7 @@ class LeaveService
                     $leave->applicant_signature = $path;
                 }
                 foreach ($proofs as $file) {
-                    $ext = $file->guessExtension() === 'pdf' ? 'pdf' : ($file->guessExtension() === 'png' ? 'png' : 'jpg'); // from content
-                    $path = $file->storeAs('leave-proofs/'.$leave->id, Str::random(40).'.'.$ext, self::PROOF_DISK);
-                    if (! $path) {
-                        throw ValidationException::withMessages(['proofs' => 'A file could not be saved. Please try again.']);
-                    }
-                    $stored[] = ['path' => $path, 'name' => Str::limit(basename($file->getClientOriginalName()), 100, ''),
-                        'mime' => $file->getMimeType(), 'size' => $file->getSize()];
+                    $stored[] = $this->storeProof($leave, $file);
                 }
                 $files = array_values(array_filter($stored, fn ($f) => empty($f['signature'])));
                 $leave->update(['attachments' => $files ?: null, 'applicant_signature' => $leave->applicant_signature]);
@@ -157,6 +151,80 @@ class LeaveService
         }
 
         return $leave;
+    }
+
+    /**
+     * The employee adds documents to their own pending or approved leave (e.g. the MC after sick leave was sent).
+     * At most Leave::MAX_PROOFS files in all; the leave row is locked so two uploads at once cannot pass that limit.
+     *
+     * @param  list<UploadedFile>  $proofs
+     */
+    public function addProofs(Leave $leave, User $employee, array $proofs): void
+    {
+        if ((int) $leave->user_id !== (int) $employee->id) {
+            throw ValidationException::withMessages(['proofs' => 'You can only add documents to your own leave.']);
+        }
+
+        $stored = [];
+        try {
+            DB::transaction(function () use ($leave, $proofs, &$stored) {
+                $fresh = Leave::whereKey($leave->id)->lockForUpdate()->firstOrFail();
+                if (! in_array($fresh->status, ['pending', 'approved'], true)) {
+                    throw ValidationException::withMessages(['proofs' => "This leave is {$fresh->status}: documents can no longer be added."]);
+                }
+                $files = $fresh->attachments ?? [];
+                if (count($files) + count($proofs) > Leave::MAX_PROOFS) {
+                    throw ValidationException::withMessages(['proofs' => 'At most '.Leave::MAX_PROOFS.' files per leave ('.count($files).' already attached).']);
+                }
+                foreach ($proofs as $file) {
+                    $stored[] = $this->storeProof($fresh, $file);
+                }
+                $fresh->update(['attachments' => array_merge($files, $stored)]);
+                ActivityLogger::audit('leave.proof_added', $fresh, ['files' => count($files)], ['files' => count($files) + count($stored)]);
+            });
+        } catch (\Throwable $e) {
+            foreach ($stored as $f) { // rolled back: do not keep orphan files
+                Storage::disk(self::PROOF_DISK)->delete($f['path']);
+            }
+            throw $e;
+        }
+
+        // Same people as a new request (HR, Super Admins, configured addresses), so the MC is seen without checking.
+        foreach ($this->approverMailTo($leave) as $to) {
+            $this->safely(fn () => $to->notify(new LeaveUpdate('proof_added', $leave)));
+        }
+    }
+
+    /** One proof file onto the private disk; the extension comes from the content, not the name. */
+    private function storeProof(Leave $leave, UploadedFile $file): array
+    {
+        $ext = $file->guessExtension() === 'pdf' ? 'pdf' : ($file->guessExtension() === 'png' ? 'png' : 'jpg');
+        $path = $file->storeAs('leave-proofs/'.$leave->id, Str::random(40).'.'.$ext, self::PROOF_DISK);
+        if (! $path) {
+            throw ValidationException::withMessages(['proofs' => 'A file could not be saved. Please try again.']);
+        }
+
+        return ['path' => $path, 'name' => Str::limit(basename($file->getClientOriginalName()), 100, ''),
+            'mime' => $file->getMimeType(), 'size' => $file->getSize()];
+    }
+
+    /**
+     * Stored working days of every leave covering these dates, counted again (a holiday was added, moved or removed),
+     * so "Annual leave taken" and the balance never count a public holiday.
+     *
+     * @param  list<\DateTimeInterface>  $dates
+     */
+    public function recountDays(array $dates): void
+    {
+        foreach ($dates as $date) {
+            $leaves = Leave::with('user')->whereDate('start_date', '<=', $date)->whereDate('end_date', '>=', $date)->get();
+            foreach ($leaves as $leave) {
+                $days = $leave->user ? $this->workingDays($leave->user, $leave->start_date, $leave->end_date) : $leave->days;
+                if ($days !== $leave->days) {
+                    $leave->update(['days' => $days]);
+                }
+            }
+        }
     }
 
     /**

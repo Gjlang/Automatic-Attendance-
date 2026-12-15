@@ -171,7 +171,7 @@ class ExportService
         ActivityLogger::access('report', null, 'exported:'.$report['type']);
         $name = ($report['filename'] ?? Str::slug($report['title']).'-'.now()->format('Ymd-His')).'.'.$format;
 
-        return match ($format) {
+        $response = match ($format) {
             'pdf' => $this->reportPdf($report)->download($name),
             'csv' => response()->streamDownload(function () use ($report) {
                 $out = fopen('php://output', 'w');
@@ -180,6 +180,10 @@ class ExportService
             }, $name, ['Content-Type' => 'text/csv; charset=UTF-8']),
             default => Excel::download(new ($report['sheet'] ?? ReportExport::class)($report), $name, ExcelFormat::XLSX),
         };
+        // The month Excel URL is the same every day: without this a browser / host cache replays yesterday's file.
+        $response->headers->set('Cache-Control', 'private, no-store');
+
+        return $response;
     }
 
     /** A report opened as a print page (browser print): logged like a download, format "print". */

@@ -143,15 +143,18 @@ class ReviewFixesTest extends TestCase
         $this->assertSame(3, $month['totals']['on_leave']);
     }
 
-    public function test_sop_videos_show_on_my_leave_for_signed_in_staff_only(): void
+    public function test_sop_videos_have_their_own_page_for_signed_in_staff_only(): void
     {
         Storage::fake('local');
         Storage::disk('local')->put('sop/sop-1.mp4', str_repeat('v', 2000));
         Setting::put('leave_requests_enabled', true);
 
+        $this->get('/sop')->assertRedirect(route('login'));
         $this->get(route('sop.video', 'sop-1.mp4'))->assertRedirect(route('login'));
-        $this->actingAs($this->staff)->get('/my-leave')->assertOk()->assertSee('SOP: watch how to apply for leave')
+        $this->actingAs($this->staff)->get('/dashboard')->assertOk()->assertSee(route('sop.index'));
+        $this->actingAs($this->staff)->get('/sop')->assertOk()->assertSee('SOP videos')
             ->assertSee(route('sop.video', 'sop-1.mp4'))->assertDontSee(route('sop.video', 'sop-2.mp4')); // not uploaded: hidden
+        $this->actingAs($this->staff)->get('/my-leave')->assertOk()->assertDontSee(route('sop.video', 'sop-1.mp4')); // no longer on My leave
         $this->get(route('sop.video', 'sop-1.mp4'))->assertOk()->assertHeader('Content-Type', 'video/mp4');
         $this->withHeader('Range', 'bytes=0-99')->get(route('sop.video', 'sop-1.mp4'))->assertStatus(206); // phones seek
         $this->get(route('sop.video', 'sop-2.mp4'))->assertNotFound();

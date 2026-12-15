@@ -5,7 +5,7 @@ namespace App\Http\Controllers;
 use Illuminate\Support\Facades\Storage;
 
 /**
- * SOP videos shown next to the leave form. Signed-in staff only: the files sit on the private disk
+ * SOP videos, on their own page (Home > SOP videos). Signed-in staff only: the files sit on the private disk
  * (storage/app/private/sop/, uploaded by hand), never in the web root.
  */
 class SopVideoController extends Controller
@@ -20,6 +20,11 @@ class SopVideoController extends Controller
     public static function available(): array
     {
         return array_filter(self::VIDEOS, fn ($file) => Storage::disk('local')->exists('sop/'.$file), ARRAY_FILTER_USE_KEY);
+    }
+
+    public function index()
+    {
+        return view('sop.index', ['videos' => self::available()]);
     }
 
     public function show(string $file)

@@ -44,26 +44,54 @@ class MyLeaveController extends Controller
                 Rule::exists('users', 'id')->where('status', 'active')->whereNull('archived_at')],
             // Drawn on the signature pad; checked again (a real PNG, small) when it is saved.
             'signature' => ['required', 'string', 'starts_with:data:image/png;base64', 'max:'.(int) (LeaveService::SIGNATURE_MAX_BYTES * 1.4)],
-            // Proof for the types the paper form marks "(attached document)". mimes checks the content (not the name); mimetypes too.
-            'proofs' => [Rule::requiredIf(in_array($request->input('type'), Leave::PROOF_TYPES, true)), 'array', 'max:'.Leave::MAX_PROOFS],
-            'proofs.*' => ['required', 'file', 'max:'.(int) config('attendance.leave.proof_max_kb'),
-                'mimes:jpg,jpeg,png,pdf', 'mimetypes:image/jpeg,image/png,application/pdf'],
+            // Proof for the types the paper form marks "(attached document)", except sick leave (MC may follow: addProofs).
+            'proofs' => [Rule::requiredIf(in_array($request->input('type'), array_diff(Leave::PROOF_TYPES, Leave::PROOF_LATER_TYPES), true)),
+                'array', 'max:'.Leave::MAX_PROOFS],
+            'proofs.*' => $this->proofRules(),
         ], [
             'note.required' => 'Please give a reason.',
             'proofs.required' => 'This leave type needs a document: attach a photo or PDF.',
             'signature.required' => 'Please sign the form.',
             'company.required' => 'Please choose your company.',
             'key_holder_id.not_in' => 'The key holder must be someone else.',
+        ] + $this->proofMessages($mb));
+
+        $service->request($request->user(), $data, $request->file('proofs', []));
+
+        return redirect()->route('leaves.mine')->with('status', 'Leave requested. HR will decide.');
+    }
+
+    /** "Add document" on My leave: e.g. the MC after sick leave was sent. HR and Super Admin see it on Leave records. */
+    public function addProofs(Request $request, Leave $leave, LeaveService $service)
+    {
+        $this->allow($request);
+        abort_unless((int) $leave->user_id === (int) $request->user()->id, 404);
+        $request->validate([
+            'proofs' => ['required', 'array', 'max:'.Leave::MAX_PROOFS],
+            'proofs.*' => $this->proofRules(),
+        ], ['proofs.required' => 'Choose a photo or PDF to add.'] + $this->proofMessages(intdiv((int) config('attendance.leave.proof_max_kb'), 1024)));
+
+        $service->addProofs($leave, $request->user(), $request->file('proofs'));
+
+        return redirect()->route('leaves.mine')->with('status', 'Document added. HR can see it now.');
+    }
+
+    /** mimes checks the content (not the name); mimetypes too. */
+    private function proofRules(): array
+    {
+        return ['required', 'file', 'max:'.(int) config('attendance.leave.proof_max_kb'),
+            'mimes:jpg,jpeg,png,pdf', 'mimetypes:image/jpeg,image/png,application/pdf'];
+    }
+
+    private function proofMessages(int $mb): array
+    {
+        return [
             'proofs.max' => 'Attach at most '.Leave::MAX_PROOFS.' files.',
             'proofs.*.max' => 'Each file must be '.$mb.' MB or smaller.',
             'proofs.*.mimes' => 'Only JPG, PNG or PDF files are allowed.',
             'proofs.*.mimetypes' => 'Only JPG, PNG or PDF files are allowed.',
             'proofs.*.uploaded' => 'A file could not be uploaded (too large?). Each file must be '.$mb.' MB or smaller.',
-        ]);
-
-        $service->request($request->user(), $data, $request->file('proofs', []));
-
-        return redirect()->route('leaves.mine')->with('status', 'Leave requested. HR will decide.');
+        ];
     }
 
     /** Live check while the form is filled in: working days, notice, balance, key holder away. Same rules as store(); never blocks. */

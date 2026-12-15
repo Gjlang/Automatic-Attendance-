@@ -129,6 +129,9 @@
                 <form method="POST" action="{{ route('admin.leaves.transition', [$leave, 'approve']) }}" class="bg-white shadow rounded-xl p-5 space-y-3 text-sm" data-testid="leave-decision">
                     @csrf
                     <h2 class="font-semibold">Approve or reject</h2>
+                    @if ($leave->missingProof())
+                        <p class="rounded-lg bg-amber-50 text-amber-800 px-3 py-2" data-testid="no-document-yet">No document yet (e.g. the MC). You can approve now: the employee is reminded to add it from My leave, and you get an email when it arrives.</p>
+                    @endif
                     <input name="reason" placeholder="Note to the employee (optional to approve, required to reject)" class="w-full rounded-lg border-gray-300 text-sm" aria-label="Decision note">
                     <x-signature-pad name="signature" label="Approver signature" />
                     <div class="flex flex-wrap gap-2">

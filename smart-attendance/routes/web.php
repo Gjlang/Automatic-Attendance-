@@ -91,11 +91,13 @@ Route::middleware('auth')->group(function () {
     Route::get('/my-leave/preview', [MyLeaveController::class, 'preview'])->middleware('throttle:60,1')->name('leaves.preview');
     Route::post('/my-leave', [MyLeaveController::class, 'store'])->middleware('throttle:10,1')->name('leaves.store');
     Route::post('/my-leave/{leave}/cancel', [MyLeaveController::class, 'cancel'])->middleware('throttle:10,1')->name('leaves.cancel');
+    Route::post('/my-leave/{leave}/proofs', [MyLeaveController::class, 'addProofs'])->middleware('throttle:10,1')->name('leaves.proofs');
     // Proof files: owner, HR Admin or Super Admin only (LeaveProofController); private disk, no public URL.
     Route::get('/leave-proofs/{leave}/{index}', [LeaveProofController::class, 'show'])->whereNumber('index')->middleware('throttle:60,1')->name('leaves.proof');
     // The signed leave form (printable) and its signature images: same rule as proofs (owner or HR / Super Admin).
     Route::get('/leaves/{leave}/form', [LeaveFormController::class, 'show'])->name('leaves.form');
-    // SOP videos next to the leave form (private disk, signed-in staff only).
+    // SOP videos: their own page (private disk, signed-in staff only).
+    Route::get('/sop', [SopVideoController::class, 'index'])->name('sop.index');
     Route::get('/sop-videos/{file}', [SopVideoController::class, 'show'])->whereIn('file', array_keys(SopVideoController::VIDEOS))
         ->middleware('throttle:120,1')->name('sop.video');
     Route::get('/leaves/{leave}/signature/{who}', [LeaveFormController::class, 'signature'])

@@ -120,6 +120,10 @@
                         @if ($leave->decision_reason)
                             <div class="text-gray-600"><span class="text-gray-500">Decision note:</span> {{ $leave->decision_reason }}</div>
                         @endif
+                        @if ($leave->missingProof())
+                            <div><span class="badge bg-amber-50 text-amber-800 ring-amber-600/30">No document yet</span>
+                                <span class="text-gray-500">the employee can add it from My leave; you get an email when it arrives</span></div>
+                        @endif
                         @if ($leave->attachments)
                             <div class="flex flex-wrap gap-2">
                                 <span class="text-gray-500">Proof:</span>
