@@ -10,7 +10,7 @@
             // [classes, label, symbol]: the symbol and word carry the meaning, colour only helps.
             'present' => ['bg-green-100 text-green-800', 'Present', '✓'],
             'late' => ['bg-red-600 text-white', 'Late', '⏰'],
-            'absent' => ['bg-red-100 text-red-800', 'Absent', '✗'],
+            'absent' => ['bg-red-100 text-red-800', 'Unpaid (no check-in)','✗'],
             'on_leave' => ['bg-sky-100 text-sky-800', 'Leave', 'L'],
             'holiday' => ['bg-purple-100 text-purple-800', 'Holiday', 'H'],
             'missing_checkout' => ['bg-orange-100 text-orange-800', 'No check-out', '!'],
@@ -37,6 +37,8 @@
                     <div>Worked</div>
                 </div>
             </div>
+
+            <p class="text-xs text-gray-600 bg-white rounded-xl shadow px-3 py-2" data-testid="unpaid-explain"><span class="font-medium text-red-800">Unpaid (no check-in):</span> {{ \App\Support\UnpaidLeave::EXPLAIN }}</p>
 
             @if (\App\Models\Setting::get('leave_requests_enabled'))
                 <p class="text-sm text-gray-600">Need a day off? <a href="{{ route('leaves.mine') }}" class="text-indigo-600 underline">Request leave</a>.</p>

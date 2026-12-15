@@ -23,6 +23,7 @@ use App\Services\Liveness\ReplayGuard;
 use App\Services\Location\GpsFlagDetector;
 use App\Services\Location\LocationResult;
 use App\Services\Location\LocationVerifier;
+use App\Support\UnpaidLeave;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -898,9 +899,16 @@ class AttendanceService
             $key = $d->toDateString();
             $day = $days->get($key);
             // Leave counts on working days only: holidays and off days inside a leave are not leave days.
+            $onLeave = $leaves->contains(fn ($l) => $d->between($l->start_date, $l->end_date));
             $status = $day?->day_status
                 ?? (in_array($key, $holidays, true) ? 'holiday' : null)
-                ?? ($leaves->contains(fn ($l) => $d->between($l->start_date, $l->end_date)) && $this->isWorkingDay($user, $d) ? 'on_leave' : null);
+                ?? ($onLeave && $this->isWorkingDay($user, $d) ? 'on_leave' : null)
+                // A working day that is over, with no check-in, from the start date on: unpaid leave (no check-in).
+                ?? ($d->lt(today()) && $key >= $user->startDate() && $this->isWorkingDay($user, $d) ? 'absent' : null);
+            // Leave approved after the nightly close wrote "absent" (not in a locked pay period): it is leave.
+            if ($status === 'absent' && $day && ! $day->check_in_record_id && $onLeave && ! UnpaidLeave::isLocked($key)) {
+                $status = 'on_leave';
+            }
 
             $bucket = $status === 'authorized_absence' ? 'on_leave' : $status; // authorised absence counts like leave
             if ($bucket && isset($totals[$bucket])) {

@@ -1,0 +1,103 @@
+<x-app-layout>
+    <x-slot name="header">
+        <h2 class="font-semibold text-xl text-gray-800 leading-tight">Leave board {{ $year }}</h2>
+    </x-slot>
+
+    @php($field = 'rounded border-gray-300 text-xs px-1 py-0.5')
+    <div class="py-6">
+        <div class="max-w-[100rem] mx-auto sm:px-6 lg:px-8 space-y-4">
+            @include('admin.leave-board._tabs')
+            <x-flash />
+
+            <form method="GET" class="flex flex-wrap items-center gap-2 text-sm px-4 sm:px-0">
+                <label for="year" class="text-gray-700">Year</label>
+                <input id="year" type="number" name="year" value="{{ $year }}" min="2000" max="2100" class="w-24 rounded-lg border-gray-300 text-sm" data-autosubmit>
+                <input type="search" name="q" value="{{ $q }}" placeholder="Search name or ID" class="rounded-lg border-gray-300 text-sm" aria-label="Search">
+                <button class="px-3 py-2 rounded-lg border border-gray-300 bg-white">Search</button>
+                <a href="{{ route('admin.leave-board.rules', ['year' => $year, 'preview' => 1]) }}" class="px-3 py-2 rounded-lg border border-gray-300 bg-white">Start next year...</a>
+            </form>
+
+            <div class="bg-white shadow rounded-xl p-4 text-sm text-gray-700 space-y-1">
+                <p>Change the white boxes, then <b>Save changes</b>: you are asked to confirm and to give a reason, and every change goes to the audit log.
+                    Untick <b>Eligible</b> for someone who does not take annual leave: the leave form then refuses annual leave for them.</p>
+                <p><b>B/F</b> = days carried forward from {{ $year - 1 }} (used first). <b>AL</b> = this year's entitlement. <b>ENT BTD</b> = earned to date.
+                    <b>ALT</b> annual leave taken, <b>MCT</b> medical leave taken, <b>Pending</b> annual leave waiting for approval,
+                    <b>BAL</b> = B/F + AL - ALT. <b>UNPAID</b> = {{ \App\Support\UnpaidLeave::LABEL }} days so far. Working days only.</p>
+            </div>
+
+            <form method="POST" action="{{ route('admin.leave-board.save') }}" data-confirm="Save the changes to the leave board for {{ $year }}?"
+                  data-reason-prompt="Reason for this change (goes to the audit log):">
+                @csrf
+                <input type="hidden" name="year" value="{{ $year }}">
+                <input type="hidden" name="reason" value="">
+                <div class="bg-white shadow rounded-xl overflow-x-auto">
+                    <table class="min-w-[1500px] w-full text-xs border-collapse" data-testid="leave-board">
+                        <thead class="bg-gray-100 text-gray-700">
+                            <tr>
+                                <th class="border px-1 py-1">No</th>
+                                <th class="border px-1 py-1 text-left">NAME</th>
+                                @foreach (\App\Services\LeaveBoardService::MONTHS as $m)<th class="border px-1 py-1">{{ $m }}</th>@endforeach
+                                <th class="border px-1 py-1">{{ $year - 1 }} B/F</th>
+                                <th class="border px-1 py-1">{{ $year }} AL</th>
+                                <th class="border px-1 py-1">ENT BTD</th>
+                                <th class="border px-1 py-1">ALT</th>
+                                <th class="border px-1 py-1">MCT</th>
+                                <th class="border px-1 py-1">Pending</th>
+                                <th class="border px-1 py-1">BAL</th>
+                                <th class="border px-1 py-1">UNPAID</th>
+                                <th class="border px-1 py-1">Eligible</th>
+                                <th class="border px-1 py-1 text-left">Note</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @php($n = 0)
+                            @forelse ($rows->groupBy(fn ($r) => $r['group'] ?: 'OTHERS') as $group => $groupRows)
+                                <tr class="bg-gray-50"><td class="border"></td><td class="border px-1 py-1 font-bold underline" colspan="22">{{ $group }}</td></tr>
+                                @foreach ($groupRows as $r)
+                                    @php($id = $r['user']->id)
+                                    <tr class="align-top" data-testid="board-row-{{ $id }}">
+                                        <td class="border px-1 text-center">{{ ++$n }}</td>
+                                        <td class="border px-1 py-1 min-w-[12rem]">
+                                            <div class="font-semibold">{{ $r['user']->name }}</div>
+                                            <label class="block text-gray-500">Join date
+                                                <input type="date" name="rows[{{ $id }}][join_date]" value="{{ $r['user']->join_date?->toDateString() }}" class="{{ $field }}"></label>
+                                            <select name="rows[{{ $id }}][company]" class="{{ $field }} mt-0.5 w-full" aria-label="Company of {{ $r['user']->name }}">
+                                                <option value="">Company...</option>
+                                                @foreach ($companies as $c)
+                                                    <option value="{{ $c }}" @selected($r['user']->company === $c)>{{ $c }}</option>
+                                                @endforeach
+                                            </select>
+                                        </td>
+                                        @for ($m = 1; $m <= 12; $m++)
+                                            <td class="border px-1 whitespace-nowrap">@foreach ($r['cells'][$m] as $line)<div>{{ $line }}</div>@endforeach</td>
+                                        @endfor
+                                        <td class="border px-1"><input type="number" min="0" max="365" name="rows[{{ $id }}][carried_forward_days]" value="{{ $r['carried'] }}" class="{{ $field }} w-14" aria-label="B/F of {{ $r['user']->name }}"></td>
+                                        <td class="border px-1"><input type="number" min="0" max="365" name="rows[{{ $id }}][entitled_days]" value="{{ $r['entitled'] }}" class="{{ $field }} w-14" aria-label="AL of {{ $r['user']->name }}"></td>
+                                        <td class="border px-1 text-center">{{ $r['ent_btd'] ?? '-' }}</td>
+                                        <td class="border px-1 text-center">{{ $r['alt'] }}</td>
+                                        <td class="border px-1 text-center">{{ $r['mct'] }}</td>
+                                        <td class="border px-1 text-center">{{ $r['pending'] ?: '' }}</td>
+                                        <td class="border px-1 text-center font-semibold {{ $r['balance'] !== null && $r['balance'] < 0 ? 'text-red-700' : '' }}">{{ $r['eligible'] ? ($r['balance'] ?? '-') : 'NO ENTITLEMENT' }}</td>
+                                        <td class="border px-1 text-center {{ $r['unpaid'] ? 'text-red-700 font-semibold' : '' }}" title="{{ implode(', ', $r['unpaid_dates']) }}">{{ $r['unpaid'] ?: '' }}</td>
+                                        <td class="border px-1 text-center">
+                                            <input type="hidden" name="rows[{{ $id }}][eligible]" value="0">
+                                            <input type="checkbox" name="rows[{{ $id }}][eligible]" value="1" @checked($r['eligible']) aria-label="{{ $r['user']->name }} takes annual leave">
+                                        </td>
+                                        <td class="border px-1"><input name="rows[{{ $id }}][note]" value="{{ $r['note'] }}" maxlength="200" class="{{ $field }} w-40" aria-label="Note for {{ $r['user']->name }}"></td>
+                                    </tr>
+                                @endforeach
+                            @empty
+                                <tr><td colspan="23" class="border p-4 text-center text-gray-500">No employees found.</td></tr>
+                            @endforelse
+                        </tbody>
+                    </table>
+                </div>
+                @if ($rows->isNotEmpty())
+                    <div class="mt-3 flex justify-end px-4 sm:px-0">
+                        <button class="px-4 py-2 bg-indigo-600 text-white rounded-lg text-sm">Save changes</button>
+                    </div>
+                @endif
+            </form>
+        </div>
+    </div>
+</x-app-layout>

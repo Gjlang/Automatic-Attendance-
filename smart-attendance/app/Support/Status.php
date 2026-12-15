@@ -15,6 +15,7 @@ class Status
         'authorized_absence' => 'Authorised absence',
         'missing_checkout' => 'No check-out',
         'not_checked_in' => 'Not checked in',
+        'absent' => UnpaidLeave::LABEL, // R14: a past working day without check-in (see UnpaidLeave)
         'pending_review' => 'Pending review',
         'location_permission_denied' => 'Location blocked',
         'retry_low_accuracy' => 'Weak GPS, retry',

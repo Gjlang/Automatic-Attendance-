@@ -154,6 +154,11 @@ class EmployeeController extends Controller
         }
         DB::transaction(function () use ($employee, $fill, $data, $request) {
             $employee->fill($fill)->save();
+            // The leave board keeps entitlements per year: this year's row follows the employee form.
+            if ($employee->wasChanged('annual_leave_days')) {
+                \App\Models\LeaveEntitlement::where('user_id', $employee->id)->where('year', (int) now()->year)
+                    ->update(['entitled_days' => $employee->annual_leave_days, 'updated_by' => $request->user()->id, 'updated_at' => now()]);
+            }
             if (! empty($data['password']) && ! $employee->is($request->user())) {
                 // HR set a temporary password: the employee picks their own at the next sign-in (other devices are signed out).
                 $employee->forceFill(['must_change_password' => true])->saveQuietly();

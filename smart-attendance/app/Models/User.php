@@ -18,6 +18,7 @@ class User extends Authenticatable
     protected $fillable = [
         'name', 'email', 'password',
         'employee_id', 'department_id', 'work_schedule_id', 'position', 'status', 'annual_leave_days',
+        'join_date', 'company',
     ];
 
     protected $hidden = ['password', 'remember_token', 'two_factor_secret', 'two_factor_recovery_codes'];
@@ -38,7 +39,17 @@ class User extends Authenticatable
             'must_change_password' => 'boolean',
             'password_changed_at' => 'datetime',
             'archived_at' => 'datetime',
+            'join_date' => 'date',
         ];
+    }
+
+    /**
+     * First day this person can be expected at work in the app: the later of the join date and the day the account
+     * was made (no check-ins exist before the account). Before it, a day is never "unpaid leave".
+     */
+    public function startDate(): string
+    {
+        return max((string) $this->join_date?->toDateString(), (string) $this->created_at?->toDateString());
     }
 
     protected static function booted(): void

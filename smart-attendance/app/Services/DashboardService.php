@@ -9,6 +9,7 @@ use App\Models\Holiday;
 use App\Models\Leave;
 use App\Models\User;
 use App\Models\WorkSchedule;
+use App\Support\UnpaidLeave;
 use Carbon\CarbonPeriod;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Carbon;
@@ -177,8 +178,9 @@ class DashboardService
             'totals' => [
                 'Employees' => $grid['employees']->count(),
                 'Days present (all employees)' => $grid['employees']->sum(fn ($e) => $e['summary']['attended']),
-                'Days not checked in (up to today)' => $grid['employees']->sum(fn ($e) => collect($e['cells'])
-                    ->filter(fn ($c, $date) => $c['status'] === 'not_checked_in' && $date <= today()->toDateString())->count()),
+                'Unpaid leave days (no check-in)' => $grid['employees']->sum(fn ($e) => $e['summary']['absent']),
+                'Not checked in yet (today)' => $grid['employees']->sum(fn ($e) => collect($e['cells'])
+                    ->filter(fn ($c, $date) => $c['status'] === 'not_checked_in' && $date === today()->toDateString())->count()),
             ],
         ];
     }
@@ -216,11 +218,15 @@ class DashboardService
                     'cells' => $days->keyBy('date')->map(fn ($r) => [
                         'in' => $r['check_in'], 'out' => $r['check_out'],
                         'status' => $r['status'], 'minutes' => $r['total_minutes'], 'needs_review' => $r['needs_review'],
-                        'mark' => match ($r['status']) { 'on_leave', 'authorized_absence' => 'L', 'holiday' => 'H', default => null },
+                        'mark' => match ($r['status']) { 'on_leave', 'authorized_absence' => 'L', 'holiday' => 'H', 'absent' => UnpaidLeave::SHORT, default => null },
                         'shade' => in_array($r['status'], ['off', 'on_leave', 'authorized_absence', 'holiday'], true)
                             || Carbon::parse($r['date'])->isWeekend(),
                     ])->all(),
-                    'summary' => $reports->tally($stored->get($userId, collect())),
+                    // Present / late from stored days (as in Reports); unpaid and leave from the same cells the grid
+                    // shows, so a day without a nightly-close row still counts.
+                    'summary' => array_merge($reports->tally($stored->get($userId, collect())), [
+                        'absent' => $days->where('status', 'absent')->count(),
+                        'leave' => $days->whereIn('status', ['on_leave', 'authorized_absence'])->count()]),
                 ];
             })
             ->sortBy([['name', 'asc'], ['employee_id', 'asc']])->values();
@@ -306,12 +312,18 @@ class DashboardService
 
     private function row(User $user, Carbon $date, ?AttendanceDay $day, ?WorkSchedule $schedule, bool $onLeave, bool $holiday, bool $flagged): array
     {
+        $key = $date->toDateString();
         $status = match (true) {
+            // Leave approved after the nightly close wrote "absent": the day is leave (a locked pay period keeps its value).
+            $day !== null && $day->day_status === 'absent' && ! $day->check_in_record_id && $onLeave && ! UnpaidLeave::isLocked($key) => 'on_leave',
             $day !== null => $day->day_status ?? 'present',
             // Leave covers working days only: a weekend or holiday inside a leave stays H / off, not L.
             $holiday => 'holiday',
             $schedule && ! $schedule->isWorkingDay($date) => 'off',
             $onLeave => 'on_leave',
+            // The working day is over with no check-in, from the start date on: unpaid leave (no check-in), shown as
+            // "absent". Today stays "not checked in" (it is decided only after the day; see UnpaidLeave).
+            $date->lt(today()) && $key >= $user->startDate() => 'absent',
             default => 'not_checked_in',
         };
 
@@ -324,7 +336,7 @@ class DashboardService
             'user_id' => $user->id,
             'name' => $user->name,
             'email' => $user->email,
-            'since' => $user->created_at?->toDateString(), // account created: no absent days before it in the Excel
+            'since' => $user->startDate(), // join date / account created, the later: no unpaid days before it
             'employee_id' => $user->employee_id,
             'department_name' => $user->department?->name ?? '',
             'date' => $date->toDateString(),

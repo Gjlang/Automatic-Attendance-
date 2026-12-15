@@ -11,7 +11,10 @@ use App\Http\Controllers\Admin\EmployeeImportController;
 use App\Http\Controllers\Admin\FaceAdminController;
 use App\Http\Controllers\Admin\GpsCalibrationController;
 use App\Http\Controllers\Admin\HolidayController;
+use App\Http\Controllers\Admin\LeaveBoardController;
 use App\Http\Controllers\Admin\LeaveController;
+use App\Http\Controllers\Admin\LeaveReportController;
+use App\Http\Controllers\Admin\SopVideoAdminController;
 use App\Http\Controllers\Admin\LivenessLabController;
 use App\Http\Controllers\Admin\LoanController as AdminLoanController;
 use App\Http\Controllers\Admin\LoanRequestController;
@@ -98,8 +101,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/leaves/{leave}/form', [LeaveFormController::class, 'show'])->name('leaves.form');
     // SOP videos: their own page (private disk, signed-in staff only).
     Route::get('/sop', [SopVideoController::class, 'index'])->name('sop.index');
-    Route::get('/sop-videos/{file}', [SopVideoController::class, 'show'])->whereIn('file', array_keys(SopVideoController::VIDEOS))
-        ->middleware('throttle:120,1')->name('sop.video');
+    Route::get('/sop-videos/{video}', [SopVideoController::class, 'show'])->whereNumber('video')->middleware('throttle:120,1')->name('sop.video');
     Route::get('/leaves/{leave}/signature/{who}', [LeaveFormController::class, 'signature'])
         ->whereIn('who', ['applicant', 'approver'])->middleware('throttle:60,1')->name('leaves.signature');
     Route::get('/attendance/attempts/{attempt}/status', [AttendanceController::class, 'attemptStatus'])
@@ -186,7 +188,26 @@ Route::middleware('auth')->group(function () {
             ->whereIn('action', ['approve', 'reject', 'cancel'])->name('leaves.transition');
         Route::post('leave-types', [LeaveController::class, 'storeType'])->name('leave-types.store');
         Route::post('leave-types/{type}/toggle', [LeaveController::class, 'toggleType'])->name('leave-types.toggle');
-        Route::get('payroll', [PayrollController::class, 'index'])->name('payroll.index');
+        // Admin > Leave tabs (R14): board, whole year, rules + start next year, report emails, SOP videos.
+        Route::get('leave-board', [LeaveBoardController::class, 'index'])->name('leave-board.index');
+        Route::post('leave-board', [LeaveBoardController::class, 'save'])->name('leave-board.save');
+        Route::get('leave-board/year', [LeaveBoardController::class, 'year'])->name('leave-board.year');
+        Route::get('leave-board/export', [LeaveBoardController::class, 'export'])->middleware('throttle:20,1')->name('leave-board.export');
+        Route::get('leave-board/rules', [LeaveBoardController::class, 'rules'])->name('leave-board.rules');
+        Route::post('leave-board/rules', [LeaveBoardController::class, 'saveRules'])->name('leave-board.rules.save');
+        Route::post('leave-board/carry', [LeaveBoardController::class, 'carry'])->name('leave-board.carry');
+        Route::get('leave-reports', [LeaveReportController::class, 'index'])->name('leave-reports.index');
+        Route::post('leave-reports', [LeaveReportController::class, 'save'])->name('leave-reports.save');
+        Route::post('leave-reports/send', [LeaveReportController::class, 'send'])->middleware('throttle:6,1')->name('leave-reports.send');
+        Route::get('sop-videos', [SopVideoAdminController::class, 'index'])->name('sop-videos.index');
+        Route::post('sop-videos/import', [SopVideoAdminController::class, 'import'])->name('sop-videos.import');
+        Route::post('sop-videos/upload', [SopVideoAdminController::class, 'init'])->middleware('throttle:30,1')->name('sop-videos.upload');
+        Route::get('sop-videos/upload/{token}', [SopVideoAdminController::class, 'status'])->name('sop-videos.upload.status');
+        Route::post('sop-videos/upload/{token}/chunk', [SopVideoAdminController::class, 'chunk'])->middleware('throttle:2000,1')->name('sop-videos.upload.chunk');
+        Route::post('sop-videos/upload/{token}/finish', [SopVideoAdminController::class, 'finish'])->name('sop-videos.upload.finish');
+        Route::put('sop-videos/{video}', [SopVideoAdminController::class, 'update'])->name('sop-videos.update');
+        Route::post('sop-videos/{video}/move/{direction}', [SopVideoAdminController::class, 'move'])->whereIn('direction', ['up', 'down'])->name('sop-videos.move');
+        Route::delete('sop-videos/{video}', [SopVideoAdminController::class, 'destroy'])->name('sop-videos.destroy');        Route::get('payroll', [PayrollController::class, 'index'])->name('payroll.index');
         Route::get('payroll/export', [PayrollController::class, 'export'])->middleware('throttle:20,1')->name('payroll.export');
         Route::post('payroll/lock', [PayrollController::class, 'lock'])->name('payroll.lock');
         Route::post('payroll/unlock', [PayrollController::class, 'unlock'])->name('payroll.unlock');

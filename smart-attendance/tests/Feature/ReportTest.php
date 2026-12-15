@@ -93,7 +93,7 @@ class ReportTest extends TestCase
         $r = $this->run_('daily');
 
         $this->assertCount(10, $r['rows']);
-        $this->assertSame(['Days' => 10, 'Attended' => 6, 'Late' => 2, 'Absent' => 1, 'Leave / authorised' => 3, 'Holiday' => 0,
+        $this->assertSame(['Days' => 10, 'Attended' => 6, 'Late' => 2, 'Unpaid (no check-in)' => 1, 'Leave / authorised' => 3, 'Holiday' => 0,
             'Pending review' => 0, 'Hours' => '53:20'], $r['totals']);
         $this->assertSame(['From' => '2026-11-30', 'To' => '2026-12-04'], $r['filters']);
         $this->assertNotEmpty($r['generated_at']);
@@ -111,7 +111,7 @@ class ReportTest extends TestCase
     {
         $weekly = $this->run_('weekly');
         $this->assertCount(2, $weekly['rows']); // one week, two people
-        $this->assertSame(['Attended' => 6, 'Late' => 2, 'Absent' => 1, 'Leave / authorised' => 3, 'Hours' => '53:20'], $weekly['totals']);
+        $this->assertSame(['Attended' => 6, 'Late' => 2, 'Unpaid (no check-in)' => 1, 'Leave / authorised' => 3, 'Hours' => '53:20'], $weekly['totals']);
 
         $monthly = $this->run_('monthly');
         $this->assertCount(4, $monthly['rows']); // Nov + Dec for each
@@ -128,7 +128,7 @@ class ReportTest extends TestCase
 
     public function test_absence_report(): void
     {
-        $this->assertSame(['Absent' => 1, 'Authorised absence' => 1, 'Leave' => 2], $this->run_('absences')['totals']);
+        $this->assertSame(['Unpaid (no check-in)' => 1, 'Authorised absence' => 1, 'Leave' => 2], $this->run_('absences')['totals']);
     }
 
     public function test_hours_report(): void
@@ -162,7 +162,7 @@ class ReportTest extends TestCase
 
         $this->assertSame($overview['present'], $report['totals']['Attended']);
         $this->assertSame($overview['late'], $report['totals']['Late']);
-        $this->assertSame($overview['absent'], $report['totals']['Absent']);
+        $this->assertSame($overview['absent'], $report['totals']['Unpaid (no check-in)']);
     }
 
     public function test_report_permissions(): void

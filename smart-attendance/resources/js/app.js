@@ -2,6 +2,7 @@ import './bootstrap';
 
 import Alpine from 'alpinejs';
 import * as FaceCamera from './face-camera';
+import './sop-upload'; // Admin > Leave > SOP videos (does nothing on other pages)
 
 window.Alpine = Alpine;
 window.FaceCamera = FaceCamera; // used by the face registration and attendance pages
@@ -44,7 +45,8 @@ document.addEventListener('click', (e) => {
 });
 document.addEventListener('submit', (e) => {
     const form = e.target;
-    if (!form.dataset.reasonPrompt) return;
+    // Not again when the confirm dialog re-sends the form (the reason is already filled in).
+    if (!form.dataset.reasonPrompt || form.dataset.confirmed === '1') return;
     const reason = window.prompt(form.dataset.reasonPrompt);
     if (!reason || reason.trim().length < 3) { e.preventDefault(); e.stopImmediatePropagation(); return; }
     form.elements.reason.value = reason;
@@ -93,5 +95,9 @@ document.addEventListener('submit', (e) => {
         window.addEventListener('pageshow', reset, { once: true });
     }, 0);
 });
+
+// A link to page#id of a closed <details> (Admin > Leave > Leave types) opens it.
+const opened = window.location.hash && document.getElementById(window.location.hash.slice(1));
+if (opened instanceof HTMLDetailsElement) opened.open = true;
 
 Alpine.start();

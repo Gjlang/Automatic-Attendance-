@@ -181,7 +181,7 @@ class AttendanceMonthPrintTest extends TestCase
         $this->assertMatchesRegularExpression('/<td class="d shade">\s*<span class="mark">L<\/span>/', $html);
         $this->assertMatchesRegularExpression('/<td class="d shade">\s*<span class="mark">H<\/span>/', $html);
         $this->assertSame(2, substr_count($html, '<span class="mark">H</span>'));   // both employees on Christmas (the HR viewer has no data: left out)
-        $this->assertStringContainsString('Days not checked in (up to today)', $html);
+        $this->assertStringContainsString('Unpaid leave days (no check-in)', $html);
         $this->assertStringContainsString('Back to attendance', $html);
 
         $log = ExportLog::latest('id')->firstOrFail();
@@ -225,7 +225,7 @@ class AttendanceMonthPrintTest extends TestCase
         $header = $this->headerRow($csv);
         $this->assertSame(4 + 31 * 2 + 4, count($header));
         $this->assertSame(['07 Mon In', '07 Mon Out'], array_slice($header, 4 + 6 * 2, 2));
-        $this->assertSame(['Present', 'Late', 'Absent', 'Leave'], array_slice($header, -4));
+        $this->assertSame(['Present', 'Late', 'Unpaid (UL)', 'Leave'], array_slice($header, -4));
         $row = $this->rowFor($csv, 'Aisha');
         $this->assertSame(['08:51', '18:01', 'L', ''], array_slice($row, 4 + 6 * 2, 4));
         $this->assertContains(['Month', 'December 2026'], $csv);

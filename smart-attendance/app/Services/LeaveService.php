@@ -42,6 +42,9 @@ class LeaveService
         ]);
 
         ActivityLogger::audit('leave.created', $leave, null, $leave->only(['user_id', 'type', 'start_date', 'end_date', 'status']));
+        if ($leave->status === 'approved') {
+            $this->syncDays($leave, true);
+        }
 
         return $leave;
     }
@@ -83,8 +86,9 @@ class LeaveService
             throw ValidationException::withMessages(['reason' => "This leave is already {$now}; it cannot be {$to}."]);
         }
         $leave->refresh();
+        $synced = $to === 'approved' || ($to === 'cancelled' && $old === 'approved') ? $this->syncDays($leave, $to === 'approved') : 0;
 
-        ActivityLogger::audit("leave.{$to}", $leave, ['status' => $old], ['status' => $to], $reason);
+        ActivityLogger::audit("leave.{$to}", $leave, ['status' => $old], ['status' => $to] + ($synced ? ['attendance_days_updated' => $synced] : []), $reason);
         if ($decision && $leave->user?->isActive()) {
             $this->safely(fn () => $leave->user->notify(new LeaveUpdate('decided', $leave)));
         }
@@ -100,6 +104,11 @@ class LeaveService
     {
         if ($this->workingDays($employee, $data['start_date'], $data['end_date']) === 0) {
             throw ValidationException::withMessages(['start_date' => 'These dates have no working days (weekend or public holiday).']);
+        }
+        // Annual leave only for people with an entitlement that year (HR can still record leave for anyone).
+        $year = (int) substr($data['start_date'], 0, 4);
+        if ($data['type'] === 'annual' && ! app(LeaveBoardService::class)->entitlement($employee, $year)['eligible']) {
+            throw ValidationException::withMessages(['type' => "Annual leave is not part of your entitlement for {$year}. Please choose another leave type or talk to HR."]);
         }
 
         $stored = [];
@@ -281,15 +290,37 @@ class LeaveService
      */
     public function balance(User $user, ?int $year = null): array
     {
+        // R14: the leave board's figures (entitlement per year, carry-forward, working days split by date).
         $year ??= (int) now()->year;
-        $approved = Leave::where('user_id', $user->id)->where('status', 'approved')->whereYear('start_date', (string) $year)->get();
-        $sum = fn (array $types) => (int) $approved->whereIn('type', $types)
-            ->sum(fn (Leave $l) => $l->days ?? $this->workingDays($user, $l->start_date, $l->end_date));
-        $taken = $sum(Leave::ANNUAL_TYPES);
-        $entitlement = $user->annual_leave_days;
+        $b = app(LeaveBoardService::class)->forUser($user, $year);
 
-        return ['year' => $year, 'entitlement' => $entitlement, 'taken' => $taken,
-            'balance' => $entitlement === null ? null : $entitlement - $taken, 'medical' => $sum(Leave::MEDICAL_TYPES)];
+        return ['year' => $year, 'eligible' => $b['eligible'], 'entitlement' => $b['eligible'] ? $b['entitled'] : null,
+            'carried' => $b['carried_valid'], 'taken' => $b['alt'], 'balance' => $b['balance'], 'medical' => $b['mct']];
+    }
+
+    /**
+     * Keeps stored attendance days in step with a leave decision. Approved: days the nightly close marked "absent"
+     * (no check-in) become "on_leave". Approved leave cancelled: those "on_leave" days (no check-in, over, not covered
+     * by other approved leave) go back to "absent". Locked pay periods are never changed. Returns the days changed.
+     */
+    private function syncDays(Leave $leave, bool $approved): int
+    {
+        $days = \App\Models\AttendanceDay::where('user_id', $leave->user_id)
+            ->whereBetween('work_date', [$leave->start_date->toDateString(), $leave->end_date->toDateString().' 23:59:59'])
+            ->whereNull('check_in_record_id')->where('day_status', $approved ? 'absent' : 'on_leave')->get();
+        $changed = 0;
+        foreach ($days as $day) {
+            $date = $day->work_date->toDateString();
+            $covered = ! $approved && Leave::where('user_id', $leave->user_id)->where('status', 'approved')->whereKeyNot($leave->id)
+                ->whereDate('start_date', '<=', $date)->whereDate('end_date', '>=', $date)->exists();
+            if (\App\Support\UnpaidLeave::isLocked($date) || $covered || (! $approved && $date >= today()->toDateString())) {
+                continue;
+            }
+            $day->update(['day_status' => $approved ? 'on_leave' : 'absent']);
+            $changed++;
+        }
+
+        return $changed;
     }
 
     /** Saves a drawn signature (PNG data URL from the signature pad) on the private disk and returns its path. */

@@ -100,7 +100,7 @@ class LeaveFormTest extends TestCase
             $service->create(['user_id' => $bala->id, 'type' => $type, 'start_date' => $from, 'end_date' => $to, 'status' => $status], $this->hr);
         }
 
-        $this->assertSame(['year' => 2026, 'entitlement' => 14, 'taken' => 3, 'balance' => 11, 'medical' => 3], $service->balance($bala));
+        $this->assertSame(['year' => 2026, 'eligible' => true, 'entitlement' => 14, 'carried' => 0, 'taken' => 3, 'balance' => 11, 'medical' => 3], $service->balance($bala));
         $this->actingAs($bala)->get('/my-leave')->assertOk()->assertSeeInOrder(['14', 'Annual leave entitlement', '3', 'Annual leave taken', '11', 'Annual leave balance']);
         $this->assertNull($service->balance($this->employee('New'))['entitlement']);
     }
@@ -169,7 +169,7 @@ class LeaveFormTest extends TestCase
 
         // Today is Wed 9 Dec: Mon 14 to Fri 18 is 5 working days, 5 days' notice, over a 3-day balance, Siti off on the 15th.
         $this->actingAs($bala)->getJson(route('leaves.preview', ['start_date' => '2026-12-14', 'end_date' => '2026-12-18', 'type' => 'annual', 'key_holder_id' => $siti->id]))
-            ->assertOk()->assertExactJson(['days' => 5, 'short_notice' => true, 'over_balance' => true, 'balance' => 3, 'key_holder_away' => 'Siti']);
+            ->assertOk()->assertExactJson(['days' => 5, 'short_notice' => true, 'over_balance' => true, 'balance' => 3, 'not_eligible' => false, 'key_holder_away' => 'Siti']);
         // Unpaid leave a month ahead, a weekend only: nothing to warn about except no working days.
         $this->actingAs($bala)->getJson(route('leaves.preview', ['start_date' => '2027-01-09', 'end_date' => '2027-01-10', 'type' => 'unpaid']))
             ->assertOk()->assertJson(['days' => 0, 'short_notice' => false, 'over_balance' => false, 'key_holder_away' => null]);

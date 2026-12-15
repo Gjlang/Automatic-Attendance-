@@ -7,6 +7,7 @@
             ['Check photos', 'admin.photos.index', 'view-attendance-photos', ['admin.photos.*', 'admin.days.photos']],
             ['Corrections', 'admin.corrections.index', 'correct-attendance', ['admin.corrections.*', 'admin.days.show']],
             ['Leave records', 'admin.leaves.index', 'manage-employees', 'admin.leaves.*'],
+            ['Leave board', 'admin.leave-board.index', 'manage-employees', ['admin.leave-board.*', 'admin.leave-reports.*', 'admin.sop-videos.*']],
             ['Reports', 'admin.reports.index', 'view-reports', 'admin.reports.*'],
             ['Payroll export', 'admin.payroll.index', 'manage-employees', 'admin.payroll.*'],
         ],

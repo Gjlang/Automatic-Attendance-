@@ -1,6 +1,7 @@
 <x-app-layout>
     <x-slot name="header">
-        <h2 class="font-semibold text-xl text-gray-800 leading-tight">My leave</h2>
+        <h2 class="font-semibold text-xl text-gray-800 leading-tight flex items-center justify-between gap-2">My leave
+            <a href="{{ route('sop.index') }}" class="text-sm font-normal text-indigo-700 underline">SOP videos</a></h2>
     </x-slot>
 
     @php
@@ -89,6 +90,7 @@
                             <p class="font-medium" data-testid="days-preview">No. of days applied: <span x-text="info.days"></span> working day(s)</p>
                             <p x-show="info.days === 0" class="text-red-700">These dates have no working days. Pick other dates.</p>
                             <p x-show="info.short_notice" class="text-amber-700">Less than <span x-text="noticeDays"></span> days' notice for annual leave. You can still send it; HR will see it was short notice.</p>
+                            <p x-show="info.not_eligible" class="text-red-700">Annual leave is not part of your entitlement for this year. Choose another type or talk to HR.</p>
                             <p x-show="info.over_balance" class="text-amber-700">This is more than your annual leave balance (<span x-text="info.balance"></span> day(s) left).</p>
                             <p x-show="info.key_holder_away" class="text-amber-700"><span x-text="info.key_holder_away"></span> is also on leave on some of these dates. Choose another key holder?</p>
                         </div>
@@ -124,8 +126,12 @@
                         <div class="rounded-lg border p-2"><div class="text-lg font-semibold">{{ $value ?? '-' }}</div><div class="text-xs text-gray-500">{{ $label }}</div></div>
                     @endforeach
                 </div>
-                @if ($balance['entitlement'] === null)
+                @if (! ($balance['eligible'] ?? true))
+                    <p class="text-xs text-gray-600 -mt-2" data-testid="no-entitlement">Annual leave is not part of your entitlement for {{ $balance['year'] }}. You can still send other leave types; talk to HR if this is wrong.</p>
+                @elseif ($balance['entitlement'] === null)
                     <p class="text-xs text-gray-500 -mt-2">Your entitlement is not set yet: HR adds it on your employee record.</p>
+                @elseif ($balance['carried'] ?? 0)
+                    <p class="text-xs text-gray-500 -mt-2">Balance includes {{ $balance['carried'] }} day(s) brought forward from {{ $balance['year'] - 1 }}.</p>
                 @endif
 
                 <x-signature-pad name="signature" label="Signature of applicant" />

@@ -150,14 +150,17 @@ class ReviewFixesTest extends TestCase
         Setting::put('leave_requests_enabled', true);
 
         $this->get('/sop')->assertRedirect(route('login'));
-        $this->get(route('sop.video', 'sop-1.mp4'))->assertRedirect(route('login'));
+        $this->get('/sop-videos/1')->assertRedirect(route('login'));
         $this->actingAs($this->staff)->get('/dashboard')->assertOk()->assertSee(route('sop.index'));
-        $this->actingAs($this->staff)->get('/sop')->assertOk()->assertSee('SOP videos')
-            ->assertSee(route('sop.video', 'sop-1.mp4'))->assertDontSee(route('sop.video', 'sop-2.mp4')); // not uploaded: hidden
-        $this->actingAs($this->staff)->get('/my-leave')->assertOk()->assertDontSee(route('sop.video', 'sop-1.mp4')); // no longer on My leave
-        $this->get(route('sop.video', 'sop-1.mp4'))->assertOk()->assertHeader('Content-Type', 'video/mp4');
-        $this->withHeader('Range', 'bytes=0-99')->get(route('sop.video', 'sop-1.mp4'))->assertStatus(206); // phones seek
-        $this->get(route('sop.video', 'sop-2.mp4'))->assertNotFound();
+        // The R13 file is adopted as a video record on first view; sop-2.mp4 was never uploaded, so it is not listed.
+        $this->actingAs($this->staff)->get('/sop')->assertOk()->assertSee('SOP videos')->assertSee('SOP video 1')->assertDontSee('SOP video 2');
+        $video = \App\Models\SopVideo::sole();
+        $this->actingAs($this->staff)->get('/my-leave')->assertOk()->assertDontSee(route('sop.video', $video))->assertSee(route('sop.index'));
+        $this->get(route('sop.video', $video))->assertOk()->assertHeader('Content-Type', 'video/mp4');
+        $this->withHeader('Range', 'bytes=0-99')->get(route('sop.video', $video))->assertStatus(206); // phones seek
+        Storage::disk('local')->delete('sop/sop-1.mp4');
+        $this->get(route('sop.video', $video))->assertNotFound(); // missing file: 404, and the page simply leaves it out
+        $this->get('/sop')->assertOk()->assertSee('No SOP videos yet.');
         $this->get('/sop-videos/..%2F.env')->assertNotFound();
     }
 

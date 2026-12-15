@@ -15,6 +15,7 @@
 
     <div class="py-6">
         <div class="max-w-7xl mx-auto sm:px-6 lg:px-8 space-y-4">
+            @include('admin.leave-board._tabs', ['tab' => 'records'])
             <x-flash />
 
             <form method="POST" action="{{ route('admin.leaves.store') }}" class="bg-white shadow rounded-xl p-4 space-y-3">
@@ -45,7 +46,7 @@
                 </div>
             </form>
 
-            <details class="bg-white shadow rounded-xl p-4 text-sm">
+            <details id="leave-types" class="bg-white shadow rounded-xl p-4 text-sm">
                 <summary class="font-medium cursor-pointer">Leave types</summary>
                 <div class="mt-3 space-y-3">
                     @if ($leaveTypes->isEmpty())

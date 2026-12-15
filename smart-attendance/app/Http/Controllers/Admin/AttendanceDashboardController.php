@@ -2,10 +2,10 @@
 
 namespace App\Http\Controllers\Admin;
 
-use App\Exports\AttendanceWorkbook;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\AttendanceFilterRequest;
 use App\Models\Department;
+use App\Services\AttendanceExcelService;
 use App\Services\DashboardService;
 use App\Services\ExportService;
 use App\Services\ReportService;
@@ -112,111 +112,28 @@ class AttendanceDashboardController extends Controller
         ]);
     }
 
-    /** The month grid as a spreadsheet: separate In and Out columns per day, then the summary. One row per employee. */
-    public function exportMonth(AttendanceFilterRequest $request, DashboardService $dashboard, ReportService $reports, ExportService $exports)
+    /** The month grid as a spreadsheet (AttendanceExcelService, shared with the 09:10 email). One row per employee. */
+    public function exportMonth(AttendanceFilterRequest $request, ExportService $exports, AttendanceExcelService $excel)
     {
-        $filters = $request->filters();
         $format = $request->validate(['format' => ['required', 'in:xlsx,csv']])['format'];
-        $month = $request->month();
-        $grid = $dashboard->month($filters, $month, $reports, forExport: true);
-        $dates = collect($grid['dates'])->map->toDateString();
-        $workdays = collect($grid['dates'])->reject->isWeekend()->map->toDateString()->flip();
-        $today = today()->toDateString();
-        $printed = now('Asia/Kuala_Lumpur')->format('d M Y');
-        $described = $this->describe($filters, $request->user()->can('view-verification-details'));
 
-        return $exports->downloadReport($request->user(), [
-            'type' => 'attendance_month',
-            'sheet' => $format === 'xlsx' ? AttendanceWorkbook::class : null, // tabs Monthly + Daily, coloured; CSV = Monthly, plain
-            'daily' => $format === 'xlsx' ? $this->daily($filters, $month, $grid['employees'], $dashboard, $printed, $described) : null,
-            'filename' => $this->fileName($month),
-            'printed' => $printed,
-            'title' => 'Monthly attendance '.$month->format('F Y'),
-            'generated_at' => now()->toDateTimeString(),
-            'raw_filters' => $this->rawFilters($filters, $month),
-            'filters' => ['Month' => $month->format('F Y')] + $described,
-            'columns' => array_merge(['No.', 'Employee', 'Employee ID', 'Department'],
-                collect($grid['dates'])->flatMap(fn (Carbon $d) => [$d->format('d D').' In', $d->format('d D').' Out'])->all(),
-                ['Present', 'Late', 'Absent', 'Leave']),
-            'rows' => $grid['employees']->map(fn ($e, $i) => array_merge([$i + 1, $e['name'], $e['employee_id'], $e['department']],
-                $dates->flatMap(fn ($d) => [$e['cells'][$d]['in'] ?? ($e['cells'][$d]['mark'] ?? ''), $e['cells'][$d]['out'] ?? ''])->all(),
-                [$e['summary']['attended'], $e['summary']['late'], $e['summary']['absent'], $e['summary']['leave']])),
-            'totals' => $grid['totals'],
-            // Red cells (Excel only): per row, the indexes of absent days. Absent = a working day (not a weekend, holiday
-            // or approved leave, schedule says working) with no check-in, after the account was created, up to the archive
-            // date (no cell after it), and over (before today) unless close-day already marked it absent.
-            'absent' => $grid['employees']->map(fn ($e) => $dates->keys()->filter(function ($k) use ($e, $dates, $workdays, $today) {
-                $d = $dates[$k];
-                $status = $e['cells'][$d]['status'] ?? null;
-
-                return $workdays->has($d) && $d >= (string) $e['since']
-                    && ($status === 'absent' || ($status === 'not_checked_in' && $d < $today));
-            })->values()->all())->all(),
-        ], $format);
+        return $exports->downloadReport($request->user(),
+            $excel->month($request->filters(), $request->month(), $request->user()->can('view-verification-details'), $format === 'xlsx'), $format);
     }
 
-    /**
-     * The "Daily" tab: one day of the exported month, the same employees as the Monthly tab (filters + exclusions),
-     * in arrival order (first check-in, earliest first), everyone without a check-in below.
-     * Which day: the exported month is the current month -> today; a past month -> its last day; a future month -> its
-     * first day. Absent (red) = same rule as the Monthly tab: a working day before today, or marked absent by close-day.
-     */
-    private function daily(array $filters, Carbon $month, $employees, DashboardService $dashboard, string $printed, array $described): array
-    {
-        $date = match (true) {
-            $month->isSameMonth(today()) => today(),
-            $month->lt(today()) => $month->copy()->endOfMonth()->startOfDay(),
-            default => $month->copy()->startOfMonth()->startOfDay(),
-        };
-        $ids = $employees->pluck('user_id')->flip();
-        $rows = DashboardService::arrivalOrder($dashboard->rows($date, $date, $filters)->filter(fn ($r) => $ids->has($r['user_id'])));
-        $absent = fn ($r) => $r['status'] === 'absent' || ($r['status'] === 'not_checked_in' && $date->lt(today()) && ! $date->isWeekend()
-            && $date->toDateString() >= (string) $r['since']);
-        $status = fn ($r) => match (true) {
-            $absent($r) => 'Absent',
-            $r['status'] === 'off' && $date->isWeekend() => 'Weekend',
-            $r['status'] === 'off' => 'Day off',
-            in_array($r['status'], ['on_leave', 'authorized_absence'], true) => 'On leave',
-            default => ucfirst($this->label($r['status'])),
-        };
-
-        return [
-            'title' => 'Daily attendance '.$date->format('D d M Y'),
-            'printed' => $printed,
-            'generated_at' => now()->toDateTimeString(),
-            'filters' => ['Date' => $date->format('d M Y').' (arrival order: earliest check-in first)'] + $described,
-            'columns' => ['No.', 'Name', 'First check-in', 'Check-out', 'Late', 'Status'],
-            'rows' => $rows->values()->map(fn ($r, $i) => [
-                $i + 1, $r['name'], $r['check_in'] ?? '', $r['check_out'] ?? '',
-                $r['check_in'] === null ? '' : ($r['late_minutes'] !== null ? 'yes, '.$r['late_minutes'].' min' : 'no'),
-                $status($r),
-            ]),
-            'totals' => ['Employees' => $rows->count()] + $rows->countBy($status)->sortKeys()->all(),
-            'absent' => $rows->values()->filter($absent)->keys()->all(),
-        ];
-    }
-
-    /** BGOC-attendance-December-2026-09-Dec-2026: the month exported, then the export day in Malaysia time. */
     private function fileName(Carbon $month): string
     {
-        return 'BGOC-attendance-'.$month->format('F-Y').'-'.now('Asia/Kuala_Lumpur')->format('d-M-Y');
+        return AttendanceExcelService::fileName($month);
     }
 
-    /** Human-readable filters for print / export headers. */
     private function describe(array $f, bool $details): array
     {
-        return array_filter([
-            'Department' => ($f['department_id'] ?? null) ? Department::find($f['department_id'])?->name : null,
-            'Search' => $f['q'] ?? null,
-            'Status' => $this->label($f['status'] ?? null),
-            'Verification' => $details ? $this->label($f['verification'] ?? null) : null,
-            'Needs review only' => ! empty($f['needs_review']) ? 'yes' : null,
-        ]);
+        return app(AttendanceExcelService::class)->describe($f, $details);
     }
 
     private function rawFilters(array $filters, Carbon $month): array
     {
-        return array_filter(collect($filters)->except(['from', 'to', 'sort', 'dir'])->all() + ['month' => $month->format('Y-m')]);
+        return AttendanceExcelService::rawFilters($filters, $month);
     }
 
     private function label(?string $v): string

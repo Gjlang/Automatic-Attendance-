@@ -153,7 +153,7 @@ class ReportService
 
     private function daily(array $f): array
     {
-        $t = ['Days' => 0, 'Attended' => 0, 'Late' => 0, 'Absent' => 0, 'Leave / authorised' => 0, 'Holiday' => 0, 'Pending review' => 0];
+        $t = ['Days' => 0, 'Attended' => 0, 'Late' => 0, 'Unpaid (no check-in)' => 0, 'Leave / authorised' => 0, 'Holiday' => 0, 'Pending review' => 0];
         $minutes = 0;
 
         $rows = (function () use ($f, &$t, &$minutes) {
@@ -164,7 +164,7 @@ class ReportService
                     $t['Days']++;
                     $t['Attended'] += (int) in_array($s, self::ATTENDED, true);
                     $t['Late'] += (int) ($s === 'late');
-                    $t['Absent'] += (int) ($s === 'absent');
+                    $t['Unpaid (no check-in)'] += (int) ($s === 'absent');
                     $t['Leave / authorised'] += (int) in_array($s, ['on_leave', 'authorized_absence'], true);
                     $t['Holiday'] += (int) ($s === 'holiday');
                     $t['Pending review'] += (int) ($s === 'pending_review');
@@ -215,10 +215,10 @@ class ReportService
         })();
 
         return [
-            'columns' => [$label, 'Employee', 'Department', 'Attended', 'Late', 'Absent', 'Leave / authorised', 'Hours'],
+            'columns' => [$label, 'Employee', 'Department', 'Attended', 'Late', 'Unpaid (no check-in)', 'Leave / authorised', 'Hours'],
             'rows' => $rows,
             'totals' => function () use (&$sums) {
-                return ['Attended' => $sums[0], 'Late' => $sums[1], 'Absent' => $sums[2],
+                return ['Attended' => $sums[0], 'Late' => $sums[1], 'Unpaid (no check-in)' => $sums[2],
                     'Leave / authorised' => $sums[3], 'Hours' => $this->hm($sums[4])];
             },
         ];
@@ -272,8 +272,8 @@ class ReportService
 
     private function absences(array $f): array
     {
-        $t = ['Absent' => 0, 'Authorised absence' => 0, 'Leave' => 0];
-        $label = ['absent' => 'Absent', 'authorized_absence' => 'Authorised absence', 'on_leave' => 'Leave'];
+        $t = ['Unpaid (no check-in)' => 0, 'Authorised absence' => 0, 'Leave' => 0];
+        $label = ['absent' => 'Unpaid (no check-in)', 'authorized_absence' => 'Authorised absence', 'on_leave' => 'Leave'];
 
         $rows = (function () use ($f, &$t, $label) {
             foreach ($this->dayGroups($f) as $days) {
@@ -284,7 +284,7 @@ class ReportService
                     $t[$label[$d->day_status]]++;
 
                     yield [$d->work_date->toDateString(), $d->user?->name, $d->user?->department?->name,
-                        str_replace('_', ' ', $d->day_status), $d->note];
+                        $label[$d->day_status], $d->note];
                 }
             }
         })();

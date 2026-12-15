@@ -86,6 +86,14 @@ return [
         'companies' => ['Bluedale Integrated (M) Sdn Bhd', 'Bluedale Media (M) Sdn Bhd', 'Bluedale Publishing (M) Sdn Bhd'],
         // "Dates qualified are based on 7 days notice": annual leave asked for later is flagged (not blocked) for HR.
         'notice_days' => 7,
+        // R14 leave board: owners do not take annual leave. Default for a year without a saved row; HR can switch on.
+        'not_eligible_emails' => ['annie@bluedale.com.my', 'lyndon@bluedale.com.my'],
+    ],
+
+    // R14 SOP videos (Admin > Leave > SOP videos): chunked upload from the browser, files on the private disk.
+    'sop' => [
+        'max_mb' => (int) env('SOP_MAX_MB', 500),   // largest video accepted
+        'chunk_kb' => 1024,                          // upload piece size (kept under the PHP upload / post limits)
     ],
 
     // POST /attendance limits. Per IP is higher because a whole office can share one Wi-Fi address.
@@ -165,6 +173,15 @@ return [
         'loan_email_approval_enabled' => true,
         // Low-stock flag: a category is "low" when this many or fewer items stay free.
         'loan_low_stock_at' => 1,
+
+        // R14 scheduled report emails (Admin > Leave > Reports). Times are when the cPanel cron runs them; the page
+        // warns when a run is missing after that time.
+        'report_weekly_recipients' => 'lyndon@bluedale.com.my, annie@bluedale.com.my, chang@bluedale.com.my',
+        'report_daily_recipients' => 'lyndon@bluedale.com.my, annie@bluedale.com.my, chang@bluedale.com.my',
+        'report_weekly_time' => '09:00', // Mondays
+        'report_daily_time' => '09:10',  // Monday to Friday, not on public holidays / company closed days
+        'leave_low_balance_days' => 2,   // weekly email: annual leave balance at or below this
+        'leave_year_rules' => [],        // per year: default_days, carry_max, carry_expires (Admin > Leave > Rules)
 
         // Every role. Never below 8; any characters (no upper/lower/number/symbol rule, no breach lookup).
         'password_min_length' => 8,

@@ -196,7 +196,7 @@ class ExcelExportAndArchiveTest extends TestCase
         $this->assertSame(['Zara Early', 'Tie A', 'Tie B', 'Adam Late', 'Nobody', 'Leave Person'], $rows->pluck(1)->all());
         $this->assertSame([1, 2, 3, 4, 5, 6], $rows->pluck(0)->map(fn ($v) => (int) $v)->all());
         $this->assertSame(['no', 'no', 'no', 'yes, 42 min', '', ''], $rows->pluck(4)->map(fn ($v) => (string) $v)->all());
-        $this->assertSame(['Present', 'Present', 'Present', 'Late', 'Absent', 'On leave'], $rows->pluck(5)->all());
+        $this->assertSame(['Present', 'Present', 'Present', 'Late', 'Unpaid leave (no check-in)', 'On leave'], $rows->pluck(5)->all());
         $this->assertSame(0, $this->find($daily, 'Annie'));
         $this->assertSame(0, $this->find($daily, 'Lyndon'));
         // Red: only the Status cell of the absent row.

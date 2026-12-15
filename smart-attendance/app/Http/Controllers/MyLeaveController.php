@@ -107,7 +107,8 @@ class MyLeaveController extends Controller
         $user = $request->user();
         $days = $service->workingDays($user, $f['start_date'], $f['end_date']);
         $draft = new Leave(['type' => $f['type'] ?? null, 'start_date' => $f['start_date']]);
-        $balance = $service->balance($user, (int) substr($f['start_date'], 0, 4))['balance'];
+        $box = $service->balance($user, (int) substr($f['start_date'], 0, 4));
+        $balance = $box['balance'];
         $holder = ! empty($f['key_holder_id']) ? User::active()->find($f['key_holder_id']) : null;
 
         return response()->json([
@@ -115,6 +116,7 @@ class MyLeaveController extends Controller
             'short_notice' => $draft->shortNotice(),
             'over_balance' => in_array($draft->type, Leave::ANNUAL_TYPES, true) && $balance !== null && $days > $balance,
             'balance' => $balance,
+            'not_eligible' => $draft->type === 'annual' && ! $box['eligible'],
             // Only "away or not": the colleague's leave type and reason stay private.
             'key_holder_away' => $holder && Leave::where('user_id', $holder->id)->whereIn('status', ['pending', 'approved'])
                 ->whereDate('start_date', '<=', $f['end_date'])->whereDate('end_date', '>=', $f['start_date'])->exists()
