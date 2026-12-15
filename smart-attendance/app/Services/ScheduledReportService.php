@@ -116,7 +116,8 @@ class ScheduledReportService
     {
         $month = today()->startOfMonth();
         $report = $this->excel->month([], $month, false);
-        $rows = $this->dashboard->exportable($this->dashboard->rows(today(), today(), []));
+        $ids = array_flip($report['user_ids']); // same people as the attached Excel
+        $rows = $this->dashboard->rows(today(), today(), [])->filter(fn ($r) => isset($ids[$r['user_id']]));
         $in = DashboardService::arrivalOrder($rows->whereNotNull('check_in_at'));
         $notIn = $rows->where('status', 'not_checked_in')->sortBy('name');
         $leave = $rows->whereIn('status', ['on_leave', 'authorized_absence'])->sortBy('name');

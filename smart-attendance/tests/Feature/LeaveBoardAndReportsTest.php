@@ -252,6 +252,8 @@ class LeaveBoardAndReportsTest extends TestCase
         $unpaid = $this->board()->unpaid(Carbon::parse('2026-12-01'), Carbon::parse('2026-12-13'))[$bala->id];
         $this->assertSame(['2026-12-02', '2026-12-07', '2026-12-09', '2026-12-10', '2026-12-11'], $unpaid);
         $this->assertSame(5, $this->board()->board(2026)['rows']->firstWhere('user.id', $bala->id)['unpaid']);
+        // Owners (excel_excluded_emails) never scan: no unpaid days for them on the board or in the weekly email.
+        $this->assertSame(0, $this->board()->board(2026)['rows']->firstWhere('user.id', $this->super->id)['unpaid']);
 
         $this->actingAs($bala)->get('/my-attendance?month=2026-12')->assertOk()->assertSee('Unpaid (no check-in)')->assertSee('data-testid="unpaid-explain"', false);
     }

@@ -38,7 +38,7 @@ Nobody.
 Nobody.
 @endforelse
 
-{{ \App\Support\UnpaidLeave::EXPLAIN }}
+Unpaid leave (no check-in): a working day that is over with no check-in, no approved leave and no authorised absence. It does not use annual leave. HR can excuse a day in Corrections (authorised absence or a fixed check-in).
 
 <x-mail::button :url="$r['board_url']">
 Open the leave board

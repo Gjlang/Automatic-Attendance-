@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\AttendanceDay;
 use App\Models\Leave;
 use App\Models\LeaveEntitlement;
 use App\Models\LeaveType;
@@ -217,7 +218,17 @@ class LeaveBoardService
             return collect();
         }
 
-        return $this->dashboard->rows($from, $to, [])->where('status', 'absent')->groupBy('user_id')
+        // Same people as the attendance Excel: owners in excel_excluded_emails never, and accounts without the Employee
+        // role (office admins who may scan) only when they scanned in the period.
+        $skip = array_map('strtolower', config('attendance.exports.excel_excluded_emails', []));
+        $rows = $this->dashboard->rows($from, $to, [])->where('status', 'absent')
+            ->reject(fn ($r) => in_array(strtolower((string) $r['email']), $skip, true));
+        $ids = $rows->pluck('user_id')->unique()->values();
+        $counted = User::whereIn('id', $ids)->whereHas('roles', fn ($q) => $q->where('name', 'Employee'))->pluck('id')
+            ->merge(AttendanceDay::whereIn('user_id', $ids)->whereBetween('work_date', [$from->toDateString(), $to->toDateString().' 23:59:59'])->pluck('user_id'))
+            ->flip();
+
+        return $rows->filter(fn ($r) => $counted->has($r['user_id']))->groupBy('user_id')
             ->map(fn ($g) => $g->pluck('date')->sort()->values()->all());
     }
 

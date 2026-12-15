@@ -44,6 +44,7 @@ class AttendanceExcelService
                 $dates->flatMap(fn ($d) => [$e['cells'][$d]['in'] ?? ($e['cells'][$d]['mark'] ?? ''), $e['cells'][$d]['out'] ?? ''])->all(),
                 [$e['summary']['attended'], $e['summary']['late'], $e['summary']['absent'], $e['summary']['leave']])),
             'totals' => $grid['totals'],
+            'user_ids' => $grid['employees']->pluck('user_id')->all(), // the 09:10 email lists exactly these people
             // Red cells (Excel only): per row, the indexes of unpaid days (no check-in). A working day (not a weekend,
             // holiday or approved leave, schedule says working) with no check-in, from the start date, up to the
             // archive date (no cell after it), and over (before today) or marked absent by close-day. See UnpaidLeave.
