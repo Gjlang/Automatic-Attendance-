@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Exports\LeaveYearExport;
 use App\Http\Controllers\Controller;
+use App\Models\Setting;
 use App\Services\ActivityLogger;
 use App\Services\LeaveBoardService;
 use Illuminate\Http\Request;
@@ -74,7 +75,7 @@ class LeaveBoardController extends Controller
         $year = $this->pickYear($request);
 
         return view('admin.leave-board.rules', [
-            'tab' => 'rules', 'year' => $year, 'rules' => $this->board->rules($year), 'nextRules' => $this->board->rules($year + 1),
+            'tab' => 'rules', 'year' => $year, 'unpaidFrom' => Setting::get('unpaid_from'), 'rules' => $this->board->rules($year), 'nextRules' => $this->board->rules($year + 1),
             'preview' => $request->boolean('preview') ? $this->board->carryPreview($year) : null,
         ]);
     }
@@ -94,6 +95,24 @@ class LeaveBoardController extends Controller
         $this->board->saveRules((int) $data['year'], $rules, $request->user(), $data['reason']);
 
         return back()->with('status', 'Rules for '.$data['year'].' saved.');
+    }
+
+    /** The company-wide date from which a missing check-in counts as unpaid leave (empty = from each start date). */
+    public function saveUnpaidFrom(Request $request)
+    {
+        $this->allow($request);
+        $data = $request->validate([
+            'unpaid_from' => ['nullable', 'date_format:Y-m-d'],
+            'reason' => ['required', 'string', 'min:3', 'max:500'],
+        ]);
+        $old = Setting::get('unpaid_from');
+        $new = $data['unpaid_from'] ?? null;
+        if ($old !== $new) {
+            Setting::put('unpaid_from', $new, $request->user()->id);
+            ActivityLogger::audit('settings.updated', null, ['unpaid_from' => $old], ['unpaid_from' => $new], $data['reason']);
+        }
+
+        return back()->with('status', $new ? 'Unpaid leave (no check-in) now counts from '.Carbon::parse($new)->format('d M Y').'.' : 'Unpaid leave (no check-in) counts from each person\'s start date.');
     }
 
     public function carry(Request $request)
@@ -118,7 +137,7 @@ class LeaveBoardController extends Controller
     private function sheet(int $year, string $by): array
     {
         $asOf = $year === (int) now()->year ? today() : Carbon::create($year, 12, 31);
-        $board = $this->board->board($year, $asOf, false);
+        $board = $this->board->board($year, $asOf); // with unpaid (no check-in) days in the month cells
         $skip = array_map('strtolower', config('attendance.exports.excel_excluded_emails', []));
         $rows = $board['rows']->reject(fn ($r) => in_array(strtolower($r['user']->email), $skip, true))->values();
 

@@ -180,7 +180,8 @@ return [
         'report_daily_recipients' => 'lyndon@bluedale.com.my, annie@bluedale.com.my, chang@bluedale.com.my',
         'report_weekly_time' => '09:00', // Mondays
         'report_daily_time' => '09:10',  // Monday to Friday, not on public holidays / company closed days
-        'leave_low_balance_days' => 2,   // weekly email: annual leave balance at or below this
+        'leave_low_balance_days' => 2,
+        'unpaid_from' => null,           // Y-m-d: missing check-ins count as unpaid leave from this date (null = from each start date)   // weekly email: annual leave balance at or below this
         'leave_year_rules' => [],        // per year: default_days, carry_max, carry_expires (Admin > Leave > Rules)
 
         // Every role. Never below 8; any characters (no upper/lower/number/symbol rule, no breach lookup).

@@ -904,7 +904,7 @@ class AttendanceService
                 ?? (in_array($key, $holidays, true) ? 'holiday' : null)
                 ?? ($onLeave && $this->isWorkingDay($user, $d) ? 'on_leave' : null)
                 // A working day that is over, with no check-in, from the start date on: unpaid leave (no check-in).
-                ?? ($d->lt(today()) && $key >= $user->startDate() && $this->isWorkingDay($user, $d) ? 'absent' : null);
+                ?? ($d->lt(today()) && $key >= UnpaidLeave::since($user) && $this->isWorkingDay($user, $d) ? 'absent' : null);
             // Leave approved after the nightly close wrote "absent" (not in a locked pay period): it is leave.
             if ($status === 'absent' && $day && ! $day->check_in_record_id && $onLeave && ! UnpaidLeave::isLocked($key)) {
                 $status = 'on_leave';

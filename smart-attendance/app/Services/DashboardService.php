@@ -323,7 +323,7 @@ class DashboardService
             $onLeave => 'on_leave',
             // The working day is over with no check-in, from the start date on: unpaid leave (no check-in), shown as
             // "absent". Today stays "not checked in" (it is decided only after the day; see UnpaidLeave).
-            $date->lt(today()) && $key >= $user->startDate() => 'absent',
+            $date->lt(today()) && $key >= UnpaidLeave::since($user) => 'absent',
             default => 'not_checked_in',
         };
 
@@ -336,7 +336,7 @@ class DashboardService
             'user_id' => $user->id,
             'name' => $user->name,
             'email' => $user->email,
-            'since' => $user->startDate(), // join date / account created, the later: no unpaid days before it
+            'since' => UnpaidLeave::since($user), // join date / account created / company "counts from": no unpaid days before it
             'employee_id' => $user->employee_id,
             'department_name' => $user->department?->name ?? '',
             'date' => $date->toDateString(),

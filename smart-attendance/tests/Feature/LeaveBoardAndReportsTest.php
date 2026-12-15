@@ -220,7 +220,7 @@ class LeaveBoardAndReportsTest extends TestCase
         $this->assertSame('BIMSB', $ws->getCell('B5')->getValue());
         $this->assertSame('s', $ws->getCell('B6')->getDataType()); // a name starting with "=" stays text
         $this->assertStringStartsWith('=HYPERLINK', $ws->getCell('B6')->getValue());
-        $this->assertSame('16 & 19 - AL', $ws->getCell('H6')->getValue());
+        $this->assertStringEndsWith("- UL\n16 & 19 - AL", $ws->getCell('H6')->getValue()); // no check-ins in the test, so UL days too
         $this->assertSame(14, (int) $ws->getCell('P6')->getValue());
         // Lyndon is in excel_excluded_emails? Either way the owners' rows say NO ENTITLEMENT, never numbers.
         foreach ($ws->getRowIterator(5) as $r) {
@@ -256,6 +256,31 @@ class LeaveBoardAndReportsTest extends TestCase
         $this->assertSame(0, $this->board()->board(2026)['rows']->firstWhere('user.id', $this->super->id)['unpaid']);
 
         $this->actingAs($bala)->get('/my-attendance?month=2026-12')->assertOk()->assertSee('Unpaid (no check-in)')->assertSee('data-testid="unpaid-explain"', false);
+    }
+
+    public function test_unpaid_leave_counts_only_from_the_date_set_in_admin_and_shows_in_the_month_cells(): void
+    {
+        $bala = $this->employee('Bala', ['created_at' => '2026-12-01']);
+        $this->actingAs($this->hr)->post(route('admin.leave-board.unpaid-from'), ['unpaid_from' => '2026-12-09'])->assertSessionHasErrors('reason');
+        $this->post(route('admin.leave-board.unpaid-from'), ['unpaid_from' => '2026-12-09', 'reason' => 'Start after briefing'])->assertSessionHasNoErrors();
+        $this->assertSame('Start after briefing', AuditLog::where('action', 'settings.updated')->latest('id')->first()->reason);
+        $this->get(route('admin.leave-board.rules'))->assertSee('value="2026-12-09"', false);
+
+        $rows = app(DashboardService::class)->rows(Carbon::parse('2026-12-07'), Carbon::parse('2026-12-11'), [])->where('user_id', $bala->id)->keyBy('date');
+        $this->assertSame('not_checked_in', $rows['2026-12-08']['status']); // before the date: not counted
+        $this->assertSame('absent', $rows['2026-12-09']['status']);
+        $row = $this->board()->board(2026)['rows']->firstWhere('user.id', $bala->id);
+        $this->assertSame(3, $row['unpaid']); // 9, 10, 11 Dec
+        $this->assertSame(['9, 10 & 11 - UL'], $row['cells'][12]);
+        $this->get(route('admin.leave-board.year'))->assertSee('9, 10 &amp; 11 - UL', false);
+
+        // The nightly close-day stores nothing for a day before the date.
+        Carbon::setTestNow('2026-12-09 02:00:00');
+        $this->artisan('attendance:close-day', ['--date' => '2026-12-08'])->assertSuccessful();
+        $this->assertSame(0, AttendanceDay::where('user_id', $bala->id)->count());
+
+        $this->post(route('admin.leave-board.unpaid-from'), ['unpaid_from' => '', 'reason' => 'Back to start dates']);
+        $this->assertNull(Setting::get('unpaid_from'));
     }
 
     public function test_approving_leave_turns_stored_unpaid_days_into_leave_except_in_a_locked_pay_period(): void

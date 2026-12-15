@@ -27,7 +27,7 @@ class LeaveBoardService
 {
     /** Type codes of the paper sheet. Custom types: the initials of their name. */
     public const CODES = ['annual' => 'AL', 'emergency' => 'EL', 'sick' => 'MC', 'unpaid' => 'UL', 'medical_unpaid' => 'UL/MC',
-        'emergency_unpaid' => 'UL/EL', 'other' => 'OL'];
+        'emergency_unpaid' => 'UL/EL', 'other' => 'OL', 'no_check_in' => 'UL'];
 
     public const MONTHS = ['JAN', 'FEB', 'MAC', 'APR', 'MAY', 'JUNE', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
 
@@ -153,6 +153,9 @@ class LeaveBoardService
             $carried = $expires && $asOf->toDateString() > $expires ? min($e['carried'], $altByExpiry) : $e['carried'];
             $company = $u->company ?: $lastCompany->get($u->id);
             $unpaidDates = $unpaid->get($u->id, []);
+            foreach ($unpaidDates as $date) { // unpaid leave (no check-in) in the month cells too: "8 & 9 - UL"
+                $months[(int) substr($date, 5, 2)]['no_check_in'][] = (int) substr($date, 8, 2);
+            }
 
             return [
                 'user' => $u,

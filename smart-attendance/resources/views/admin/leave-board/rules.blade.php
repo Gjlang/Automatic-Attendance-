@@ -14,6 +14,18 @@
                 <input id="year" type="number" name="year" value="{{ $year }}" min="2000" max="2100" class="w-24 {{ $field }}" data-autosubmit>
             </form>
 
+            <form method="POST" action="{{ route('admin.leave-board.unpaid-from') }}" class="bg-white shadow rounded-xl p-4 space-y-3 text-sm"
+                  data-reason-prompt="Reason for changing when unpaid leave starts (goes to the audit log):" data-testid="unpaid-from">
+                @csrf
+                <input type="hidden" name="reason" value="">
+                <h3 class="font-medium">{{ \App\Support\UnpaidLeave::LABEL }}</h3>
+                <label class="block">Counts from
+                    <input type="date" name="unpaid_from" value="{{ $unpaidFrom }}" class="mt-1 block {{ $field }}">
+                    <span class="text-xs text-gray-500">A working day with no check-in counts as unpaid only from this date (and never before a
+                        person's join date). Days before it show as "Not checked in" and are not counted. Empty = from each person's start date.</span></label>
+                <button class="px-4 py-2 bg-indigo-600 text-white rounded-lg">Save</button>
+            </form>
+
             @foreach ([$year => $rules, $year + 1 => $nextRules] as $y => $r)
                 <form method="POST" action="{{ route('admin.leave-board.rules.save') }}" class="bg-white shadow rounded-xl p-4 space-y-3 text-sm"
                       data-reason-prompt="Reason for changing the {{ $y }} rules (goes to the audit log):">

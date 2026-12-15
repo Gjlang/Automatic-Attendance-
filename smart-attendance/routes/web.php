@@ -196,6 +196,7 @@ Route::middleware('auth')->group(function () {
         Route::get('leave-board/rules', [LeaveBoardController::class, 'rules'])->name('leave-board.rules');
         Route::post('leave-board/rules', [LeaveBoardController::class, 'saveRules'])->name('leave-board.rules.save');
         Route::post('leave-board/carry', [LeaveBoardController::class, 'carry'])->name('leave-board.carry');
+        Route::post('leave-board/unpaid-from', [LeaveBoardController::class, 'saveUnpaidFrom'])->name('leave-board.unpaid-from');
         Route::get('leave-reports', [LeaveReportController::class, 'index'])->name('leave-reports.index');
         Route::post('leave-reports', [LeaveReportController::class, 'save'])->name('leave-reports.save');
         Route::post('leave-reports/send', [LeaveReportController::class, 'send'])->middleware('throttle:6,1')->name('leave-reports.send');

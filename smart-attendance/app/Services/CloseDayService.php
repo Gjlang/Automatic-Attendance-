@@ -98,6 +98,9 @@ class CloseDayService
                 default => 'absent',
             };
 
+            if ($status === 'absent' && $date->toDateString() < (string) \App\Models\Setting::get('unpaid_from')) { // before HR's "Counts from" date: store nothing
+                continue; // before unpaid leave counts (start date / Admin > Leave board > Rules): nothing stored
+            }
             $rows[] = ['user' => $user, 'day_status' => $status, 'expected_end_at' => $shift['end']];
             $counts[$status]++;
         }
