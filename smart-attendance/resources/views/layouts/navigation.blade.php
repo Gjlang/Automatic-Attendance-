@@ -8,6 +8,7 @@
             ['Corrections', 'admin.corrections.index', 'correct-attendance', ['admin.corrections.*', 'admin.days.show']],
             ['Leave records', 'admin.leaves.index', 'manage-employees', 'admin.leaves.*'],
             ['Leave board', 'admin.leave-board.index', 'manage-employees', ['admin.leave-board.*', 'admin.leave-reports.*', 'admin.sop-videos.*']],
+            ...($user->can('manage-employees') ? [] : [['Leave summary (whole year)', 'admin.leave-board.year', 'view-reports', 'admin.leave-board.*']]),
             ['Reports', 'admin.reports.index', 'view-reports', 'admin.reports.*'],
             ['Payroll export', 'admin.payroll.index', 'manage-employees', 'admin.payroll.*'],
         ],

@@ -122,13 +122,17 @@ class R15AttendanceExcelTest extends TestCase
         $this->assertSame('Not yet', collect($daily)->firstWhere(1, 'Bala')[5]);
         $this->assertNotContains('Lyndon', array_column($daily, 1));
 
-        // Leave roster (same day): on leave first with type / from / to / working days, then "Not yet", names A-Z.
-        $roster = array_values($this->rows($s['Leave roster'], [...$names, 'Lyndon']));
-        $this->assertSame([1, 'Zul', 'L', 'On leave', 'Annual Leave', '14 Dec 2026', '15 Dec 2026', 2], array_map(fn ($v) => is_numeric($v) ? (int) $v : $v, $roster[0]));
-        $this->assertSame(['azhari', 'Bala', 'saffenaz'], array_column(array_slice($roster, 1), 1));
-        $this->assertSame(['Not yet', 'Not yet', 'Not yet'], array_column(array_slice($roster, 1), 2));
-        $this->assertSame('Printed: 14 Dec 2026', $s['Leave roster']->getCell('A2')->getValue());
-        $this->assertTrue($s['Leave roster']->getStyle('A2')->getFont()->getBold());
+        // Leave roster: the whole-year LEAVE SUMMARY, every employee (owners out), leave dates under the month.
+        $ws = $s['Leave roster'];
+        $this->assertSame('LEAVE SUMMARY - 2026', $ws->getCell('A1')->getValue());
+        $this->assertSame(['NAME', 'JAN', 'DEC'], [$ws->getCell('B4')->getValue(), $ws->getCell('C4')->getValue(), $ws->getCell('N4')->getValue()]);
+        $col = array_map(fn ($r) => (string) $ws->getCell('B'.$r)->getValue(), range(5, $ws->getHighestRow()));
+        foreach ($names as $n) {
+            $this->assertNotEmpty(array_filter($col, fn ($v) => str_starts_with($v, $n."\n")), "$n missing");
+        }
+        $this->assertEmpty(array_filter($col, fn ($v) => str_starts_with($v, 'Lyndon')));
+        $zr = 5 + array_key_first(array_filter($col, fn ($v) => str_starts_with($v, "Zul\n")));
+        $this->assertStringContainsString('14 & 15 - AL', (string) $ws->getCell('N'.$zr)->getValue());
     }
 
     public function test_this_table_excel_is_the_same_three_tabs_for_the_day_shown(): void
@@ -140,29 +144,16 @@ class R15AttendanceExcelTest extends TestCase
         $book = IOFactory::load($response->baseResponse->getFile()->getPathname());
         $this->assertSame(['Daily', 'Monthly', 'Leave roster'], $book->getSheetNames());
         $this->assertStringContainsString('Thu 10 Dec 2026', (string) $book->getSheetByName('Daily')->getCell('A1')->getValue());
-        $this->assertSame('H', array_values($this->rows($book->getSheetByName('Leave roster'), ['Bala']))[0][2]);
+        $this->assertSame('LEAVE SUMMARY - 2026', $book->getSheetByName('Leave roster')->getCell('A1')->getValue());
     }
 
-    public function test_past_day_roster_lists_ul_in_red_and_holidays_but_not_before_counts_from(): void
+    public function test_management_role_sees_whole_year_leave_summary_read_only(): void
     {
-        $this->employee('Bala');
-        $this->employee('chen');
-        Holiday::create(['date' => '2026-11-30', 'name' => 'Test Holiday']);
-        Setting::put('unpaid_from', '2026-12-08');
-        $s = $this->book('2026-11'); // Daily / roster day = 30 Nov (a holiday)
-        $this->assertSame(['H', 'H'], array_column(array_values($this->rows($s['Leave roster'], ['Bala', 'chen'])), 2));
-        $this->assertStringContainsString('Public holiday: Test Holiday', array_values($this->rows($s['Leave roster'], ['Bala']))[0][3]);
-
-        Holiday::query()->delete();
-        $s = $this->book('2026-11');
-        $this->assertSame([], $this->rows($s['Leave roster'], ['Bala', 'chen'])); // before "Counts from": not unpaid
-        $this->assertSame('No check-in (not counted)', collect($this->rows($s['Daily'], ['Bala']))->first()[5]);
-
-        Setting::put('unpaid_from', '2026-11-01');
-        $s = $this->book('2026-11');
-        $roster = $this->rows($s['Leave roster'], ['Bala', 'chen']);
-        $this->assertSame(['Bala', 'chen'], array_column(array_values($roster), 1));
-        $this->assertSame(['UL', 'UL'], array_column(array_values($roster), 2));
-        $this->assertSame('FECACA', $s['Leave roster']->getStyle('C'.array_key_first($roster))->getFill()->getStartColor()->getRGB());
+        $hod = User::factory()->create(['name' => 'Hod']);
+        $hod->assignRole('Management');
+        $this->actingAs($hod)->get(route('admin.leave-board.year', ['year' => 2026]))->assertOk()->assertSee('LEAVE SUMMARY - 2026');
+        $this->actingAs($hod)->get(route('admin.leave-board.export', ['year' => 2026]))->assertOk();
+        $this->actingAs($hod)->get(route('admin.leave-board.index'))->assertForbidden();
+        $this->actingAs(User::factory()->create()->assignRole('Employee'))->get(route('admin.leave-board.year', ['year' => 2026]))->assertForbidden();
     }
 }

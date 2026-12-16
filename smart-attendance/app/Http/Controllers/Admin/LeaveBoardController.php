@@ -49,22 +49,22 @@ class LeaveBoardController extends Controller
         return back()->with('status', $n ? "Saved: {$n} employee(s) changed." : 'Nothing changed.');
     }
 
-    /** The paper sheet: months across, one row per employee grouped by company. */
+    /** The paper sheet: months across, one row per employee grouped by company. Read-only, so Management may see it too. */
     public function year(Request $request)
     {
-        $this->allow($request);
+        $this->allowView($request);
         $year = $this->pickYear($request);
 
-        return view('admin.leave-board.year', $this->sheet($year, $request->user()->name) + ['tab' => 'year', 'print' => $request->boolean('print')]);
+        return view('admin.leave-board.year', $this->board->yearSheet($year, $request->user()->name) + ['tab' => 'year', 'print' => $request->boolean('print')]);
     }
 
     public function export(Request $request)
     {
-        $this->allow($request);
+        $this->allowView($request);
         $year = $this->pickYear($request);
         ActivityLogger::access('leave_board', null, 'exported');
 
-        return Excel::download(new LeaveYearExport($this->sheet($year, $request->user()->name)), "leave-summary-{$year}.xlsx", ExcelFormat::XLSX, [
+        return Excel::download(new LeaveYearExport($this->board->yearSheet($year, $request->user()->name)), "leave-summary-{$year}.xlsx", ExcelFormat::XLSX, [
             'Cache-Control' => 'private, no-store',
         ]);
     }
@@ -130,21 +130,6 @@ class LeaveBoardController extends Controller
             ->with('status', "Carry-forward into ".($data['year'] + 1)." applied for {$n} employee(s).");
     }
 
-    /**
-     * The whole-year sheet's data. People in attendance.exports.excel_excluded_emails (owners who do not take part)
-     * are left out, as in the attendance Excel; they stay on the board.
-     */
-    private function sheet(int $year, string $by): array
-    {
-        $asOf = $year === (int) now()->year ? today() : Carbon::create($year, 12, 31);
-        $board = $this->board->board($year, $asOf); // with unpaid (no check-in) days in the month cells
-        $skip = array_map('strtolower', config('attendance.exports.excel_excluded_emails', []));
-        $rows = $board['rows']->reject(fn ($r) => in_array(strtolower($r['user']->email), $skip, true))->values();
-
-        return ['year' => $year, 'asOf' => $asOf, 'groups' => $rows->groupBy(fn ($r) => $r['group'] ?: 'OTHERS'), 'months' => LeaveBoardService::MONTHS,
-            'updatedBy' => strtoupper(implode('', array_map(fn ($w) => $w[0] ?? '', preg_split('/\s+/', trim($by)))))]; // initials, as on the paper ("SB")
-    }
-
     private function pickYear(Request $request): int
     {
         $y = (int) $request->query('year', $request->route('year') ?? now()->year);
@@ -155,5 +140,11 @@ class LeaveBoardController extends Controller
     private function allow(Request $request): void
     {
         abort_unless($request->user()->can('manage-employees'), 403);
+    }
+
+    /** Whole year (view, print, Excel): HR / Super Admin, and the read-only Management role (e.g. HODs). */
+    private function allowView(Request $request): void
+    {
+        abort_unless($request->user()->can('manage-employees') || $request->user()->can('view-reports'), 403);
     }
 }

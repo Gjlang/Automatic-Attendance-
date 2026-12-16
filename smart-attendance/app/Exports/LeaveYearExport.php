@@ -43,7 +43,7 @@ class LeaveYearExport implements FromArray, WithEvents, WithTitle
 
     public function title(): string
     {
-        return 'Leave '.$this->sheet['year'];
+        return $this->sheet['sheet_title'] ?? 'Leave '.$this->sheet['year'];
     }
 
     public function registerEvents(): array

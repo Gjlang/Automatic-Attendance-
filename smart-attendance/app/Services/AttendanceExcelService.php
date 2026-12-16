@@ -47,6 +47,8 @@ class AttendanceExcelService
             'type' => 'attendance_month',
             'sheet' => $xlsx ? AttendanceWorkbook::class : null, // tabs Monthly + Daily, coloured; CSV = Monthly, plain
             'daily' => $xlsx ? $this->daily($filters, $month, $grid['employees'], $printed, $described, $day) : null,
+            // "Leave roster" tab: the paper LEAVE SUMMARY of the month's year, everyone (as Admin > Leave > Whole year).
+            'roster' => $xlsx ? app(LeaveBoardService::class)->yearSheet((int) $month->year, (string) auth()->user()?->name) : null,
             'filename' => self::fileName($month),
             'printed' => $printed,
             'title' => 'Monthly attendance '.$month->format('F Y'),
@@ -108,50 +110,6 @@ class AttendanceExcelService
             ]),
             'totals' => ['Employees' => $rows->count()] + $rows->countBy($status)->sortKeys()->all(),
             'absent' => $rows->values()->filter($absent)->keys()->all(),
-            'roster' => $this->roster($date, $rows, $absent, $printed, $described),
-        ];
-    }
-
-    /**
-     * The "Leave roster" tab: for the same day as the Daily tab, who is on approved leave (type, from, to, working
-     * days), on a public holiday, unpaid leave (no check-in, red; same rule as the other tabs) or, today, "Not yet".
-     * Grouped in that order, names A-Z (case ignored), numbered after sorting.
-     */
-    private function roster(Carbon $date, Collection $rows, \Closure $absent, string $printed, array $described): array
-    {
-        $leaves = \App\Models\Leave::whereIn('user_id', $rows->pluck('user_id'))->where('status', 'approved')
-            ->whereDate('start_date', '<=', $date)->whereDate('end_date', '>=', $date)->get()->keyBy('user_id');
-        $holidays = \App\Models\Holiday::with('department')->whereDate('date', $date)->get();
-        $holiday = fn ($r) => $holidays->first(fn ($h) => ! $h->department_id || $h->department?->name === $r['department_name'])?->name;
-        $types = \App\Models\LeaveType::labels();
-        $order = ['L' => 1, 'H' => 2, UnpaidLeave::SHORT => 3, 'Not yet' => 4];
-        $list = $rows->map(function ($r) use ($date, $leaves, $holiday, $types, $absent) {
-            $leave = $leaves->get($r['user_id']);
-
-            return match (true) {
-                in_array($r['status'], ['on_leave', 'authorized_absence'], true) => [$r['name'], 'L',
-                    $leave ? 'On leave' : 'Authorised absence', $leave ? ($types[$leave->type] ?? ucfirst($leave->type)) : '',
-                    $leave?->start_date->format('d M Y') ?? '', $leave?->end_date->format('d M Y') ?? '', $leave?->days ?? ''],
-                $r['status'] === 'holiday' => [$r['name'], 'H', 'Public holiday'.(($n = $holiday($r)) ? ': '.$n : ''), '', '', '', ''],
-                $absent($r) => [$r['name'], UnpaidLeave::SHORT, UnpaidLeave::LABEL, '', '', '', ''],
-                $r['status'] === 'not_checked_in' && $date->isToday() => [$r['name'], 'Not yet', 'No check-in so far today (decided after the day)', '', '', '', ''],
-                default => null,
-            };
-        })->filter()->sortBy([fn ($a, $b) => $order[$a[1]] <=> $order[$b[1]], fn ($a, $b) => strcasecmp($a[0], $b[0])])->values();
-
-        return [
-            'title' => 'Leave roster '.$date->format('D d M Y'),
-            'printed' => $printed,
-            'generated_at' => now()->toDateTimeString(),
-            'filters' => ['Date' => $date->format('d M Y').' (same day as the Daily tab)'] + $described,
-            'columns' => ['No.', 'Name', 'Code', 'Status', 'Leave type', 'From', 'To', 'Working days'],
-            'rows' => $list->map(fn ($row, $i) => array_merge([$i + 1], $row)),
-            'totals' => [
-                'On leave' => $list->where(1, 'L')->count(),
-                'Public holiday' => $list->where(1, 'H')->count(),
-                UnpaidLeave::LABEL => $list->where(1, UnpaidLeave::SHORT)->count(),
-                'Not yet (today)' => $list->where(1, 'Not yet')->count(),
-            ],
         ];
     }
 

@@ -6,7 +6,7 @@ use Maatwebsite\Excel\Concerns\WithMultipleSheets;
 
 /**
  * The month Excel, in this order: tab "Daily" ($report['daily'], AttendanceDailyExport), tab "Monthly" (AttendanceMonthExport) and
- * tab "Leave roster" (the Daily tab's day: leave, public holiday, unpaid leave; AttendanceLeaveRosterExport).
+ * tab "Leave roster" ($report['roster']: the whole year in the paper LEAVE SUMMARY layout, LeaveYearExport).
  */
 class AttendanceWorkbook implements WithMultipleSheets
 {
@@ -17,7 +17,7 @@ class AttendanceWorkbook implements WithMultipleSheets
         return [
             new AttendanceDailyExport($this->report['daily'] + ['sheet_title' => 'Daily']),
             new AttendanceMonthExport($this->report + ['sheet_title' => 'Monthly']),
-            new AttendanceLeaveRosterExport($this->report['daily']['roster'] + ['sheet_title' => 'Leave roster']),
+            new LeaveYearExport($this->report['roster'] + ['sheet_title' => 'Leave roster']),
         ];
     }
 }

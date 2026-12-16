@@ -23,8 +23,8 @@ Package: `D:\release-out\upload8\`. The app has no version label on screen, so n
 - HR can still approve or reject in the app (Review & sign) at any time; that ends the email step.
 - Approvers who have not decided after 24 hours get the email once more.
 - **Attendance Excel** (both Excel buttons on the Attendance page and the 09:10 email) has three tabs, in this order:
-  **Daily, Monthly, Leave roster**. The Leave roster lists, for the day: who is on leave (type, from, to, working
-  days), who is on a public holiday, who is on unpaid leave (red **UL**) and, for today, who is "Not yet" in.
+  **Daily, Monthly, Leave roster**. The Leave roster is the whole-year **LEAVE SUMMARY** (same as Leave board >
+  Whole year): every employee, one column per month with the leave dates and codes (AL, MC, UL...), then balances.
 - **UL** (unpaid leave, no check-in) shows only for a working day that is over, and only from the "Counts from"
   date on Leave board > Rules. Today shows "Not yet".
 - Names are sorted A to Z ignoring capital letters (azhari and saffenaz no longer end up at the bottom) and are
@@ -36,6 +36,9 @@ Package: `D:\release-out\upload8\`. The app has no version label on screen, so n
 ### Super Admin
 - Admin > Settings > **Leave approval by email**: the HOD and Management addresses (only a Super Admin can change
   them; leave both empty to switch email approval off).
+- **HOD access to the roster:** give a HOD the existing **Management** role (Admin > Employees > edit > Role).
+  They then see **Leave summary (whole year)** in the menu and can download its Excel, read only (no editing,
+  no rules). Who gets approval emails is separate: the HOD / Management addresses above.
 - Admin > Leave > Reports: **Send test to one address** sends today's report at once and shows the mail server's answer.
 
 ## Migration (adds only)
@@ -92,7 +95,8 @@ reports:daily-attendance (10 9 * * 1-5).
 7. **HR timeline:** open the leave form as HR: the Status box shows each step. "Resend email" without a reason is
    refused; with a reason a new mail goes out.
 8. **Excel, 3 tabs:** Attendance > both Excel buttons: tabs Daily, Monthly, Leave roster; names A to Z ignoring
-   capitals; Annie and Lyndon are not in the rows.
+   capitals; Annie and Lyndon are not in the rows. Leave roster tab = LEAVE SUMMARY - <year> with all employees.
+   Log in as a Management user: Leave summary (whole year) opens; Leave board itself is refused.
 9. **UL rules:** a past working day without check-in after the "Counts from" date shows red UL; before it, blank;
    today shows "Not yet".
 10. **Report emails:** Admin > Leave > Reports > Send test to one address > lyndon@bluedale.com.my: the page says the

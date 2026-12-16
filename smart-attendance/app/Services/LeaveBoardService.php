@@ -33,6 +33,22 @@ class LeaveBoardService
 
     public function __construct(private DashboardService $dashboard) {}
 
+    /**
+     * The whole-year sheet (paper "LEAVE SUMMARY"): Admin > Leave > Whole year, its Excel, and the "Leave roster" tab
+     * of the attendance Excel. People in attendance.exports.excel_excluded_emails (owners who do not take part) are
+     * left out, as in the attendance Excel; they stay on the board. $by = who prints it ("Updated by" initials).
+     */
+    public function yearSheet(int $year, string $by = ''): array
+    {
+        $asOf = $year === (int) now()->year ? today() : Carbon::create($year, 12, 31);
+        $board = $this->board($year, $asOf); // with unpaid (no check-in) days in the month cells
+        $skip = array_map('strtolower', config('attendance.exports.excel_excluded_emails', []));
+        $rows = $board['rows']->reject(fn ($r) => in_array(strtolower($r['user']->email), $skip, true))->values();
+
+        return ['year' => $year, 'asOf' => $asOf, 'groups' => $rows->groupBy(fn ($r) => $r['group'] ?: 'OTHERS'), 'months' => self::MONTHS,
+            'updatedBy' => strtoupper(implode('', array_map(fn ($w) => $w[0] ?? '', preg_split('/\s+/', trim($by), -1, PREG_SPLIT_NO_EMPTY))))]; // initials, as on the paper ("SB")
+    }
+
     public static function code(string $type): string
     {
         return self::CODES[$type] ?? strtoupper(implode('', array_map(fn ($w) => $w[0], preg_split('/\s+/', trim(LeaveType::labels()[$type] ?? $type)))));

@@ -9,6 +9,9 @@
         'reports' => ['Reports', route('admin.leave-reports.index')],
         'sop' => ['SOP videos', route('admin.sop-videos.index')],
     ];
+    if (! auth()->user()->can('manage-employees')) {
+        $tabs = array_intersect_key($tabs, ['year' => true]); // Management role: read-only Whole year only
+    }
 @endphp
 <nav class="flex gap-1 overflow-x-auto border-b border-gray-200 text-sm print:hidden" aria-label="Leave sections">
     @foreach ($tabs as $key => [$label, $url])
