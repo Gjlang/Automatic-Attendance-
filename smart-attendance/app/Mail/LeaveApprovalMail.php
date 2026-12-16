@@ -24,11 +24,11 @@ class LeaveApprovalMail extends Mailable implements ShouldQueue, ShouldBeEncrypt
 
     public int $tries = 3;
 
-    public function __construct(public int $leaveId, public string $step, public string $url, public bool $reminder = false) {}
+    public function __construct(public int $leaveId, public string $step, public string $url, public bool $reminder = false, public bool $info = false) {}
 
     public function envelope(): Envelope
     {
-        return new Envelope(subject: LeaveApprovalService::STEPS[$this->step]['subject']);
+        return new Envelope(subject: LeaveApprovalService::STEPS[$this->step]['subject'].($this->info ? ' (for your information)' : ''));
     }
 
     public function content(): Content
@@ -45,6 +45,8 @@ class LeaveApprovalMail extends Mailable implements ShouldQueue, ShouldBeEncrypt
             'hodSignature' => $sig,
             'url' => $this->url,
             'reminder' => $this->reminder,
+            'info' => $this->info,
+            'hods' => $this->info ? app(LeaveApprovalService::class)->approvers($leave, 'hod') : [],
             'days' => LeaveApprovalService::LINK_DAYS,
         ]);
     }

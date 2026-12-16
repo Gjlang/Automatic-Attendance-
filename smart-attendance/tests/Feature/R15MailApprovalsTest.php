@@ -77,7 +77,7 @@ class R15MailApprovalsTest extends TestCase
     /** The "Review and sign" link queued for $email at $step (the latest one). */
     private function link(string $email, string $step = 'hod'): string
     {
-        $mail = Mail::queued(LeaveApprovalMail::class, fn ($m) => $m->hasTo($email) && $m->step === $step)->last();
+        $mail = Mail::queued(LeaveApprovalMail::class, fn ($m) => $m->hasTo($email) && $m->step === $step && ! $m->info)->last();
         $this->assertNotNull($mail, "no {$step} email to {$email}");
 
         return $mail->url;
@@ -85,7 +85,7 @@ class R15MailApprovalsTest extends TestCase
 
     private function sent(string $step): array
     {
-        return Mail::queued(LeaveApprovalMail::class, fn ($m) => $m->step === $step)->map(fn ($m) => $m->to[0]['address'])->values()->all();
+        return Mail::queued(LeaveApprovalMail::class, fn ($m) => $m->step === $step && ! $m->info)->map(fn ($m) => $m->to[0]['address'])->values()->all();
     }
 
     // ---------- Task 2: two-step approval ----------
@@ -291,6 +291,46 @@ class R15MailApprovalsTest extends TestCase
         $mail->failed(new \RuntimeException('Connection to smtp timed out'));
         $this->assertSame(['failed', 'Connection to smtp timed out'], [$row->fresh()->status, $row->fresh()->error]);
     }
+
+    public function test_management_gets_an_info_copy_at_the_hod_step_without_a_link(): void
+    {
+        Mail::fake();
+        $leave = $this->ask($this->employee('Bala'));
+
+        $info = Mail::queued(LeaveApprovalMail::class, fn ($m) => $m->info);
+        $this->assertSame(['gilangeko70@gmail.com', 'annie@bluedale.com.my', 'lyndon@bluedale.com.my'], $info->map(fn ($m) => $m->to[0]['address'])->values()->all());
+        $this->assertSame(['hod'], $info->pluck('step')->unique()->values()->all());
+        $html = $info->first()->render();
+        $this->assertStringContainsString('For your information only', $html);
+        $this->assertStringNotContainsString('Review and sign', $html);
+        $this->assertSame('HOD APPROVAL (for your information)', $info->first()->envelope()->subject);
+        $this->assertSame(0, LeaveApprovalToken::where('leave_id', $leave->id)->where('email', 'annie@bluedale.com.my')->count()); // cannot sign at HOD
+
+        Carbon::setTestNow('2026-12-10 16:00:00'); // reminders go to the HODs only, no second info copy
+        app(LeaveApprovalService::class)->remind();
+        $this->assertCount(3, Mail::queued(LeaveApprovalMail::class, fn ($m) => $m->info));
+    }
+
+    public function test_super_admin_deletes_leave_and_it_leaves_the_roster(): void
+    {
+        Mail::fake();
+        $bala = $this->employee('Bala');
+        $leave = $this->ask($bala);
+        $board = app(\App\Services\LeaveBoardService::class);
+        $has = fn () => str_contains(json_encode($board->yearSheet(2026)), '- AL'); // only approved leave is in the month cells
+        $this->actingAs($this->hr)->post(route('admin.leaves.transition', [$leave, 'approve']), ['signature' => self::SIGNATURE])->assertSessionHasNoErrors();
+
+        $this->actingAs($this->super)->get(route('leaves.form', $leave))->assertSee('Delete leave')->assertDontSee('Cancel leave');
+        $this->actingAs($this->hr)->get(route('leaves.form', $leave))->assertSee('Cancel leave')->assertDontSee('Delete leave');
+        $this->assertTrue($has());
+
+        $this->actingAs($this->super)->post(route('admin.leaves.transition', [$leave, 'cancel']))->assertSessionHasErrors('reason');
+        $this->actingAs($this->super)->post(route('admin.leaves.transition', [$leave, 'cancel']), ['reason' => 'Entered by mistake'])->assertSessionHasNoErrors();
+        $this->assertSame('cancelled', $leave->fresh()->status);
+        $this->assertFalse($has());
+        $this->assertSame('Entered by mistake', AuditLog::where('action', 'leave.cancelled')->latest('id')->value('reason'));
+    }
+
 }
 
 /** Test mail transport: records each message's recipients and refuses reject@example.com like a real SMTP server. */
@@ -311,4 +351,5 @@ class RejectingTransport extends AbstractTransport
     {
         return 'rejecting://';
     }
+
 }

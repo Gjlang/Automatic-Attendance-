@@ -85,6 +85,12 @@ class LeaveApprovalService
             $url = url(URL::temporarySignedRoute('leave-approval.show', $token->expires_at, ['token' => $raw], absolute: false));
             MailDelivery::queue('leave_'.$step, $leave->id, $email, new LeaveApprovalMail($leave->id, $step, $url, $reminder));
         }
+        // Management sees the request at the HOD step too, for information only (no link): only the HODs sign it.
+        if ($step === 'hod' && ! $reminder && $only === null) {
+            foreach (array_diff($this->approvers($leave, 'management'), $emails) as $email) {
+                MailDelivery::queue('leave_hod_info', $leave->id, $email, new LeaveApprovalMail($leave->id, 'hod', '', info: true));
+            }
+        }
 
         return count($emails);
     }

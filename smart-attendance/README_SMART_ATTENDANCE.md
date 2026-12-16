@@ -406,6 +406,15 @@ view and Excel, read only. Leave board, Rules, Carry over, leave approval in the
 other admin pages are refused. Approval emails are separate: Settings > Leave approval by email. The 09:10 Excel
 goes to whoever is in the Reports recipient list.
 
+## R19 (branch feature/r19-hod-info-delete): Management copy at the HOD step; Delete leave
+
+- **HOD step:** "HOD APPROVAL" still goes to the HOD addresses (media3@, chang@), who sign. The Management addresses
+  get a copy, "HOD APPROVAL (for your information)", with the request but no link: they cannot sign at this step.
+  After a HOD approves, "MANAGEMENT APPROVAL" goes to Management to sign, as before. Reminders go to HODs only.
+- **Delete leave:** a Super Admin sees **Delete leave** (reason required) on the leave form instead of Cancel leave.
+  It cancels the leave: it drops off the leave roster, the board and the Excel, the attendance days are freed, and
+  the reason goes to the audit log. The record stays (status "cancelled"). HR Admin keeps "Cancel leave".
+
 ## On-site GPS test (do this before go-live)
 
 Use the phones employees really use (at least one iPhone and one Android). Wi-Fi on, Location "precise" on.

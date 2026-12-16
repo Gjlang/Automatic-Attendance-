@@ -4,7 +4,11 @@
 @if ($reminder)
 This leave request is still waiting for your decision.
 @endif
+@if ($info)
+{{ $leave->user->name }} asked for leave. **For your information only, nothing to do now.** The HOD ({{ implode(', ', $hods) }}) reviews and signs first; after the HOD approves you get the "MANAGEMENT APPROVAL" email to sign.
+@else
 {{ $leave->user->name }} asked for leave. Please review it and sign to approve, or reject it with a reason.
+@endif
 
 <x-mail::panel>
 @foreach ($summary as $label => $value)
@@ -24,11 +28,13 @@ This leave request is still waiting for your decision.
 </x-mail::panel>
 @endif
 
+@unless ($info)
 <x-mail::button :url="$url">
 Review and sign
 </x-mail::button>
 
 The button opens a short page where you sign with your finger or mouse. No login is needed. The link is personal, works once and expires after {{ $days }} days. The first person to decide wins; if someone else already decided, the page says so.
+@endunless
 
 {{ config('app.name') }}
 </x-mail::message>

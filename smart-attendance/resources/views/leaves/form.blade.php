@@ -147,10 +147,10 @@
             @endif
             @if ($canCancel)
                 <form method="POST" action="{{ route('admin.leaves.transition', [$leave, 'cancel']) }}" class="flex flex-wrap gap-2 text-sm"
-                    data-confirm="Cancel this leave?">
+                    data-confirm="{{ $canDelete ? 'Delete this leave? It is removed from the leave roster.' : 'Cancel this leave?' }}">
                     @csrf
-                    <input name="reason" required placeholder="Reason to cancel" class="flex-1 rounded-lg border-gray-300 text-sm" aria-label="Reason to cancel">
-                    <button class="px-4 py-2 rounded-lg bg-gray-600 text-white">Cancel leave</button>
+                    <input name="reason" required placeholder="Reason to {{ $canDelete ? 'delete' : 'cancel' }}" class="flex-1 rounded-lg border-gray-300 text-sm" aria-label="Reason to {{ $canDelete ? 'delete' : 'cancel' }}">
+                    <button class="px-4 py-2 rounded-lg {{ $canDelete ? 'bg-red-700' : 'bg-gray-600' }} text-white">{{ $canDelete ? 'Delete leave' : 'Cancel leave' }}</button>
                 </form>
             @endif
         </div>
