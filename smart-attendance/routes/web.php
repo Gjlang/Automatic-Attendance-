@@ -107,6 +107,8 @@ Route::middleware('auth')->group(function () {
     Route::get('/leave-proofs/{leave}/{index}', [LeaveProofController::class, 'show'])->whereNumber('index')->middleware('throttle:60,1')->name('leaves.proof');
     // The signed leave form (printable) and its signature images: same rule as proofs (owner or HR / Super Admin).
     Route::get('/leaves/{leave}/form', [LeaveFormController::class, 'show'])->name('leaves.form');
+    // The same form as one PDF: the letter, then each attachment on its own page(s).
+    Route::get('/leaves/{leave}/form.pdf', [LeaveFormController::class, 'pdf'])->middleware('throttle:20,1')->name('leaves.form.pdf');
     // SOP videos: their own page (private disk, signed-in staff only).
     Route::get('/sop', [SopVideoController::class, 'index'])->name('sop.index');
     Route::get('/sop-videos/{video}', [SopVideoController::class, 'show'])->whereNumber('video')->middleware('throttle:120,1')->name('sop.video');

@@ -417,6 +417,19 @@ goes to whoever is in the Reports recipient list.
 - Any decision or cancel in the app (Delete, Cancel, employee Withdraw, HR approve / reject) closes every open
   HOD / Management link: it shows "no longer valid" (or "already decided"), and no reminder or next-step email follows.
 
+## R20 (branch feature/r20-in-app-steps): two steps in the app too; print with attachments
+
+- **Approve in the app = the waiting step.** While a leave is in the email flow, "Approve and sign" / "Not approved"
+  on the leave form signs the HOD step first, then the Management step, exactly like the email links. The leave is
+  approved only after Management. That step's addresses and any HR Admin / Super Admin may sign; the HOD who signed
+  cannot sign Management too. Leave outside the email flow (recorded by HR, older requests) is decided once as before.
+- **Leave board is called Leave roster** on screen (menu, tab, title, weekly email button). URLs are unchanged.
+- **Print with attachments.** A leave with proof files shows "Print with attachments (n)" on the leave form: one PDF
+  with the letter on page 1, then each attachment on its own page (photo fitted to the page; a PDF with its own
+  pages, captioned). The approval email to the employee carries the same PDF. The merge uses FPDI 2.6.12 / FPDF 1.9.0
+  shipped in `resources/lib` (vendor/ untouched). The free FPDI cannot read some PDFs (compressed cross-reference,
+  encrypted): those get a page with the file name saying to print it from the app.
+
 ## On-site GPS test (do this before go-live)
 
 Use the phones employees really use (at least one iPhone and one Android). Wi-Fi on, Location "precise" on.

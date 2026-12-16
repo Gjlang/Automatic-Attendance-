@@ -80,13 +80,7 @@ class LeaveUpdate extends Notification implements ShouldQueue
     public static function formPdf(Leave $leave): ?string
     {
         try {
-            $leave->loadMissing('user.department', 'approver', 'keyHolder');
-
-            return \Barryvdh\DomPDF\Facade\Pdf::loadView('leaves.form-pdf', [
-                'leave' => $leave,
-                'typeLabels' => LeaveType::labels(),
-                'balance' => app(\App\Services\LeaveService::class)->balance($leave->user, (int) $leave->start_date->year),
-            ])->setPaper('a4')->output();
+            return \App\Support\LeaveFormPdf::make($leave); // the letter, then the attachments
         } catch (\Throwable $e) {
             report($e);
 

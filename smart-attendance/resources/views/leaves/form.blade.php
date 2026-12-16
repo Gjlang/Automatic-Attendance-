@@ -22,7 +22,12 @@
     <div class="print:hidden max-w-3xl mx-auto px-4 pt-4 flex flex-wrap items-center gap-3 text-sm">
         <a href="{{ url()->previous() !== url()->current() ? url()->previous() : route('dashboard') }}" class="text-indigo-700">&larr; Back</a>
         <x-status-badge :status="$leave->status" />
-        <button type="button" data-print class="ms-auto px-4 py-2 rounded-lg bg-gray-800 text-white">Print / save as PDF</button>
+        @if ($leave->attachments)
+            {{-- Letter + attachments in one PDF (the browser's own print would give the letter only). --}}
+            <a href="{{ route('leaves.form.pdf', $leave) }}" target="_blank" rel="noopener" class="ms-auto px-4 py-2 rounded-lg bg-gray-800 text-white" data-testid="print-with-attachments">Print with attachments ({{ count($leave->attachments) }})</a>
+        @else
+            <button type="button" data-print class="ms-auto px-4 py-2 rounded-lg bg-gray-800 text-white">Print / save as PDF</button>
+        @endif
     </div>
 
     <main class="sheet max-w-3xl mx-auto my-4 bg-white shadow rounded-xl p-8 text-sm space-y-6" data-testid="leave-form">

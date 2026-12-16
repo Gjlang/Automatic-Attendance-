@@ -15,6 +15,20 @@ use Illuminate\Support\Facades\Storage;
  */
 class LeaveFormController extends Controller
 {
+    /** Print with attachments: page 1 the letter, then one page (or the PDF's pages) per attachment. */
+    public function pdf(Request $request, Leave $leave)
+    {
+        $this->allow($request, $leave);
+        ActivityLogger::access('leave_form', $leave->id, 'pdf');
+
+        return response(\App\Support\LeaveFormPdf::make($leave), 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="leave-form-'.$leave->id.'.pdf"',
+            'X-Content-Type-Options' => 'nosniff',
+            'Cache-Control' => 'private, no-store',
+        ]);
+    }
+
     public function show(Request $request, Leave $leave, LeaveService $service)
     {
         $user = $request->user();
