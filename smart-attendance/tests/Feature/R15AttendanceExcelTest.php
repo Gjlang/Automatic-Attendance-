@@ -153,7 +153,14 @@ class R15AttendanceExcelTest extends TestCase
         $hod->assignRole('Management');
         $this->actingAs($hod)->get(route('admin.leave-board.year', ['year' => 2026]))->assertOk()->assertSee('LEAVE SUMMARY - 2026');
         $this->actingAs($hod)->get(route('admin.leave-board.export', ['year' => 2026]))->assertOk();
-        $this->actingAs($hod)->get(route('admin.leave-board.index'))->assertForbidden();
+        $this->actingAs($hod)->get(route('admin.leave-board.year', ['year' => 2026, 'print' => 1]))->assertOk()->assertSee('data-print', false);
+        foreach (['admin.leave-board.index', 'admin.leave-board.rules', 'admin.leaves.index', 'admin.employees.index', 'admin.settings.edit', 'admin.holidays.index', 'admin.schedules.index', 'admin.payroll.index', 'admin.logs.index', 'admin.privacy.index'] as $name) {
+            $this->actingAs($hod)->get(route($name))->assertForbidden();
+        }
+        foreach (['admin.leave-board.save', 'admin.leave-board.carry'] as $name) {
+            $this->actingAs($hod)->post(route($name))->assertForbidden();
+        }
+        $this->assertSame([], User::role('Management')->whereKeyNot($hod->id)->pluck('name')->all()); // nobody else gets it by default
         $this->actingAs(User::factory()->create()->assignRole('Employee'))->get(route('admin.leave-board.year', ['year' => 2026]))->assertForbidden();
     }
 }

@@ -355,6 +355,7 @@ class LeaveBoardAndReportsTest extends TestCase
             $book = IOFactory::load($path);
             unlink($path);
             $this->assertSame(['Daily', 'Monthly', 'Leave roster'], $book->getSheetNames());
+            $this->assertSame('LEAVE SUMMARY - 2026', $book->getSheetByName('Leave roster')->getCell('A1')->getValue()); // cron, nobody logged in
             $this->assertCount(1, $mail->attachments());
             $html = $mail->render();
             $this->assertStringContainsString('snapshot at', $html);

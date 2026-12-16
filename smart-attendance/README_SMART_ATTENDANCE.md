@@ -349,7 +349,10 @@ signed URL, work once, expire after 2 days, 30 requests a minute per address. HR
 app (Review & sign) at any time; the leave form shows a status timeline and a **Resend email** button (reason
 required). Every decision, resend and settings change goes to the audit log.
 
-**Excel (both Excel buttons on the Attendance page and the 09:10 email; tabs Daily, Monthly, Leave roster).** "This table: Excel" uses the day the table shows for the Daily tab; its CSV / PDF stay the plain table. Third tab **Leave roster** is the whole-year LEAVE SUMMARY (same as Leave board > Whole year): every employee, month columns with leave dates and codes. UL is shown only for a working day that is over, from the Leave board "Counts from" date; today shows "Not yet". HODs given the existing **Management** role see Leave summary (whole year) and its Excel, read only.
+**Excel (both Excel buttons on the Attendance page and the 09:10 email; tabs Daily, Monthly, Leave roster).** "This table: Excel" uses the day the table shows for the Daily and Leave roster tabs; its CSV / PDF stay the plain table. Third tab **Leave roster** for the Daily tab's day: who is on
+leave (type, from, to, working days), on a public holiday, on unpaid leave (no check-in, red UL) and, for today,
+"Not yet". UL is shown only for a working day that is over, from the Leave board "Counts from" date; today shows "Not
+yet". Names sort A-Z ignoring upper / lower case and are numbered after sorting.
 
 New settings (Admin > Settings > Leave approval by email; only a Super Admin can change them; both empty = off):
 
@@ -388,8 +391,20 @@ management details in those columns; after a rollback HR decides any still-pendi
 10. Open a used link again: "You already approved / rejected". Edit one character of a link: "not valid".
 11. Leave form (HR): the Status box shows Submitted / HOD / Management. Press **Resend email** without a reason: refused;
     with a reason: new email, and the old link says a newer email replaced it.
-12. Attendance > Whole month: Excel: three tabs. Leave roster = LEAVE SUMMARY for the year, all employees; Monthly shows red
-    UL only from the "Counts from" date. "azhari" and "saffenaz" sort among the A and S names.
+12. Attendance > Whole month: Excel: three tabs. Leave roster lists today's leave and "Not yet"; past days show red UL
+    only from the "Counts from" date. "azhari" and "saffenaz" sort among the A and S names.
+
+## R18: Leave roster tab = whole-year LEAVE SUMMARY; read-only view for HODs
+
+The **Leave roster** tab (both Excel buttons on the Attendance page and the 09:10 email) is now the whole-year
+**LEAVE SUMMARY** (same as Leave board > Whole year): every employee (owners left out), one column per month with
+the leave dates and codes, then the balances. The one-day list is gone.
+
+**HOD access** uses the existing **Management** role (no new role). Nobody has it until an admin gives it
+(Admin > Employees > edit > Role). A Management user sees **Leave summary (whole year)** in the menu: view, Print
+view and Excel, read only. Leave board, Rules, Carry over, leave approval in the app, Employees, Settings and the
+other admin pages are refused. Approval emails are separate: Settings > Leave approval by email. The 09:10 Excel
+goes to whoever is in the Reports recipient list.
 
 ## On-site GPS test (do this before go-live)
 
