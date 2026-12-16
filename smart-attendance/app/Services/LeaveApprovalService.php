@@ -143,6 +143,7 @@ class LeaveApprovalService
 
         return match (true) {
             ! $t || ! $leave => 'This link is not valid. Please use the button in the latest email.',
+            $leave->status === 'cancelled' => 'This leave request was cancelled. This link is no longer valid. Nothing more to do.',
             $t->state === 'used' => 'You already '.($leave->{$p.'_decision'} ?? 'decided').' this request on '.$leave->{$p.'_decided_at'}?->format('d M Y H:i').'. Thank you.',
             $t->state === 'replaced' => 'A newer "'.self::STEPS[$t->step]['subject'].'" email replaced this link. Please use the button in the latest email.',
             $leave->{$p.'_decided_at'} !== null => 'Already decided: '.$leave->{$p.'_decision'}.' by '.$leave->{$p.'_name'}.' on '.$leave->{$p.'_decided_at'}->format('d M Y H:i').'. Nothing more to do.',

@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Holiday;
 use App\Models\Leave;
+use App\Models\LeaveApprovalToken;
 use App\Models\LeaveType;
 use App\Models\User;
 use App\Notifications\LeaveUpdate;
@@ -86,6 +87,8 @@ class LeaveService
             throw ValidationException::withMessages(['reason' => "This leave is already {$now}; it cannot be {$to}."]);
         }
         $leave->refresh();
+        // Decided or cancelled in the app: every open HOD / Management link stops working (no reminders either).
+        LeaveApprovalToken::where(['leave_id' => $leave->id, 'state' => 'open'])->update(['state' => 'closed', 'updated_at' => now()]);
         $synced = $to === 'approved' || ($to === 'cancelled' && $old === 'approved') ? $this->syncDays($leave, $to === 'approved') : 0;
 
         ActivityLogger::audit("leave.{$to}", $leave, ['status' => $old], ['status' => $to] + ($synced ? ['attendance_days_updated' => $synced] : []), $reason);

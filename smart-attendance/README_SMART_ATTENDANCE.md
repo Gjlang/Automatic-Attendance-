@@ -414,6 +414,8 @@ goes to whoever is in the Reports recipient list.
 - **Delete leave:** a Super Admin sees **Delete leave** (reason required) on the leave form instead of Cancel leave.
   It cancels the leave: it drops off the leave roster, the board and the Excel, the attendance days are freed, and
   the reason goes to the audit log. The record stays (status "cancelled"). HR Admin keeps "Cancel leave".
+- Any decision or cancel in the app (Delete, Cancel, employee Withdraw, HR approve / reject) closes every open
+  HOD / Management link: it shows "no longer valid" (or "already decided"), and no reminder or next-step email follows.
 
 ## On-site GPS test (do this before go-live)
 

@@ -311,6 +311,64 @@ class R15MailApprovalsTest extends TestCase
         $this->assertCount(3, Mail::queued(LeaveApprovalMail::class, fn ($m) => $m->info));
     }
 
+    public function test_cancel_or_delete_while_waiting_closes_every_link_with_no_reminder_or_next_email(): void
+    {
+        Mail::fake();
+        $no = 'This leave request was cancelled. This link is no longer valid.';
+        $sign = ['decision' => 'approve', 'sign' => self::SIGNATURE, 'comment' => 'OK'];
+
+        // a) Super Admin "Delete leave" while waiting for the HOD.
+        $leave = $this->ask($this->employee('Bala'));
+        $hodLinks = [$this->link('media3@bluedale.com.my'), $this->link('chang@bluedale.com.my')];
+        $this->actingAs($this->super)->post(route('admin.leaves.transition', [$leave, 'cancel']), ['reason' => 'Entered by mistake'])->assertSessionHasNoErrors();
+        auth()->logout();
+        $this->assertSame(0, LeaveApprovalToken::where(['leave_id' => $leave->id, 'state' => 'open'])->count());
+        foreach ($hodLinks as $url) {
+            $this->get($url)->assertOk()->assertSee($no)->assertDontSee('data-leave-sign', false);
+            $this->post($url, $sign)->assertSessionHasErrors('decision');
+        }
+        $this->assertNull($leave->fresh()->hod_decided_at);
+        $this->assertSame([], $this->sent('management')); // the HOD never signed, so no MANAGEMENT APPROVAL
+
+        // b) The employee withdraws while waiting for Management.
+        $leave2 = $this->ask($this->employee('Chen'));
+        $this->post($this->link('chang@bluedale.com.my'), $sign)->assertSessionHas('leave_approval_done');
+        $mgmtLinks = array_map(fn ($e) => $this->link($e, 'management'), ['annie@bluedale.com.my', 'lyndon@bluedale.com.my']);
+        $this->actingAs($leave2->user)->post(route('leaves.cancel', $leave2))->assertSessionHasNoErrors();
+        auth()->logout();
+        $this->assertSame('cancelled', $leave2->fresh()->status);
+        $this->assertSame(0, LeaveApprovalToken::where(['leave_id' => $leave2->id, 'state' => 'open'])->count());
+        foreach ($mgmtLinks as $url) {
+            $this->get($url)->assertOk()->assertSee($no);
+            $this->post($url, $sign)->assertSessionHasErrors('decision');
+        }
+        $this->assertNull($leave2->fresh()->mgmt_decided_at);
+
+        // No reminders afterwards, and no new approval emails of any kind.
+        $before = Mail::queued(LeaveApprovalMail::class)->count();
+        Carbon::setTestNow('2026-12-11 15:00:00');
+        $this->assertSame(0, app(LeaveApprovalService::class)->remind());
+        $this->assertSame($before, Mail::queued(LeaveApprovalMail::class)->count());
+    }
+
+    public function test_info_copy_never_carries_a_link_or_token(): void
+    {
+        Mail::fake();
+        $leave = $this->ask($this->employee('Bala'));
+        $info = Mail::queued(LeaveApprovalMail::class, fn ($m) => $m->info);
+        $this->assertCount(3, $info);
+        foreach ($info as $m) {
+            $this->assertSame('', $m->url);
+            $html = $m->render();
+            $this->assertStringNotContainsString('leave-approval/', $html);
+            $this->assertStringNotContainsString('signature=', $html);
+            $this->assertStringNotContainsString('Review and sign', $html);
+        }
+        // Tokens exist only for the two HODs: the info addresses have nothing to sign with.
+        $this->assertEqualsCanonicalizing(['media3@bluedale.com.my', 'chang@bluedale.com.my'],
+            LeaveApprovalToken::where('leave_id', $leave->id)->pluck('email')->all());
+    }
+
     public function test_super_admin_deletes_leave_and_it_leaves_the_roster(): void
     {
         Mail::fake();
