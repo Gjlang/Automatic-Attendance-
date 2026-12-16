@@ -64,12 +64,17 @@ class AttendanceDashboardController extends Controller
      * Exactly what the table shows (same filters and sort), every row, not one page. Logged like every export.
      * No Status or Working hours columns (on screen only).
      */
-    public function export(AttendanceFilterRequest $request, DashboardService $dashboard, ExportService $exports)
+    public function export(AttendanceFilterRequest $request, DashboardService $dashboard, ExportService $exports, AttendanceExcelService $excel)
     {
         $filters = $request->filters();
         $format = $request->validate(['format' => ['required', 'in:xlsx,csv,pdf']])['format'];
         [$from, $to] = $dashboard->range($filters);
         $details = $request->user()->can('view-verification-details'); // Management: no GPS / face / liveness results
+        if ($format === 'xlsx') {
+            // Excel = the same three-tab file as the 09:10 email (Daily, Monthly, Leave roster) for the month of the
+            // table's first day; Daily / Leave roster show that day. CSV / PDF stay the plain table.
+            return $exports->downloadReport($request->user(), $excel->month($filters, $from->copy()->startOfMonth(), $details, true, $from), 'xlsx');
+        }
 
         $rows = $dashboard->exportable($dashboard->table($filters, 100000)->getCollection());
         if ($format === 'pdf' && $rows->count() > config('attendance.exports.pdf_max_rows')) {

@@ -131,6 +131,18 @@ class R15AttendanceExcelTest extends TestCase
         $this->assertTrue($s['Leave roster']->getStyle('A2')->getFont()->getBold());
     }
 
+    public function test_this_table_excel_is_the_same_three_tabs_for_the_day_shown(): void
+    {
+        $this->employee('Bala');
+        Holiday::create(['date' => '2026-12-10', 'name' => 'Test Holiday']);
+        $response = $this->actingAs($this->super)->get('/admin/attendance/export?format=xlsx&from=2026-12-10&to=2026-12-10')->assertOk();
+        $this->assertStringContainsString('BGOC-attendance-December-2026', (string) $response->headers->get('content-disposition'));
+        $book = IOFactory::load($response->baseResponse->getFile()->getPathname());
+        $this->assertSame(['Daily', 'Monthly', 'Leave roster'], $book->getSheetNames());
+        $this->assertStringContainsString('Thu 10 Dec 2026', (string) $book->getSheetByName('Daily')->getCell('A1')->getValue());
+        $this->assertSame('H', array_values($this->rows($book->getSheetByName('Leave roster'), ['Bala']))[0][2]);
+    }
+
     public function test_past_day_roster_lists_ul_in_red_and_holidays_but_not_before_counts_from(): void
     {
         $this->employee('Bala');

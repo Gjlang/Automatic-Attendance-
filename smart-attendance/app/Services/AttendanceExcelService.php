@@ -18,7 +18,7 @@ class AttendanceExcelService
     public function __construct(private DashboardService $dashboard, private ReportService $reports) {}
 
     /** The report array ExportService::downloadReport and AttendanceWorkbook take. CSV ($xlsx false): Monthly only. */
-    public function month(array $filters, Carbon $month, bool $details, bool $xlsx = true): array
+    public function month(array $filters, Carbon $month, bool $details, bool $xlsx = true, ?Carbon $day = null): array
     {
         $grid = $this->dashboard->month($filters, $month, $this->reports, forExport: true);
         $dates = collect($grid['dates'])->map->toDateString();
@@ -46,7 +46,7 @@ class AttendanceExcelService
         return [
             'type' => 'attendance_month',
             'sheet' => $xlsx ? AttendanceWorkbook::class : null, // tabs Monthly + Daily, coloured; CSV = Monthly, plain
-            'daily' => $xlsx ? $this->daily($filters, $month, $grid['employees'], $printed, $described) : null,
+            'daily' => $xlsx ? $this->daily($filters, $month, $grid['employees'], $printed, $described, $day) : null,
             'filename' => self::fileName($month),
             'printed' => $printed,
             'title' => 'Monthly attendance '.$month->format('F Y'),
@@ -74,9 +74,9 @@ class AttendanceExcelService
      * Which day: the exported month is the current month -> today; a past month -> its last day; a future month -> its
      * first day. Red = unpaid leave (no check-in), same rule as the Monthly tab; today is "Not checked in yet".
      */
-    private function daily(array $filters, Carbon $month, Collection $employees, string $printed, array $described): array
+    private function daily(array $filters, Carbon $month, Collection $employees, string $printed, array $described, ?Carbon $day = null): array
     {
-        $date = match (true) {
+        $date = $day?->copy()->startOfDay() ?? match (true) { // $day: the day the dashboard table shows ("This table: Excel")
             $month->isSameMonth(today()) => today(),
             $month->lt(today()) => $month->copy()->endOfMonth()->startOfDay(),
             default => $month->copy()->startOfMonth()->startOfDay(),

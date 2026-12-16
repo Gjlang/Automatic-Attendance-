@@ -349,7 +349,7 @@ signed URL, work once, expire after 2 days, 30 requests a minute per address. HR
 app (Review & sign) at any time; the leave form shows a status timeline and a **Resend email** button (reason
 required). Every decision, resend and settings change goes to the audit log.
 
-**Excel (Whole month: Excel and the 09:10 email).** Third tab **Leave roster** for the Daily tab's day: who is on
+**Excel (both Excel buttons on the Attendance page and the 09:10 email; tabs Daily, Monthly, Leave roster).** "This table: Excel" uses the day the table shows for the Daily and Leave roster tabs; its CSV / PDF stay the plain table. Third tab **Leave roster** for the Daily tab's day: who is on
 leave (type, from, to, working days), on a public holiday, on unpaid leave (no check-in, red UL) and, for today,
 "Not yet". UL is shown only for a working day that is over, from the Leave board "Counts from" date; today shows "Not
 yet". Names sort A-Z ignoring upper / lower case and are numbered after sorting.
