@@ -354,7 +354,7 @@ class LeaveBoardAndReportsTest extends TestCase
             file_put_contents($path, base64_decode($r['attachment']));
             $book = IOFactory::load($path);
             unlink($path);
-            $this->assertSame(['Monthly', 'Daily', 'Leave roster'], $book->getSheetNames());
+            $this->assertSame(['Daily', 'Monthly', 'Leave roster'], $book->getSheetNames());
             $this->assertCount(1, $mail->attachments());
             $html = $mail->render();
             $this->assertStringContainsString('snapshot at', $html);

@@ -243,7 +243,7 @@ class AttendanceMonthPrintTest extends TestCase
         Leave::create(['user_id' => $aisha->id, 'type' => 'annual', 'start_date' => '2026-12-08', 'end_date' => '2026-12-08', 'status' => 'approved']);
         Holiday::create(['date' => '2026-12-25', 'name' => 'Christmas']);
         $response = $this->actingAs($this->viewer())->get('/admin/attendance/export-month?format=xlsx&month=2026-12')->assertOk();
-        $sheet = \PhpOffice\PhpSpreadsheet\IOFactory::load($response->baseResponse->getFile()->getPathname())->getActiveSheet();
+        $sheet = \PhpOffice\PhpSpreadsheet\IOFactory::load($response->baseResponse->getFile()->getPathname())->getSheetByName('Monthly');
 
         $top = 5;  // title, Printed, Generated, Month, then two header rows
         $head = 6;

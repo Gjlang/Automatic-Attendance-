@@ -63,7 +63,7 @@ class R15AttendanceExcelTest extends TestCase
         $response = $this->actingAs($this->super)->get("/admin/attendance/export-month?format=xlsx&month=$month")->assertOk();
         $this->assertStringContainsString('BGOC-attendance-', (string) $response->headers->get('content-disposition')); // same file name pattern
         $book = IOFactory::load($response->baseResponse->getFile()->getPathname());
-        $this->assertSame(['Monthly', 'Daily', 'Leave roster'], $book->getSheetNames());
+        $this->assertSame(['Daily', 'Monthly', 'Leave roster'], $book->getSheetNames());
 
         return ['Monthly' => $book->getSheetByName('Monthly'), 'Daily' => $book->getSheetByName('Daily'), 'Leave roster' => $book->getSheetByName('Leave roster')];
     }
