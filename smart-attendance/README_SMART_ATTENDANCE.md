@@ -329,7 +329,7 @@ Staff borrow company assets, an approver approves, admins manage stock. Same log
 
 Tests: `php artisan test --filter=AssetLoanTest`.
 
-## R15: report delivery log, leave approval by email, Leave roster tab
+## R17: report delivery log, leave approval by email, Leave roster tab
 
 **Report emails (Admin > Leave > Reports).** Each recipient now gets their own email (one queued job each), so one
 refused address never stops the others and nobody sees the other addresses. Every email has a line in the
@@ -374,7 +374,7 @@ decided_at, comment).
 tables and columns can stay: the old code never reads them. Leave requests made while R15 was live keep their HOD /
 management details in those columns; after a rollback HR decides any still-pending ones in the app as before.
 
-### R15 manual test checklist
+### R17 manual test checklist
 
 1. Admin > Settings: "Leave approval by email" shows the two lists; as HR Admin the boxes are greyed out.
 2. Admin > Leave > Reports: **Send test to one address** to lyndon@bluedale.com.my. The page says the mail server took
