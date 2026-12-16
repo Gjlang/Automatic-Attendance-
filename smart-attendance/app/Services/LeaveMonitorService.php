@@ -61,7 +61,7 @@ class LeaveMonitorService
         $unpaid = $this->board->unpaid($lastMonday, $lastMonday->copy()->addDays(4))
             ->filter(fn ($dates, $id) => $people->has($id))
             ->map(fn ($dates, $id) => ['name' => $people[$id]->name, 'count' => count($dates), 'days' => $fmt($dates)])
-            ->sortBy('name')->values()->all();
+            ->sortBy('name', SORT_NATURAL | SORT_FLAG_CASE)->values()->all();
 
         return [
             'week' => $monday->format('d M').' - '.$friday->format('d M Y'),

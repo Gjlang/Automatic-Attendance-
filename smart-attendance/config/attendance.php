@@ -182,6 +182,11 @@ return [
         'report_daily_time' => '09:10',  // Monday to Friday, not on public holidays / company closed days
         'leave_low_balance_days' => 2,
         'unpaid_from' => null,           // Y-m-d: missing check-ins count as unpaid leave from this date (null = from each start date)   // weekly email: annual leave balance at or below this
+        // R15 leave approval by email (Admin > Settings > Leave approval by email). Step 1 "HOD APPROVAL" goes to the
+        // HODs, then step 2 "MANAGEMENT APPROVAL" to management; the first person to decide each step wins. The
+        // applicant is never sent their own request. Both empty = off (HR decides in the app only, as before R15).
+        'leave_hod_emails' => 'media@bluedale.com.my, chang@bluedale.com.my',
+        'leave_management_emails' => 'gilangeko70@gmail.com, annie@bluedale.com.my, lyndon@bluedale.com.my',
         'leave_year_rules' => [],        // per year: default_days, carry_max, carry_expires (Admin > Leave > Rules)
 
         // Every role. Never below 8; any characters (no upper/lower/number/symbol rule, no breach lookup).

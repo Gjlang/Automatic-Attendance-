@@ -52,6 +52,8 @@ class SettingController extends Controller
             'loan_overdue_reminder_interval_days' => ['sometimes', 'required', 'integer', 'min:1', 'max:30'],
             'loan_overdue_reminder_max' => ['sometimes', 'required', 'integer', 'min:0', 'max:100'],
             'loan_notify_emails' => ['sometimes', 'nullable', 'string', 'max:2000', $this->validEmails(...)],
+            'leave_hod_emails' => ['sometimes', 'nullable', 'string', 'max:1000', $this->validEmails(...)],
+            'leave_management_emails' => ['sometimes', 'nullable', 'string', 'max:1000', $this->validEmails(...)],
             'password_min_length' => ['sometimes', 'required', 'integer', 'min:8', 'max:64'],
         ];
     }
@@ -111,6 +113,7 @@ class SettingController extends Controller
             'faceHealth' => app(FaceVerifier::class)->health(),
             'livenessDriver' => config('attendance.liveness.driver'),
             'reviewerRoles' => $this->reviewerRoles(),
+            'isSuperAdmin' => $request->user()->hasRole('Super Admin'),
         ]);
     }
 
@@ -130,10 +133,13 @@ class SettingController extends Controller
                 $data[$switch] = $request->boolean($switch);
             }
         }
-        foreach (['loan_approval_email_recipients', 'loan_notify_emails'] as $list) {
+        foreach (['loan_approval_email_recipients', 'loan_notify_emails', 'leave_hod_emails', 'leave_management_emails'] as $list) {
             if (array_key_exists($list, $data)) {
                 $data[$list] = implode(', ', LoanService::emailList($data[$list])) ?: null;
             }
+        }
+        if (! $request->user()->hasRole('Super Admin')) { // the leave approvers are chosen by a Super Admin only
+            unset($data['leave_hod_emails'], $data['leave_management_emails']);
         }
         $reason = $data['reason'];
         unset($data['reason']);

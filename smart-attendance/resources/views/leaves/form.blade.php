@@ -15,8 +15,8 @@
     $tick = fn (bool $on) => '<span class="inline-flex items-center justify-center w-5 h-5 border-2 border-gray-800 text-xs font-bold shrink-0">'.($on ? '✓' : '&nbsp;').'</span>';
     $line = 'border-b border-gray-500 min-h-[1.5rem] px-1';
     $proofTypes = \App\Models\Leave::PROOF_TYPES;
-    $approved = $leave->status === 'approved';
     $decided = in_array($leave->status, ['approved', 'rejected'], true);
+    $boxes = $leave->approvalBoxes(); // HOD's Approval (+ Management's Approval after an email HOD step)
 @endphp
 <body class="bg-gray-100 font-sans text-gray-900">
     <div class="print:hidden max-w-3xl mx-auto px-4 pt-4 flex flex-wrap items-center gap-3 text-sm">
@@ -81,23 +81,25 @@
                     </div>
                     <div class="text-xs mt-1">(Signature of Applicant)</div>
                 </div>
-                <div class="border-2 border-gray-800 p-3 space-y-2">
-                    <div class="font-semibold">HOD's Approval</div>
+                @foreach ($boxes as $box)
+                <div class="border-2 border-gray-800 p-3 space-y-2" data-testid="{{ $box['testid'] }}">
+                    <div class="font-semibold">{{ $box['title'] }}</div>
                     <div class="font-semibold">
-                        <span class="{{ $decided && $approved ? 'underline decoration-2' : ($decided ? 'line-through text-gray-400' : '') }}">APPROVED</span> /
-                        <span class="{{ $decided && ! $approved ? 'underline decoration-2' : ($decided ? 'line-through text-gray-400' : '') }}">NOT APPROVED</span>
-                        <span class="text-xs font-normal">(REFER TO KEY HOLDER)</span>
+                        <span class="{{ $box['decision'] === 'approved' ? 'underline decoration-2' : ($box['decision'] ? 'line-through text-gray-400' : '') }}">APPROVED</span> /
+                        <span class="{{ $box['decision'] === 'rejected' ? 'underline decoration-2' : ($box['decision'] ? 'line-through text-gray-400' : '') }}">NOT APPROVED</span>
+                        @if ($loop->first)<span class="text-xs font-normal">(REFER TO KEY HOLDER)</span>@endif
                     </div>
                     <div class="h-16 flex items-end">
-                        @if ($leave->approver_signature)
-                            <img src="{{ route('leaves.signature', [$leave, 'approver']) }}" alt="Signature of {{ $leave->approver?->name }}" class="max-h-16">
+                        @if ($box['sig'])
+                            <img src="{{ route('leaves.signature', [$leave, $box['sig']]) }}" alt="Signature of {{ $box['name'] }}" class="max-h-16">
                         @endif
                     </div>
-                    @if ($decided)
-                        <div class="text-xs">{{ $leave->approver?->name }}@if ($leave->decision_reason) · {{ $leave->decision_reason }}@endif</div>
+                    @if ($box['decision'])
+                        <div class="text-xs">{{ $box['name'] }}@if ($box['note']) · {{ $box['note'] }}@endif</div>
                     @endif
-                    <div>Date: <span class="inline-block min-w-[8rem] border-b border-dotted border-gray-600">{{ $leave->decided_at?->uiDate() }}</span></div>
+                    <div>Date: <span class="inline-block min-w-[8rem] border-b border-dotted border-gray-600">{{ $box['decision'] ? $box['date']?->uiDate() : '' }}</span></div>
                 </div>
+                @endforeach
             </div>
             <div class="space-y-4 pt-2">
                 @foreach ([['Annual Leave Entitlement', $balance['entitlement']], ['Annual Leave Taken', $balance['taken']],
@@ -120,6 +122,8 @@
             </div>
         @endif
     </main>
+
+    @include('leaves._timeline')
 
     {{-- HR / Super Admin: decide and sign (the paper's HOD box). Never printed. --}}
     @if ($canDecide || $canCancel)

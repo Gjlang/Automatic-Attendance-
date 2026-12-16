@@ -342,8 +342,9 @@ class LoanService
     /** "a@x.my, B@x.my" -> ['a@x.my', 'b@x.my'] (trimmed, lower case, no blanks or repeats). */
     public static function emailList(mixed $value): array
     {
+        // Commas, semicolons, spaces or new lines all separate addresses (a pasted "a@x; b@y" list is two addresses).
         return array_values(array_unique(array_filter(array_map(
-            fn ($e) => Str::lower(trim($e)), explode(',', (string) $value)
+            fn ($e) => Str::lower(trim($e)), preg_split('/[\s,;]+/', (string) $value)
         ))));
     }
 

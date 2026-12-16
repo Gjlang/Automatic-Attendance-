@@ -33,6 +33,7 @@ use App\Http\Controllers\EmailDecisionController;
 use App\Http\Controllers\HealthController;
 use App\Http\Controllers\LoanController;
 use App\Http\Controllers\MyLeaveController;
+use App\Http\Controllers\LeaveApprovalController;
 use App\Http\Controllers\LeaveFormController;
 use App\Http\Controllers\LeaveProofController;
 use App\Http\Controllers\NotificationController;
@@ -72,6 +73,13 @@ Route::middleware('throttle:30,1')->whereNumber('loan')->group(function () {
     Route::post('/loans/{loan}/email-return', [EmailDecisionController::class, 'decideReturn'])->name('loans.email-return.store');
 });
 
+// R15 "Review and sign" from the HOD / MANAGEMENT APPROVAL leave emails, no login: random single-use token in a
+// signed link (LeaveApprovalController). Per-IP rate limit; the POST is CSRF-protected like every web form.
+Route::middleware('throttle:30,1')->where(['token' => '[A-Za-z0-9]{40,64}'])->group(function () {
+    Route::get('/leave-approval/{token}', [LeaveApprovalController::class, 'show'])->name('leave-approval.show');
+    Route::post('/leave-approval/{token}', [LeaveApprovalController::class, 'decide'])->name('leave-approval.decide');
+});
+
 Route::middleware('auth')->group(function () {
     Route::get('/dashboard', fn () => view('dashboard'))->name('dashboard');
 
@@ -103,7 +111,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/sop', [SopVideoController::class, 'index'])->name('sop.index');
     Route::get('/sop-videos/{video}', [SopVideoController::class, 'show'])->whereNumber('video')->middleware('throttle:120,1')->name('sop.video');
     Route::get('/leaves/{leave}/signature/{who}', [LeaveFormController::class, 'signature'])
-        ->whereIn('who', ['applicant', 'approver'])->middleware('throttle:60,1')->name('leaves.signature');
+        ->whereIn('who', ['applicant', 'approver', 'hod', 'management'])->middleware('throttle:60,1')->name('leaves.signature');
     Route::get('/attendance/attempts/{attempt}/status', [AttendanceController::class, 'attemptStatus'])
         ->middleware('throttle:60,1')->name('attendance.attempt-status');
 
@@ -184,6 +192,7 @@ Route::middleware('auth')->group(function () {
         Route::get('leaves/export', [LeaveController::class, 'export'])->middleware('throttle:10,1')->name('leaves.export');
         Route::get('leaves/calendar', [LeaveController::class, 'calendar'])->name('leaves.calendar');
         Route::post('leaves', [LeaveController::class, 'store'])->name('leaves.store');
+        Route::post('leaves/{leave}/resend-approval', [LeaveController::class, 'resendApproval'])->middleware('throttle:10,1')->name('leaves.resend-approval');
         Route::post('leaves/{leave}/{action}', [LeaveController::class, 'transition'])
             ->whereIn('action', ['approve', 'reject', 'cancel'])->name('leaves.transition');
         Route::post('leave-types', [LeaveController::class, 'storeType'])->name('leave-types.store');
@@ -200,6 +209,7 @@ Route::middleware('auth')->group(function () {
         Route::get('leave-reports', [LeaveReportController::class, 'index'])->name('leave-reports.index');
         Route::post('leave-reports', [LeaveReportController::class, 'save'])->name('leave-reports.save');
         Route::post('leave-reports/send', [LeaveReportController::class, 'send'])->middleware('throttle:6,1')->name('leave-reports.send');
+        Route::post('leave-reports/test', [LeaveReportController::class, 'test'])->middleware('throttle:6,1')->name('leave-reports.test');
         Route::get('sop-videos', [SopVideoAdminController::class, 'index'])->name('sop-videos.index');
         Route::post('sop-videos/import', [SopVideoAdminController::class, 'import'])->name('sop-videos.import');
         Route::post('sop-videos/upload', [SopVideoAdminController::class, 'init'])->middleware('throttle:30,1')->name('sop-videos.upload');

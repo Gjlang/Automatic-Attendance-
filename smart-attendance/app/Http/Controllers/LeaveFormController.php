@@ -29,6 +29,10 @@ class LeaveFormController extends Controller
             'typeLabels' => LeaveType::labels(),
             'balance' => $service->balance($leave->user, (int) $leave->start_date->year),
             'canDecide' => $canDecide,
+            // Email approval (R15): which step waits, and whether HR may resend it (not for their own leave).
+            'approvalStep' => $step = app(\App\Services\LeaveApprovalService::class)->currentStep($leave),
+            'approvalWaiting' => $step ? \App\Models\LeaveApprovalToken::where(['leave_id' => $leave->id, 'step' => $step, 'state' => 'open'])->pluck('email')->all() : [],
+            'canResend' => $user->can('manage-employees') && $leave->status === 'pending' && (int) $leave->user_id !== (int) $user->id,
             'canCancel' => $user->can('manage-employees') && in_array($leave->status, ['pending', 'approved'], true)
                 && ! ($leave->status === 'approved' && (int) $leave->user_id === (int) $user->id),
         ]);
@@ -37,7 +41,7 @@ class LeaveFormController extends Controller
     public function signature(Request $request, Leave $leave, string $who)
     {
         $this->allow($request, $leave);
-        $path = $who === 'applicant' ? $leave->applicant_signature : $leave->approver_signature;
+        $path = $leave->signaturePath($who);
         abort_unless($path && Storage::disk(LeaveService::PROOF_DISK)->exists($path), 404);
 
         return Storage::disk(LeaveService::PROOF_DISK)->response($path, $who.'-signature.png', [

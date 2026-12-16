@@ -329,6 +329,71 @@ Staff borrow company assets, an approver approves, admins manage stock. Same log
 
 Tests: `php artisan test --filter=AssetLoanTest`.
 
+## R15: report delivery log, leave approval by email, Leave roster tab
+
+**Report emails (Admin > Leave > Reports).** Each recipient now gets their own email (one queued job each), so one
+refused address never stops the others and nobody sees the other addresses. Every email has a line in the
+**Delivery log**: queued, sent (our mail server accepted it), retrying (refused once, tried again after 1 and 5
+minutes) or failed (with the mail server's error text). **Send test to one address** (Super Admin) sends today's
+report straight away, not through the queue, and shows the mail server's answer on the page. Address lists may be
+separated by commas, semicolons, spaces or new lines.
+
+**Leave approval by email.** A new leave request is emailed with the subject `HOD APPROVAL` to the HODs. The
+"Review and sign" button opens a small page (no login, no menu): summary, signature box, comment, Approve / Reject
+(reject needs a reason). When a HOD approves, `MANAGEMENT APPROVAL` goes to management; the first manager to approve
+makes the leave Approved (leave board and attendance L days update as before) and the employee gets an email with the
+leave form PDF. A rejection at either step makes it Rejected and the employee gets the reason. The first person to
+decide each step wins; the other links then say "Already decided". Nobody is sent (or can approve) their own request,
+and the HOD who approved is skipped at the management step. Links: random token (only a SHA-256 hash is stored),
+signed URL, work once, expire after 2 days, 30 requests a minute per address. HR can still approve / reject in the
+app (Review & sign) at any time; the leave form shows a status timeline and a **Resend email** button (reason
+required). Every decision, resend and settings change goes to the audit log.
+
+**Excel (Whole month: Excel and the 09:10 email).** Third tab **Leave roster** for the Daily tab's day: who is on
+leave (type, from, to, working days), on a public holiday, on unpaid leave (no check-in, red UL) and, for today,
+"Not yet". UL is shown only for a working day that is over, from the Leave board "Counts from" date; today shows "Not
+yet". Names sort A-Z ignoring upper / lower case and are numbered after sorting.
+
+New settings (Admin > Settings > Leave approval by email; only a Super Admin can change them; both empty = off):
+
+| Key | Default |
+|---|---|
+| `leave_hod_emails` | media@bluedale.com.my, chang@bluedale.com.my |
+| `leave_management_emails` | gilangeko70@gmail.com, annie@bluedale.com.my, lyndon@bluedale.com.my |
+
+New cron line (cPanel > Cron Jobs, keep it, **once per hour**): an approver who has not decided after 24 hours gets
+the email once more (new link; the old one then says a newer email replaced it).
+
+    0 * * * * cd /home/bluedale2/smart-attendance && /opt/cpanel/ea-php82/root/usr/bin/php artisan leaves:approval-reminders >> /home/bluedale2/deploy-log.txt 2>&1
+
+Migration `2026_12_17_000001_add_mail_deliveries_and_leave_approvals` only adds: tables `mail_deliveries` and
+`leave_approval_tokens`, and 12 nullable columns on `leaves` (`hod_*`, `mgmt_*`: decision, email, name, signature,
+decided_at, comment).
+
+**Rollback.** Put back the previous files (rollback zip) and delete the new files listed in the upload steps. The new
+tables and columns can stay: the old code never reads them. Leave requests made while R15 was live keep their HOD /
+management details in those columns; after a rollback HR decides any still-pending ones in the app as before.
+
+### R15 manual test checklist
+
+1. Admin > Settings: "Leave approval by email" shows the two lists; as HR Admin the boxes are greyed out.
+2. Admin > Leave > Reports: **Send test to one address** to lyndon@bluedale.com.my. The page says the mail server took
+   it, and the Delivery log shows "sent". Check Lyndon's inbox **and spam**.
+3. **Send now** (weekly leave): one line per person in the Delivery log; after the next queue minute all say "sent".
+4. As a test employee, request leave. Mail to media@ and chang@ arrives with subject exactly `HOD APPROVAL`.
+5. Open the button on an iPhone (Safari) and an Android phone (Chrome): sign with a finger, Clear works, the page
+   does not scroll while signing. Press Approve without signing: it asks for a signature. Sign and approve.
+6. Open the other HOD's email: the page says "Already decided".
+7. `MANAGEMENT APPROVAL` arrives at the three management addresses with the HOD's name, time and signature.
+8. One manager approves: the employee gets "Leave approved" with the PDF; the PDF shows both signatures. Leave board
+   and the attendance month show L on those days. Another manager's link says "Already decided".
+9. Request again and reject at HOD with a reason: the employee gets the reason; status Rejected.
+10. Open a used link again: "You already approved / rejected". Edit one character of a link: "not valid".
+11. Leave form (HR): the Status box shows Submitted / HOD / Management. Press **Resend email** without a reason: refused;
+    with a reason: new email, and the old link says a newer email replaced it.
+12. Attendance > Whole month: Excel: three tabs. Leave roster lists today's leave and "Not yet"; past days show red UL
+    only from the "Counts from" date. "azhari" and "saffenaz" sort among the A and S names.
+
 ## On-site GPS test (do this before go-live)
 
 Use the phones employees really use (at least one iPhone and one Android). Wi-Fi on, Location "precise" on.

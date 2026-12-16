@@ -280,6 +280,22 @@
                     <p class="text-xs text-gray-500 mt-1">Change the start day only between pay periods; periods that are already locked keep their dates.</p>
                 </div>
 
+                <div class="border-t pt-5" data-testid="leave-approval-settings">
+                    <h3 id="leave-approval" class="scroll-mt-28 font-semibold">Leave approval by email</h3>
+                    <p class="text-xs text-gray-500 mt-1">A new leave request is emailed to the HODs ("HOD APPROVAL"). When one of them signs and approves, it goes to Management
+                        ("MANAGEMENT APPROVAL"); the first manager to approve makes it Approved. The first person to decide each step wins. Nobody gets their own request.
+                        HR can still decide in the app at any time. Leave both empty to switch this off.</p>
+                    <div class="mt-3">
+                        <label class="text-sm font-medium" for="leave_hod_emails">HOD addresses (comma separated)</label>
+                        <input id="leave_hod_emails" name="leave_hod_emails" value="{{ old('leave_hod_emails', $values['leave_hod_emails']) }}" class="{{ $field }}" @disabled(! $isSuperAdmin)>
+                    </div>
+                    <div class="mt-3">
+                        <label class="text-sm font-medium" for="leave_management_emails">Management addresses (comma separated)</label>
+                        <input id="leave_management_emails" name="leave_management_emails" value="{{ old('leave_management_emails', $values['leave_management_emails']) }}" class="{{ $field }}" @disabled(! $isSuperAdmin)>
+                        @unless ($isSuperAdmin)<p class="text-xs text-gray-500 mt-1">Only a Super Admin can change these addresses.</p>@endunless
+                    </div>
+                </div>
+
                 <div class="border-t pt-5">
                     <h3 id="loans" class="scroll-mt-28 font-semibold">Asset loans</h3>
                     <input type="hidden" name="loan_emails_enabled" value="0">

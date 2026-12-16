@@ -72,7 +72,7 @@ class ExcelExportAndArchiveTest extends TestCase
     {
         $response = $this->actingAs($as)->get("/admin/attendance/export-month?format=xlsx&month=$month")->assertOk();
         $book = IOFactory::load($response->baseResponse->getFile()->getPathname());
-        $this->assertSame(['Monthly', 'Daily'], $book->getSheetNames());
+        $this->assertSame(['Monthly', 'Daily', 'Leave roster'], $book->getSheetNames());
 
         return [$book->getSheetByName('Monthly'), $response->headers->get('content-disposition'), $book->getSheetByName('Daily')];
     }

@@ -54,7 +54,13 @@ class LeaveUpdate extends Notification implements ShouldQueue
         $l = $this->leave;
         [$subject, $intro] = $this->text();
 
-        return (new MailMessage)->subject(config('app.name').': '.$subject)->markdown('mail.leave', [
+        $mail = (new MailMessage)->subject(config('app.name').': '.$subject);
+        // Approved: the signed leave form as a PDF (R15). A PDF problem never stops the email.
+        if ($this->kind === 'decided' && $l->status === 'approved' && ($pdf = self::formPdf($l))) {
+            $mail->attachData($pdf, 'leave-form-'.$l->start_date->format('Y-m-d').'.pdf', ['mime' => 'application/pdf']);
+        }
+
+        return $mail->markdown('mail.leave', [
             'greeting' => $notifiable instanceof AnonymousNotifiable ? 'Hello,' : 'Hello '.$notifiable->name.',',
             'intro' => $intro,
             'leave' => $l,
@@ -68,6 +74,24 @@ class LeaveUpdate extends Notification implements ShouldQueue
             // Needs login: the form page lets the employee, HR and Super Admin in (and HR signs there).
             'url' => route('leaves.form', $l, true),
         ]);
+    }
+
+    /** The leave form (leaves/form-pdf) as PDF bytes, or null when it cannot be made. */
+    public static function formPdf(Leave $leave): ?string
+    {
+        try {
+            $leave->loadMissing('user.department', 'approver', 'keyHolder');
+
+            return \Barryvdh\DomPDF\Facade\Pdf::loadView('leaves.form-pdf', [
+                'leave' => $leave,
+                'typeLabels' => LeaveType::labels(),
+                'balance' => app(\App\Services\LeaveService::class)->balance($leave->user, (int) $leave->start_date->year),
+            ])->setPaper('a4')->output();
+        } catch (\Throwable $e) {
+            report($e);
+
+            return null;
+        }
     }
 
     public function toArray(object $notifiable): array

@@ -184,7 +184,7 @@ class LeaveBoardService
         $order = array_flip(array_map([self::class, 'companyCode'], config('attendance.leave.companies')));
 
         return ['year' => $year, 'as_of' => $asOf, 'rules' => $rules,
-            'rows' => $result->sortBy([fn ($a, $b) => ($order[$a['group']] ?? 99) <=> ($order[$b['group']] ?? 99), fn ($a, $b) => $a['user']->name <=> $b['user']->name])->values()];
+            'rows' => $result->sortBy([fn ($a, $b) => ($order[$a['group']] ?? 99) <=> ($order[$b['group']] ?? 99), fn ($a, $b) => strcasecmp($a['user']->name, $b['user']->name)])->values()];
     }
 
     /**

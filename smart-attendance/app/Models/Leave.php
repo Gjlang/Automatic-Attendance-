@@ -34,7 +34,8 @@ class Leave extends Model
 
     protected function casts(): array
     {
-        return ['start_date' => 'date', 'end_date' => 'date', 'attachments' => 'array', 'decided_at' => 'datetime', 'days' => 'integer'];
+        return ['start_date' => 'date', 'end_date' => 'date', 'attachments' => 'array', 'decided_at' => 'datetime', 'days' => 'integer',
+            'hod_decided_at' => 'datetime', 'mgmt_decided_at' => 'datetime'];
     }
 
     public function keyHolder(): BelongsTo
@@ -59,6 +60,45 @@ class Leave extends Model
     {
         return in_array($this->type, self::PROOF_TYPES, true) && empty($this->attachments)
             && in_array($this->status, ['pending', 'approved'], true);
+    }
+
+    /**
+     * The form's approval boxes. HOD: the HOD who signed from the email (R15); without the email step, the in-app
+     * decision as before. Management (only after a HOD decided by email): signed from the email, or by HR in the app.
+     * sig = which signature image (leaves.signature {who}) or null.
+     *
+     * @return list<array{title: string, testid: string, decision: ?string, sig: ?string, name: ?string, note: ?string, date: ?\Illuminate\Support\Carbon}>
+     */
+    public function approvalBoxes(): array
+    {
+        $decided = in_array($this->status, ['approved', 'rejected'], true);
+        $byEmail = $this->hod_decided_at !== null;
+        $boxes = [[
+            'title' => "HOD's Approval", 'testid' => 'hod-box',
+            'decision' => $this->hod_decision ?? (! $byEmail && $decided ? $this->status : null),
+            'sig' => $this->hod_signature ? 'hod' : (! $byEmail && $this->approver_signature ? 'approver' : null),
+            'name' => $byEmail ? $this->hod_name : ($decided ? $this->approver?->name : null),
+            'note' => $byEmail ? $this->hod_comment : ($decided ? $this->decision_reason : null),
+            'date' => $byEmail ? $this->hod_decided_at : $this->decided_at,
+        ]];
+        if ($byEmail) {
+            $m = $this->mgmt_decision ?? ($this->hod_decision === 'approved' && $decided ? $this->status : null);
+            $boxes[] = [
+                'title' => "Management's Approval", 'testid' => 'management-box', 'decision' => $m,
+                'sig' => $this->mgmt_signature ? 'management' : ($m && $this->approver_signature ? 'approver' : null),
+                'name' => $this->mgmt_name ?? ($m ? $this->approver?->name : null),
+                'note' => $this->mgmt_decided_at ? $this->mgmt_comment : ($m ? $this->decision_reason : null),
+                'date' => $this->mgmt_decided_at ?? ($m ? $this->decided_at : null),
+            ];
+        }
+
+        return $boxes;
+    }
+
+    /** Private-disk path of a signature: applicant | approver | hod | management. */
+    public function signaturePath(string $who): ?string
+    {
+        return match ($who) { 'applicant' => $this->applicant_signature, 'hod' => $this->hod_signature, 'management' => $this->mgmt_signature, default => $this->approver_signature };
     }
 
     public function user(): BelongsTo

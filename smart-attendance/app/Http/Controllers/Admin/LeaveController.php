@@ -142,6 +142,16 @@ class LeaveController extends Controller
         return back()->with('status', 'Leave updated.'.($told ? '' : ' The employee is inactive, so no email was sent.'));
     }
 
+    /** HR: send the HOD / MANAGEMENT APPROVAL email again (new links) for the step that is waiting. Reason required. */
+    public function resendApproval(Request $request, Leave $leave, \App\Services\LeaveApprovalService $approvals)
+    {
+        $this->allow($request);
+        $data = $request->validate(['reason' => ['required', 'string', 'min:3', 'max:500']], ['reason.required' => 'Please give a reason to resend the email.']);
+        $sent = $approvals->resend($leave, $request->user(), $data['reason']);
+
+        return back()->with('status', "Approval email sent again to {$sent} address(es). Older links in earlier emails no longer work.");
+    }
+
     public function storeType(Request $request, LeaveService $service)
     {
         $this->allow($request);

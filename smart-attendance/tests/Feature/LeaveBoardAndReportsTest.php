@@ -316,11 +316,11 @@ class LeaveBoardAndReportsTest extends TestCase
         Mail::assertNothingQueued();
         $this->assertSame(0, ReportRun::count());
 
-        $this->artisan('reports:weekly-leave')->expectsOutputToContain('Queued for')->assertSuccessful();
+        $this->artisan('reports:weekly-leave')->expectsOutputToContain('Queued 3 separate email(s)')->assertSuccessful();
         $this->artisan('reports:weekly-leave')->expectsOutputToContain('Already done today')->assertSuccessful();
-        Mail::assertQueued(LeaveMonitorMail::class, 1);
+        Mail::assertQueued(LeaveMonitorMail::class, 3); // one email per recipient
         $this->artisan('reports:weekly-leave --force')->assertSuccessful();
-        Mail::assertQueued(LeaveMonitorMail::class, 2);
+        Mail::assertQueued(LeaveMonitorMail::class, 6);
         $this->assertSame('sent', ReportRun::sole()->status);
 
         $content = app(ScheduledReportService::class)->content('weekly_leave');
@@ -354,7 +354,7 @@ class LeaveBoardAndReportsTest extends TestCase
             file_put_contents($path, base64_decode($r['attachment']));
             $book = IOFactory::load($path);
             unlink($path);
-            $this->assertSame(['Monthly', 'Daily'], $book->getSheetNames());
+            $this->assertSame(['Monthly', 'Daily', 'Leave roster'], $book->getSheetNames());
             $this->assertCount(1, $mail->attachments());
             $html = $mail->render();
             $this->assertStringContainsString('snapshot at', $html);
@@ -368,7 +368,7 @@ class LeaveBoardAndReportsTest extends TestCase
         Carbon::setTestNow('2026-12-25 09:10:00');
         Holiday::create(['date' => '2026-12-25', 'name' => 'Christmas']);
         $this->artisan('reports:daily-attendance')->expectsOutputToContain('Skipped: public holiday')->assertSuccessful();
-        Mail::assertQueued(DailyAttendanceMail::class, 1);
+        Mail::assertQueued(DailyAttendanceMail::class, 3);
         $this->assertSame(['sent', 'skipped', 'skipped'], ReportRun::orderBy('run_date')->pluck('status')->all());
     }
 
@@ -381,7 +381,7 @@ class LeaveBoardAndReportsTest extends TestCase
 
         $this->actingAs($this->super)->get(route('admin.leave-reports.index'))->assertSee('Send now');
         $this->post(route('admin.leave-reports.send'), ['type' => 'weekly_leave'])->assertSessionHas('status');
-        Mail::assertQueued(LeaveMonitorMail::class, 1);
+        Mail::assertQueued(LeaveMonitorMail::class, 3);
         $status = app(ScheduledReportService::class)->status('weekly_leave');
         $this->assertFalse($status['missing']);
         $this->assertSame('2026-12-21 09:00', $status['next']->format('Y-m-d H:i'));

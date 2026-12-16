@@ -4,12 +4,12 @@ namespace App\Services;
 
 use App\Mail\DailyAttendanceMail;
 use App\Mail\LeaveMonitorMail;
+use App\Models\MailDelivery;
 use App\Models\ReportRun;
 use App\Models\Setting;
 use App\Support\WorkingDays;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\Mail;
 
 /**
  * The two scheduled report emails, run by cPanel cron (there is no schedule:run on the server):
@@ -32,10 +32,16 @@ class ScheduledReportService
 
     public function __construct(private LeaveMonitorService $monitor, private AttendanceExcelService $excel, private DashboardService $dashboard) {}
 
+    /** Every address in the setting, lower case, no repeats (invalid ones are kept so the delivery log shows them). */
     public static function recipients(string $type): array
     {
-        return array_values(array_filter(LoanService::emailList(Setting::get(self::TYPES[$type]['recipients'])),
-            fn ($e) => filter_var($e, FILTER_VALIDATE_EMAIL)));
+        return LoanService::emailList(Setting::get(self::TYPES[$type]['recipients']));
+    }
+
+    /** The report's mailable (content from content()). */
+    public static function mail(string $type, array $content): DailyAttendanceMail|LeaveMonitorMail
+    {
+        return $type === 'weekly_leave' ? new LeaveMonitorMail($content) : new DailyAttendanceMail($content);
     }
 
     /**
@@ -73,10 +79,19 @@ class ScheduledReportService
                 throw new \RuntimeException('No recipients are set (Admin > Leave > Reports).');
             }
             $content = $this->content($type);
-            Mail::to($to)->queue($type === 'weekly_leave' ? new LeaveMonitorMail($content) : new DailyAttendanceMail($content));
-            $run->update(['status' => 'sent', 'recipients' => implode(', ', $to), 'sent_at' => now(), 'detail' => $content['summary'] ?? null]);
+            // One message per recipient (each its own queued job and delivery-log row): a rejected or bad address
+            // never stops the others, and nobody sees the other recipients' addresses.
+            $rows = collect($to)->map(fn ($email) => MailDelivery::queue($type, $run->id, $email, self::mail($type, $content)));
+            $queued = $rows->where('status', '!=', 'failed')->pluck('email');
+            if ($queued->isEmpty()) {
+                throw new \RuntimeException('No email could be queued: '.$rows->map(fn ($r) => "{$r->email}: {$r->error}")->implode('; '));
+            }
+            $run->update(['status' => 'sent', 'recipients' => $queued->implode(', '), 'sent_at' => now(), 'detail' => $content['summary'] ?? null]);
+            $bad = $rows->where('status', 'failed');
 
-            return ['status' => 'sent', 'recipients' => $to, 'message' => 'Queued for '.implode(', ', $to).'.'];
+            return ['status' => 'sent', 'recipients' => $to, 'message' => 'Queued '.$queued->count().' separate email(s): '.$queued->implode(', ').'.'
+                .($bad->isNotEmpty() ? ' NOT queued: '.$bad->map(fn ($r) => "{$r->email} ({$r->error})")->implode(', ').'.' : '')
+                .' The Delivery log shows when each one is really sent.'];
         } catch (\Throwable $e) {
             $run->update(['status' => 'failed', 'detail' => substr($e->getMessage(), 0, 500)]);
             report($e);

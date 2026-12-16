@@ -158,6 +158,8 @@ class LeaveService
         foreach ($this->approverMailTo($leave) as $to) {
             $this->safely(fn () => $to->notify(new LeaveUpdate('submitted', $leave)));
         }
+        // R15: "HOD APPROVAL" email with the no-login Review and sign link (off when no HOD / Management address is set).
+        $this->safely(fn () => app(LeaveApprovalService::class)->start($leave));
 
         return $leave;
     }
@@ -303,7 +305,7 @@ class LeaveService
      * (no check-in) become "on_leave". Approved leave cancelled: those "on_leave" days (no check-in, over, not covered
      * by other approved leave) go back to "absent". Locked pay periods are never changed. Returns the days changed.
      */
-    private function syncDays(Leave $leave, bool $approved): int
+    public function syncDays(Leave $leave, bool $approved): int
     {
         $days = \App\Models\AttendanceDay::where('user_id', $leave->user_id)
             ->whereBetween('work_date', [$leave->start_date->toDateString(), $leave->end_date->toDateString().' 23:59:59'])

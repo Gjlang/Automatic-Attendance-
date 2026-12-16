@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\MailDelivery;
 use App\Models\ReportRun;
 use App\Models\Setting;
 use App\Services\ActivityLogger;
@@ -29,6 +30,10 @@ class LeaveReportController extends Controller
         return view('admin.leave-board.reports', [
             'tab' => 'reports', 'types' => $types, 'lowDays' => Setting::get('leave_low_balance_days'),
             'canSend' => $request->user()->hasRole('Super Admin'),
+            // Per run, per recipient: queued / sent / retrying / failed with the mail server's error text.
+            'deliveries' => MailDelivery::orderByDesc('id')->limit(60)->get(),
+            'runs' => ReportRun::whereIn('id', MailDelivery::whereIn('kind', array_keys(ScheduledReportService::TYPES))
+                ->orderByDesc('id')->limit(60)->pluck('ref_id')->filter())->get()->keyBy('id'),
             'php' => '/opt/cpanel/ea-php82/root/usr/bin/php', 'root' => '/home/bluedale2/smart-attendance',
         ]);
     }
@@ -78,5 +83,33 @@ class LeaveReportController extends Controller
         ActivityLogger::audit('report.sent_now', null, null, ['type' => $data['type'], 'status' => $result['status']]);
 
         return $result['status'] === 'failed' ? back()->withErrors(['report' => $result['message']]) : back()->with('status', $result['message']);
+    }
+
+    /**
+     * Super Admin only: today's report to ONE address, sent at once (not queued), so the mail server's answer shows
+     * here straight away. Not counted as the day's run; logged in the Delivery log as "Test".
+     */
+    public function test(Request $request, ScheduledReportService $reports)
+    {
+        abort_unless($request->user()->hasRole('Super Admin'), 403);
+        $data = $request->validate([
+            'type' => ['required', Rule::in(array_keys(ScheduledReportService::TYPES))],
+            'email' => ['required', 'email', 'max:255'],
+        ]);
+        $email = strtolower(trim($data['email']));
+        $row = MailDelivery::create(['kind' => $data['type'], 'email' => $email, 'status' => 'queued', 'note' => 'Test']);
+        $mail = ScheduledReportService::mail($data['type'], $reports->content($data['type']));
+        $mail->deliveryId = $row->id;
+        try {
+            $mail->to($email)->send(app('mail.manager')->mailer()); // TracksDelivery marks it sent
+        } catch (\Throwable $e) {
+            MailDelivery::mark($row->id, 'failed', $e->getMessage());
+            ActivityLogger::audit('report.test_sent', null, null, ['type' => $data['type'], 'email' => $email, 'status' => 'failed']);
+
+            return back()->withErrors(['report' => "The mail server did not accept the test email to {$email}: ".$e->getMessage()]);
+        }
+        ActivityLogger::audit('report.test_sent', null, null, ['type' => $data['type'], 'email' => $email, 'status' => 'sent']);
+
+        return back()->with('status', "Test email handed to the mail server for {$email}. If it does not arrive in a few minutes, look in that mailbox's spam / junk folder, then see \"If an email does not arrive\" below.");
     }
 }

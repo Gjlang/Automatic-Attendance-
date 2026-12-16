@@ -56,9 +56,12 @@ class MyLeaveController extends Controller
             'key_holder_id.not_in' => 'The key holder must be someone else.',
         ] + $this->proofMessages($mb));
 
-        $service->request($request->user(), $data, $request->file('proofs', []));
+        $leave = $service->request($request->user(), $data, $request->file('proofs', []));
+        $byEmail = \App\Models\LeaveApprovalToken::where('leave_id', $leave->id)->exists();
 
-        return redirect()->route('leaves.mine')->with('status', 'Leave requested. HR will decide.');
+        return redirect()->route('leaves.mine')->with('status', $byEmail
+            ? 'Leave requested. It was emailed for approval (HOD first, then management). You get an email when it is decided.'
+            : 'Leave requested. HR will decide.');
     }
 
     /** "Add document" on My leave: e.g. the MC after sick leave was sent. HR and Super Admin see it on Leave records. */

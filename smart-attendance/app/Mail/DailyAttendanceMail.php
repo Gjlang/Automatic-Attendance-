@@ -2,6 +2,7 @@
 
 namespace App\Mail;
 
+use App\Mail\Concerns\TracksDelivery;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Mail\Mailable;
@@ -12,7 +13,7 @@ use Illuminate\Mail\Mailables\Envelope;
 /** Mon-Fri 09:10 attendance email with the month Excel (reports:daily-attendance). No file is written to disk. */
 class DailyAttendanceMail extends Mailable implements ShouldQueue
 {
-    use Queueable;
+    use Queueable, TracksDelivery;
 
     public int $tries = 3;
 

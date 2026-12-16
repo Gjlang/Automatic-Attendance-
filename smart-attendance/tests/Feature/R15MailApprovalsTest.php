@@ -1,0 +1,314 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Mail\LeaveApprovalMail;
+use App\Mail\LeaveMonitorMail;
+use App\Models\AuditLog;
+use App\Models\Leave;
+use App\Models\LeaveApprovalToken;
+use App\Models\MailDelivery;
+use App\Models\Setting;
+use App\Models\User;
+use App\Models\WorkSchedule;
+use App\Notifications\LeaveUpdate;
+use App\Services\LeaveApprovalService;
+use App\Services\LoanService;
+use App\Services\ScheduledReportService;
+use Database\Seeders\RolePermissionSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Storage;
+use Symfony\Component\Mailer\Exception\TransportException;
+use Symfony\Component\Mailer\SentMessage;
+use Symfony\Component\Mailer\Transport\AbstractTransport;
+use Tests\TestCase;
+
+/**
+ * R15: report emails one per recipient with a delivery log; two-step leave approval by email (HOD, then Management)
+ * with single-use signed links. "Today" is Wed 2026-12-09 15:00; the leave asked for is Mon 14 - Fri 18 Dec.
+ */
+class R15MailApprovalsTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private const SIGNATURE = LeaveAndShiftsTest::SIGNATURE;
+
+    private User $super;
+
+    private User $hr;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed(RolePermissionSeeder::class);
+        WorkSchedule::create(['name' => 'Office', 'start_time' => '09:00', 'end_time' => '18:00', 'grace_minutes' => 10,
+            'working_days' => [1, 2, 3, 4, 5], 'is_default' => true]);
+        Carbon::setTestNow('2026-12-09 15:00:00');
+        Storage::fake('local');
+        Notification::fake();
+        Setting::put('leave_requests_enabled', true);
+        $this->super = User::factory()->create(['name' => 'Annie', 'email' => 'annie@bluedale.com.my'])->assignRole('Super Admin');
+        $this->hr = User::factory()->create(['name' => 'Hr Person', 'email' => 'hr@example.com'])->assignRole('HR Admin');
+    }
+
+    protected function tearDown(): void
+    {
+        Carbon::setTestNow();
+        parent::tearDown();
+    }
+
+    private function employee(string $name, array $attrs = []): User
+    {
+        return User::factory()->create($attrs + ['name' => $name, 'annual_leave_days' => 14, 'position' => 'Designer'])->assignRole('Employee');
+    }
+
+    private function ask(User $u, string $type = 'annual'): Leave
+    {
+        $this->actingAs($u)->post('/my-leave', ['type' => $type, 'start_date' => '2026-12-14', 'end_date' => '2026-12-18', 'note' => 'Family trip',
+            'company' => 'Bluedale Media (M) Sdn Bhd', 'signature' => self::SIGNATURE])->assertSessionHasNoErrors();
+        auth()->logout();
+
+        return Leave::latest('id')->firstOrFail();
+    }
+
+    /** The "Review and sign" link queued for $email at $step (the latest one). */
+    private function link(string $email, string $step = 'hod'): string
+    {
+        $mail = Mail::queued(LeaveApprovalMail::class, fn ($m) => $m->hasTo($email) && $m->step === $step)->last();
+        $this->assertNotNull($mail, "no {$step} email to {$email}");
+
+        return $mail->url;
+    }
+
+    private function sent(string $step): array
+    {
+        return Mail::queued(LeaveApprovalMail::class, fn ($m) => $m->step === $step)->map(fn ($m) => $m->to[0]['address'])->values()->all();
+    }
+
+    // ---------- Task 2: two-step approval ----------
+
+    public function test_hod_then_management_approve_by_email_and_the_employee_gets_the_pdf(): void
+    {
+        Mail::fake();
+        $bala = $this->employee('Bala');
+        $leave = $this->ask($bala);
+
+        $this->assertSame(['media@bluedale.com.my', 'chang@bluedale.com.my'], $this->sent('hod'));
+        $this->assertSame('HOD APPROVAL', (new LeaveApprovalMail($leave->id, 'hod', 'https://x.test'))->envelope()->subject);
+        $this->assertSame(2, MailDelivery::where('kind', 'leave_hod')->where('ref_id', $leave->id)->count());
+
+        // The page: summary, no menu / no link into the app. Approve needs a signature.
+        $chang = $this->link('chang@bluedale.com.my');
+        $this->assertStringNotContainsString('chang', strtolower(parse_url($chang, PHP_URL_PATH).parse_url($chang, PHP_URL_QUERY))); // no personal data in the URL
+        $page = $this->get($chang)->assertOk()->assertSee('Family trip')->assertSee('Bala')->assertSee('data-leave-sign', false);
+        $page->assertDontSee(route('dashboard'))->assertHeader('Cache-Control', 'no-store, private');
+        $this->post($chang, ['decision' => 'approve'])->assertSessionHasErrors('signature');
+        $this->post($chang, ['decision' => 'approve', 'sign' => self::SIGNATURE, 'comment' => 'OK from HOD'])->assertSessionHas('leave_approval_done');
+
+        $leave->refresh();
+        $this->assertSame('pending', $leave->status);
+        $this->assertSame(['approved', 'chang@bluedale.com.my'], [$leave->hod_decision, $leave->hod_email]);
+        Storage::disk('local')->assertExists($leave->hod_signature);
+        // The other HOD's link now says it was decided; nothing changes.
+        $this->get($this->link('media@bluedale.com.my'))->assertOk()->assertSee('Already decided: approved by chang@bluedale.com.my');
+        $this->post($this->link('media@bluedale.com.my'), ['decision' => 'reject', 'comment' => 'No'])->assertSessionHasErrors('decision');
+
+        // Step 2 to management (the gmail, Annie, Lyndon), with the HOD's name, time and signature.
+        $this->assertSame(['gilangeko70@gmail.com', 'annie@bluedale.com.my', 'lyndon@bluedale.com.my'], $this->sent('management'));
+        $mgmtMail = new LeaveApprovalMail($leave->id, 'management', 'https://x.test/review');
+        $this->assertSame('MANAGEMENT APPROVAL', $mgmtMail->envelope()->subject);
+        $html = $mgmtMail->render();
+        $this->assertStringContainsString('HOD approved:', $html);
+        $this->assertStringContainsString('Review and sign', $html);
+        $this->get($this->link('lyndon@bluedale.com.my', 'management'))->assertSee('HOD approved:')->assertSee('data:image/png;base64', false);
+
+        $this->post($this->link('lyndon@bluedale.com.my', 'management'), ['decision' => 'approve', 'sign' => self::SIGNATURE])->assertSessionHas('leave_approval_done');
+        $leave->refresh();
+        $this->assertSame(['approved', 'approved'], [$leave->status, $leave->mgmt_decision]);
+        $this->get($this->link('annie@bluedale.com.my', 'management'))->assertSee('Already decided');
+        Notification::assertSentTo($bala, LeaveUpdate::class, fn ($n) => $n->kind === 'decided');
+        $this->assertSame(['leave.hod_approved', 'leave.management_approved'],
+            AuditLog::whereIn('action', ['leave.hod_approved', 'leave.management_approved'])->orderBy('id')->pluck('action')->all());
+        $this->assertSame('OK from HOD', AuditLog::where('action', 'leave.hod_approved')->sole()->reason);
+
+        // Confirmation email carries the leave form PDF; the form shows both signed boxes and the timeline.
+        $mail = (new LeaveUpdate('decided', $leave))->toMail($bala);
+        $this->assertCount(1, $mail->rawAttachments);
+        $this->assertStringStartsWith('%PDF', $mail->rawAttachments[0]['data']);
+        $form = $this->actingAs($this->hr)->get(route('leaves.form', $leave))->assertOk();
+        $form->assertSee('data-testid="hod-box"', false)->assertSee('data-testid="management-box"', false)
+            ->assertSee(route('leaves.signature', [$leave, 'hod']))->assertSee(route('leaves.signature', [$leave, 'management']))
+            ->assertSee('Approved by chang@bluedale.com.my')->assertSee('Approved by lyndon@bluedale.com.my');
+        $this->get(route('leaves.signature', [$leave, 'hod']))->assertOk()->assertHeader('Content-Type', 'image/png');
+    }
+
+    public function test_links_are_hashed_single_use_expire_after_two_days_and_reject_needs_a_reason(): void
+    {
+        Mail::fake();
+        $bala = $this->employee('Bala');
+        $leave = $this->ask($bala);
+        $url = $this->link('media@bluedale.com.my');
+        $raw = basename(parse_url($url, PHP_URL_PATH));
+
+        $this->assertSame(0, LeaveApprovalToken::where('token_hash', $raw)->count()); // only the hash is stored
+        $this->assertSame(1, LeaveApprovalToken::where('token_hash', hash('sha256', $raw))->count());
+        $this->get(str_replace('signature=', 'signature=0', $url))->assertSee('not valid or has expired'); // tampered
+
+        $this->post($url, ['decision' => 'reject', 'comment' => ' '])->assertSessionHasErrors('comment');
+        $this->post($url, ['decision' => 'reject', 'comment' => 'Busy week'])->assertSessionHas('leave_approval_done');
+        $leave->refresh();
+        $this->assertSame(['rejected', 'Busy week', 'rejected'], [$leave->status, $leave->decision_reason, $leave->hod_decision]);
+        $this->assertSame([], $this->sent('management')); // a HOD rejection ends it
+        Notification::assertSentTo($bala, LeaveUpdate::class, fn ($n) => $n->kind === 'decided');
+        // Used: the redirect shows the thank-you once; later visits say it was used, and a second press changes nothing.
+        $this->get($url)->assertSee('Rejected. The employee gets an email with your reason.');
+        $this->get($url)->assertSee('You already rejected this request');
+        $this->post($url, ['decision' => 'approve', 'sign' => self::SIGNATURE])->assertSessionHasErrors('decision');
+
+        // Expiry: a second request's link stops working after 2 days.
+        $other = $this->employee('Chen');
+        $this->ask($other);
+        $late = $this->link('chang@bluedale.com.my');
+        Carbon::setTestNow(now()->addDays(2)->addMinute());
+        $this->get($late)->assertSee('not valid or has expired');
+        $this->post($late, ['decision' => 'approve', 'sign' => self::SIGNATURE]);
+        $this->assertNull(Leave::where('user_id', $other->id)->sole()->hod_decided_at);
+    }
+
+    public function test_nobody_gets_or_approves_their_own_request(): void
+    {
+        Mail::fake();
+        $chang = $this->employee('Chang', ['email' => 'chang@bluedale.com.my']);
+        $leave = $this->ask($chang);
+        $this->assertSame(['media@bluedale.com.my'], $this->sent('hod'));
+
+        // A forged link for the applicant is refused.
+        LeaveApprovalToken::create(['leave_id' => $leave->id, 'step' => 'hod', 'email' => 'chang@bluedale.com.my',
+            'token_hash' => hash('sha256', 'x'), 'expires_at' => now()->addDay()]);
+        $this->assertSame('Nobody can approve their own request.', app(LeaveApprovalService::class)->problem(LeaveApprovalToken::latest('id')->first()));
+
+        // Lyndon (management) applies: management step skips him, and the HOD who approved is skipped there too.
+        Setting::put('leave_management_emails', 'lyndon@bluedale.com.my, media@bluedale.com.my, annie@bluedale.com.my');
+        $lyndon = $this->employee('Lyndon', ['email' => 'lyndon@bluedale.com.my']);
+        $this->ask($lyndon, 'unpaid'); // owners have no annual leave entitlement
+        $lyndonLeave = Leave::where('user_id', $lyndon->id)->sole();
+        $hodLink = Mail::queued(LeaveApprovalMail::class, fn ($m) => $m->leaveId === $lyndonLeave->id && $m->hasTo('media@bluedale.com.my'))->last()->url;
+        $this->post($hodLink, ['decision' => 'approve', 'sign' => self::SIGNATURE])->assertSessionHas('leave_approval_done');
+        $this->assertSame(['annie@bluedale.com.my'], Mail::queued(LeaveApprovalMail::class, fn ($m) => $m->leaveId === $lyndonLeave->id && $m->step === 'management')
+            ->map(fn ($m) => $m->to[0]['address'])->values()->all());
+
+        // HR cannot resend for their own leave either.
+        $this->actingAs($this->hr)->post(route('admin.leaves.resend-approval', $leave), [])->assertSessionHasErrors('reason');
+    }
+
+    public function test_reminder_once_after_24_hours_and_hr_resend_with_reason(): void
+    {
+        Mail::fake();
+        $leave = $this->ask($this->employee('Bala'));
+        $first = $this->link('media@bluedale.com.my');
+
+        Carbon::setTestNow(now()->addHours(23));
+        $this->artisan('leaves:approval-reminders')->expectsOutputToContain('0 reminder(s)')->assertSuccessful();
+        Carbon::setTestNow(now()->addHours(2));
+        $this->artisan('leaves:approval-reminders')->expectsOutputToContain('2 reminder(s)')->assertSuccessful();
+        $this->assertTrue(Mail::queued(LeaveApprovalMail::class, fn ($m) => $m->reminder)->count() === 2);
+        $this->get($first)->assertSee('A newer "HOD APPROVAL" email replaced this link');
+        Carbon::setTestNow(now()->addHours(30));
+        $this->artisan('leaves:approval-reminders')->expectsOutputToContain('0 reminder(s)')->assertSuccessful(); // once only
+
+        $this->actingAs($this->hr)->post(route('admin.leaves.resend-approval', $leave), ['reason' => ''])->assertSessionHasErrors('reason');
+        $this->post(route('admin.leaves.resend-approval', $leave), ['reason' => 'HOD lost the email'])->assertSessionHas('status');
+        $this->assertSame(6, count($this->sent('hod')));
+        $this->assertSame('HOD lost the email', AuditLog::where('action', 'leave.approval_resent')->sole()->reason);
+        $this->get(route('leaves.form', $leave))->assertSee('data-testid="resend-approval"', false)->assertSee('Waiting: email sent to');
+
+        // HR deciding in the app still works and ends the email flow.
+        $this->post(route('admin.leaves.transition', [$leave, 'approve']), ['signature' => self::SIGNATURE])->assertSessionHasNoErrors();
+        $this->get($this->link('chang@bluedale.com.my'))->assertSee('this leave is approved');
+    }
+
+    public function test_hod_and_management_addresses_are_settings_only_a_super_admin_changes(): void
+    {
+        $form = collect((new \ReflectionMethod(\App\Http\Controllers\Admin\SettingController::class, 'rules'))
+            ->invoke(new \App\Http\Controllers\Admin\SettingController))->keys()->mapWithKeys(fn ($k) => [$k => Setting::get($k)])->all();
+        $stored = fn () => json_decode((string) Setting::where('key', 'leave_hod_emails')->value('value'), true);
+
+        $this->actingAs($this->hr)->get('/admin/settings')->assertOk()->assertSee('Only a Super Admin can change these addresses');
+        $this->put('/admin/settings', ['leave_hod_emails' => 'hr.choice@example.com'] + $form + ['reason' => 'HR try'])->assertSessionHasNoErrors();
+        $this->assertNull($stored()); // ignored for HR Admin
+        $this->actingAs($this->super)->put('/admin/settings', ['leave_hod_emails' => 'bad-address'] + $form + ['reason' => 'x'])->assertSessionHasErrors('leave_hod_emails');
+        $this->put('/admin/settings', ['leave_hod_emails' => ' New.Hod@example.com; other@example.com '] + $form + ['reason' => 'New HOD'])->assertSessionHasNoErrors();
+        $this->assertSame('new.hod@example.com, other@example.com', $stored());
+    }
+
+    // ---------- Task 1: one email per recipient, failures isolated and logged ----------
+
+    public function test_recipient_list_parsing(): void
+    {
+        $this->assertSame(['a@x.com', 'b@y.com', 'c@z.com'], LoanService::emailList(" A@x.com; b@y.com\n c@z.com, ,a@x.com,"));
+    }
+
+    public function test_one_rejected_address_never_blocks_the_others_and_is_logged(): void
+    {
+        Carbon::setTestNow('2026-12-14 09:15:00');
+        RejectingTransport::$seen = [];
+        Mail::extend('rejecting', fn () => new RejectingTransport);
+        config(['mail.mailers.rejecting' => ['transport' => 'rejecting'], 'mail.default' => 'rejecting']);
+        app('mail.manager')->forgetMailers();
+        Setting::put('report_weekly_recipients', 'Good@Example.com; reject@example.com, other@example.com, bad-address');
+
+        $result = app(ScheduledReportService::class)->run('weekly_leave');
+
+        $this->assertSame('sent', $result['status']);
+        $this->assertStringContainsString('Queued 2 separate email(s): good@example.com, other@example.com', $result['message']);
+        $this->assertStringContainsString('NOT queued: reject@example.com', $result['message']);
+        // One message per address: nobody's mail carries the other recipients.
+        $this->assertSame([['good@example.com'], ['reject@example.com'], ['other@example.com']], RejectingTransport::$seen);
+        $log = MailDelivery::orderBy('id')->get()->keyBy('email');
+        $this->assertSame(['sent', 'failed', 'sent', 'failed'], $log->pluck('status')->values()->all());
+        $this->assertStringContainsString('550 5.1.1', $log['reject@example.com']->error);
+        $this->assertSame('Not a valid email address; nothing sent.', $log['bad-address']->error);
+        $this->assertNotNull($log['good@example.com']->sent_at);
+
+        // Delivery log on the Reports page, and "Send test to one address" (Super Admin) shows the server's answer.
+        $this->actingAs($this->super)->get(route('admin.leave-reports.index'))->assertOk()
+            ->assertSee('data-testid="delivery-log"', false)->assertSee('550 5.1.1')->assertSee('data-testid="report-test"', false);
+        $this->post(route('admin.leave-reports.test'), ['type' => 'weekly_leave', 'email' => 'reject@example.com'])
+            ->assertSessionHasErrors('report');
+        $this->post(route('admin.leave-reports.test'), ['type' => 'weekly_leave', 'email' => 'lyndon@bluedale.com.my'])->assertSessionHas('status');
+        $this->assertSame('sent', MailDelivery::where('note', 'Test')->where('email', 'lyndon@bluedale.com.my')->sole()->status);
+        $this->actingAs($this->hr)->post(route('admin.leave-reports.test'), ['type' => 'weekly_leave', 'email' => 'a@b.com'])->assertForbidden();
+    }
+
+    public function test_queued_report_mail_marks_failed_after_the_last_try(): void
+    {
+        $row = MailDelivery::create(['kind' => 'weekly_leave', 'email' => 'x@example.com', 'status' => 'queued']);
+        $mail = new LeaveMonitorMail([]);
+        $mail->deliveryId = $row->id;
+        $mail->failed(new \RuntimeException('Connection to smtp timed out'));
+        $this->assertSame(['failed', 'Connection to smtp timed out'], [$row->fresh()->status, $row->fresh()->error]);
+    }
+}
+
+/** Test mail transport: records each message's recipients and refuses reject@example.com like a real SMTP server. */
+class RejectingTransport extends AbstractTransport
+{
+    public static array $seen = [];
+
+    protected function doSend(SentMessage $message): void
+    {
+        $to = array_map(fn ($a) => $a->getAddress(), $message->getEnvelope()->getRecipients());
+        self::$seen[] = $to;
+        if (in_array('reject@example.com', $to, true)) {
+            throw new TransportException('550 5.1.1 <reject@example.com>: Recipient address rejected: User unknown');
+        }
+    }
+
+    public function __toString(): string
+    {
+        return 'rejecting://';
+    }
+}

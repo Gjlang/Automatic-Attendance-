@@ -3,6 +3,7 @@ import './bootstrap';
 import Alpine from 'alpinejs';
 import * as FaceCamera from './face-camera';
 import './sop-upload'; // Admin > Leave > SOP videos (does nothing on other pages)
+import './leave-sign'; // no-login leave Review and sign page (does nothing on other pages)
 
 window.Alpine = Alpine;
 window.FaceCamera = FaceCamera; // used by the face registration and attendance pages

@@ -2,6 +2,7 @@
 
 namespace App\Mail;
 
+use App\Mail\Concerns\TracksDelivery;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Mail\Mailable;
@@ -11,7 +12,7 @@ use Illuminate\Mail\Mailables\Envelope;
 /** Monday 09:00 leave monitor (reports:weekly-leave). */
 class LeaveMonitorMail extends Mailable implements ShouldQueue
 {
-    use Queueable;
+    use Queueable, TracksDelivery;
 
     public int $tries = 3;
 

@@ -86,10 +86,13 @@ class DashboardService
         $rows = $this->filterRows($this->rows($from, $to, $f), $f);
 
         $sort = in_array($f['sort'] ?? null, self::SORTS, true) ? $f['sort'] : null;
+        $field = $sort === 'department' ? 'department_name' : ($sort ?? 'name');
+        $dir = ($f['dir'] ?? 'asc') === 'desc' ? -1 : 1;
         $rows = match (true) {
             // One day, no sort chosen: arrival order (who came first), the rest below.
             $sort === null && $from->eq($to) => self::arrivalOrder($rows),
-            default => $rows->sortBy([[$sort === 'department' ? 'department_name' : ($sort ?? 'name'), ($f['dir'] ?? 'asc') === 'desc' ? 'desc' : 'asc'], ['name', 'asc']])->values(),
+            default => $rows->sortBy([fn ($a, $b) => $dir * (is_string($a[$field]) || is_string($b[$field])
+                ? strcasecmp((string) $a[$field], (string) $b[$field]) : $a[$field] <=> $b[$field]), self::byName(...)])->values(),
         };
 
         $page = LengthAwarePaginator::resolveCurrentPage();
@@ -112,9 +115,15 @@ class DashboardService
         [$in, $out] = $rows->partition(fn ($r) => $r['check_in_at'] !== null);
         $rank = array_flip(self::NOT_IN_ORDER);
 
-        return $in->sortBy([['check_in_at', 'asc'], ['name', 'asc']])
-            ->concat($out->sortBy([fn ($a, $b) => ($rank[$a['status']] ?? 99) <=> ($rank[$b['status']] ?? 99), ['name', 'asc']]))
+        return $in->sortBy([['check_in_at', 'asc'], self::byName(...)])
+            ->concat($out->sortBy([fn ($a, $b) => ($rank[$a['status']] ?? 99) <=> ($rank[$b['status']] ?? 99), self::byName(...)]))
             ->values();
+    }
+
+    /** Names A-Z ignoring upper / lower case ("azhari" sorts with "Azman", not after "Zul"). */
+    public static function byName(array $a, array $b): int
+    {
+        return strcasecmp((string) $a['name'], (string) $b['name']);
     }
 
     /** Status / verification / needs-review filters on built rows (search and department are applied in rows()). */
@@ -229,7 +238,7 @@ class DashboardService
                         'leave' => $days->whereIn('status', ['on_leave', 'authorized_absence'])->count()]),
                 ];
             })
-            ->sortBy([['name', 'asc'], ['employee_id', 'asc']])->values();
+            ->sortBy([self::byName(...), ['employee_id', 'asc']])->values();
 
         return [
             'from' => $from,
