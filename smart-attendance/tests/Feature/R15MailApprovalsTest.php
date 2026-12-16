@@ -96,7 +96,7 @@ class R15MailApprovalsTest extends TestCase
         $bala = $this->employee('Bala');
         $leave = $this->ask($bala);
 
-        $this->assertSame(['media@bluedale.com.my', 'chang@bluedale.com.my'], $this->sent('hod'));
+        $this->assertSame(['media3@bluedale.com.my', 'chang@bluedale.com.my'], $this->sent('hod'));
         $this->assertSame('HOD APPROVAL', (new LeaveApprovalMail($leave->id, 'hod', 'https://x.test'))->envelope()->subject);
         $this->assertSame(2, MailDelivery::where('kind', 'leave_hod')->where('ref_id', $leave->id)->count());
 
@@ -113,8 +113,8 @@ class R15MailApprovalsTest extends TestCase
         $this->assertSame(['approved', 'chang@bluedale.com.my'], [$leave->hod_decision, $leave->hod_email]);
         Storage::disk('local')->assertExists($leave->hod_signature);
         // The other HOD's link now says it was decided; nothing changes.
-        $this->get($this->link('media@bluedale.com.my'))->assertOk()->assertSee('Already decided: approved by chang@bluedale.com.my');
-        $this->post($this->link('media@bluedale.com.my'), ['decision' => 'reject', 'comment' => 'No'])->assertSessionHasErrors('decision');
+        $this->get($this->link('media3@bluedale.com.my'))->assertOk()->assertSee('Already decided: approved by chang@bluedale.com.my');
+        $this->post($this->link('media3@bluedale.com.my'), ['decision' => 'reject', 'comment' => 'No'])->assertSessionHasErrors('decision');
 
         // Step 2 to management (the gmail, Annie, Lyndon), with the HOD's name, time and signature.
         $this->assertSame(['gilangeko70@gmail.com', 'annie@bluedale.com.my', 'lyndon@bluedale.com.my'], $this->sent('management'));
@@ -150,7 +150,7 @@ class R15MailApprovalsTest extends TestCase
         Mail::fake();
         $bala = $this->employee('Bala');
         $leave = $this->ask($bala);
-        $url = $this->link('media@bluedale.com.my');
+        $url = $this->link('media3@bluedale.com.my');
         $raw = basename(parse_url($url, PHP_URL_PATH));
 
         $this->assertSame(0, LeaveApprovalToken::where('token_hash', $raw)->count()); // only the hash is stored
@@ -183,7 +183,7 @@ class R15MailApprovalsTest extends TestCase
         Mail::fake();
         $chang = $this->employee('Chang', ['email' => 'chang@bluedale.com.my']);
         $leave = $this->ask($chang);
-        $this->assertSame(['media@bluedale.com.my'], $this->sent('hod'));
+        $this->assertSame(['media3@bluedale.com.my'], $this->sent('hod'));
 
         // A forged link for the applicant is refused.
         LeaveApprovalToken::create(['leave_id' => $leave->id, 'step' => 'hod', 'email' => 'chang@bluedale.com.my',
@@ -191,11 +191,11 @@ class R15MailApprovalsTest extends TestCase
         $this->assertSame('Nobody can approve their own request.', app(LeaveApprovalService::class)->problem(LeaveApprovalToken::latest('id')->first()));
 
         // Lyndon (management) applies: management step skips him, and the HOD who approved is skipped there too.
-        Setting::put('leave_management_emails', 'lyndon@bluedale.com.my, media@bluedale.com.my, annie@bluedale.com.my');
+        Setting::put('leave_management_emails', 'lyndon@bluedale.com.my, media3@bluedale.com.my, annie@bluedale.com.my');
         $lyndon = $this->employee('Lyndon', ['email' => 'lyndon@bluedale.com.my']);
         $this->ask($lyndon, 'unpaid'); // owners have no annual leave entitlement
         $lyndonLeave = Leave::where('user_id', $lyndon->id)->sole();
-        $hodLink = Mail::queued(LeaveApprovalMail::class, fn ($m) => $m->leaveId === $lyndonLeave->id && $m->hasTo('media@bluedale.com.my'))->last()->url;
+        $hodLink = Mail::queued(LeaveApprovalMail::class, fn ($m) => $m->leaveId === $lyndonLeave->id && $m->hasTo('media3@bluedale.com.my'))->last()->url;
         $this->post($hodLink, ['decision' => 'approve', 'sign' => self::SIGNATURE])->assertSessionHas('leave_approval_done');
         $this->assertSame(['annie@bluedale.com.my'], Mail::queued(LeaveApprovalMail::class, fn ($m) => $m->leaveId === $lyndonLeave->id && $m->step === 'management')
             ->map(fn ($m) => $m->to[0]['address'])->values()->all());
@@ -208,7 +208,7 @@ class R15MailApprovalsTest extends TestCase
     {
         Mail::fake();
         $leave = $this->ask($this->employee('Bala'));
-        $first = $this->link('media@bluedale.com.my');
+        $first = $this->link('media3@bluedale.com.my');
 
         Carbon::setTestNow(now()->addHours(23));
         $this->artisan('leaves:approval-reminders')->expectsOutputToContain('0 reminder(s)')->assertSuccessful();

@@ -185,7 +185,7 @@ return [
         // R15 leave approval by email (Admin > Settings > Leave approval by email). Step 1 "HOD APPROVAL" goes to the
         // HODs, then step 2 "MANAGEMENT APPROVAL" to management; the first person to decide each step wins. The
         // applicant is never sent their own request. Both empty = off (HR decides in the app only, as before R15).
-        'leave_hod_emails' => 'media@bluedale.com.my, chang@bluedale.com.my',
+        'leave_hod_emails' => 'media3@bluedale.com.my, chang@bluedale.com.my',
         'leave_management_emails' => 'gilangeko70@gmail.com, annie@bluedale.com.my, lyndon@bluedale.com.my',
         'leave_year_rules' => [],        // per year: default_days, carry_max, carry_expires (Admin > Leave > Rules)
 

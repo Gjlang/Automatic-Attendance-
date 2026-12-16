@@ -358,7 +358,7 @@ New settings (Admin > Settings > Leave approval by email; only a Super Admin can
 
 | Key | Default |
 |---|---|
-| `leave_hod_emails` | media@bluedale.com.my, chang@bluedale.com.my |
+| `leave_hod_emails` | media3@bluedale.com.my, chang@bluedale.com.my |
 | `leave_management_emails` | gilangeko70@gmail.com, annie@bluedale.com.my, lyndon@bluedale.com.my |
 
 New cron line (cPanel > Cron Jobs, keep it, **once per hour**): an approver who has not decided after 24 hours gets
