@@ -1,6 +1,6 @@
 <x-app-layout>
     <x-slot name="header">
-        <h2 class="font-semibold text-xl text-gray-800 leading-tight">Leave board {{ $year }}</h2>
+        <h2 class="font-semibold text-xl text-gray-800 leading-tight">Leave roster {{ $year }}</h2>
     </x-slot>
 
     @php($field = 'rounded border-gray-300 text-xs px-1 py-0.5')
@@ -25,7 +25,7 @@
                     <b>BAL</b> = B/F + AL - ALT. <b>UNPAID</b> = {{ \App\Support\UnpaidLeave::LABEL }} days so far. Working days only.</p>
             </div>
 
-            <form method="POST" action="{{ route('admin.leave-board.save') }}" data-confirm="Save the changes to the leave board for {{ $year }}?"
+            <form method="POST" action="{{ route('admin.leave-board.save') }}" data-confirm="Save the changes to the leave roster for {{ $year }}?"
                   data-reason-prompt="Reason for this change (goes to the audit log):">
                 @csrf
                 <input type="hidden" name="year" value="{{ $year }}">

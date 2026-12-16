@@ -22,7 +22,12 @@ class LeaveFormController extends Controller
         $leave->loadMissing('user.department', 'approver', 'keyHolder');
         ActivityLogger::access('leave_form', $leave->id, 'viewed');
 
-        $canDecide = $user->can('manage-employees') && $leave->status === 'pending' && (int) $leave->user_id !== (int) $user->id;
+        $approvals = app(\App\Services\LeaveApprovalService::class);
+        $step = $approvals->currentStep($leave);
+        // In the email flow the buttons sign the waiting step; the HOD who signed cannot sign Management too.
+        $canDecide = $leave->status === 'pending' && (int) $leave->user_id !== (int) $user->id
+            && ($step ? $approvals->canSignInApp($leave, $user, $step) && ! ($step === 'management' && strcasecmp((string) $user->email, (string) $leave->hod_email) === 0)
+                : $user->can('manage-employees'));
 
         return view('leaves.form', [
             'leave' => $leave,
@@ -30,7 +35,7 @@ class LeaveFormController extends Controller
             'balance' => $service->balance($leave->user, (int) $leave->start_date->year),
             'canDecide' => $canDecide,
             // Email approval (R15): which step waits, and whether HR may resend it (not for their own leave).
-            'approvalStep' => $step = app(\App\Services\LeaveApprovalService::class)->currentStep($leave),
+            'approvalStep' => $step,
             'approvalWaiting' => $step ? \App\Models\LeaveApprovalToken::where(['leave_id' => $leave->id, 'step' => $step, 'state' => 'open'])->pluck('email')->all() : [],
             'canResend' => $user->can('manage-employees') && $leave->status === 'pending' && (int) $leave->user_id !== (int) $user->id,
             'canDelete' => $user->hasRole('Super Admin'),
@@ -55,6 +60,7 @@ class LeaveFormController extends Controller
     private function allow(Request $request, Leave $leave): void
     {
         $user = $request->user();
-        abort_unless((int) $leave->user_id === (int) $user->id || $user->can('manage-employees'), 403);
+        abort_unless((int) $leave->user_id === (int) $user->id || $user->can('manage-employees')
+            || app(\App\Services\LeaveApprovalService::class)->canSignInApp($leave, $user), 403); // the waiting step's approver may open it to sign
     }
 }

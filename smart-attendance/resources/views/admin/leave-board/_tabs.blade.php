@@ -2,7 +2,7 @@
 @php
     $tabs = [
         'records' => ['Leave records', route('admin.leaves.index')],
-        'board' => ['Leave board', route('admin.leave-board.index', ['year' => $year ?? null])],
+        'board' => ['Leave roster', route('admin.leave-board.index', ['year' => $year ?? null])],
         'year' => ['Whole year', route('admin.leave-board.year', ['year' => $year ?? null])],
         'types' => ['Leave types', route('admin.leaves.index').'#leave-types'],
         'rules' => ['Rules', route('admin.leave-board.rules', ['year' => $year ?? null])],

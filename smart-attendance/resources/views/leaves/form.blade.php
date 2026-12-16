@@ -126,13 +126,17 @@
     @include('leaves._timeline')
 
     {{-- HR / Super Admin: decide and sign (the paper's HOD box). Never printed. --}}
-    @if ($canDecide || $canCancel)
+    @if ($canDecide || $canCancel || session('status') || $errors->any())
         <div class="print:hidden max-w-3xl mx-auto px-4 pb-10 space-y-3">
             <x-flash />
             @if ($canDecide)
                 <form method="POST" action="{{ route('admin.leaves.transition', [$leave, 'approve']) }}" class="bg-white shadow rounded-xl p-5 space-y-3 text-sm" data-testid="leave-decision">
                     @csrf
-                    <h2 class="font-semibold">Approve or reject</h2>
+                    <h2 class="font-semibold">{{ match ($approvalStep) {
+                        'hod' => 'HOD approval (step 1 of 2): after you approve, Management signs',
+                        'management' => 'Management approval (final step)',
+                        default => 'Approve or reject',
+                    } }}</h2>
                     @if ($leave->missingProof())
                         <p class="rounded-lg bg-amber-50 text-amber-800 px-3 py-2" data-testid="no-document-yet">No document yet (e.g. the MC). You can approve now: the employee is reminded to add it from My leave, and you get an email when it arrives.</p>
                     @endif

@@ -175,8 +175,12 @@ class LeaveAndShiftsTest extends TestCase
         $this->ask($user, ['start_date' => '2026-12-02', 'end_date' => '2026-12-02']);
         $leave = Leave::sole();
 
+        // Two steps in the app too: HR signs the HOD step, another HR person the Management step.
         $this->actingAs($this->hr)->post("/admin/leaves/{$leave->id}/approve", ['reason' => 'OK', 'signature' => self::SIGNATURE])->assertSessionHasNoErrors();
-        $this->assertSame($this->hr->id, (int) $leave->fresh()->approved_by);
+        $this->assertSame('pending', $leave->fresh()->status);
+        $second = User::factory()->create()->assignRole('HR Admin');
+        $this->actingAs($second)->post("/admin/leaves/{$leave->id}/approve", ['reason' => 'OK', 'signature' => self::SIGNATURE])->assertSessionHasNoErrors();
+        $this->assertSame($second->id, (int) $leave->fresh()->approved_by);
 
         Carbon::setTestNow('2026-12-02 23:59:00');
         $this->artisan('attendance:close-day', ['--date' => '2026-12-02'])->assertSuccessful();

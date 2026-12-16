@@ -149,7 +149,7 @@ class LeaveBoardAndReportsTest extends TestCase
     {
         $this->employee('Bala');
         $page = $this->actingAs($this->hr)->get(route('admin.leave-board.index'))->assertOk();
-        $page->assertSee('Leave board 2026')->assertSee('NO ENTITLEMENT'); // Annie (owner) on the board
+        $page->assertSee('Leave roster 2026')->assertSee('NO ENTITLEMENT'); // Annie (owner) on the board
         $this->assertFalse($this->board()->entitlement($this->super, 2026)['eligible']);
     }
 

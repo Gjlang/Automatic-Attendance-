@@ -172,17 +172,59 @@ class LeaveApprovalService
         if ($decision === 'approve' && ! $signature) {
             throw ValidationException::withMessages(['signature' => 'Please sign in the box to approve.']);
         }
-        $leave = $t->leave;
-        $p = self::STEPS[$t->step]['prefix'];
+
+        return $this->record($t->leave, $t->step, $t->email, User::whereRaw('lower(email) = ?', [$t->email])->first(), $decision, $signature, $comment, $t);
+    }
+
+    /**
+     * Approve / reject in the app while the leave is in the email flow: it signs the step that is waiting (HOD or
+     * Management), exactly as the email link would; only the Management step makes the leave approved. Allowed for
+     * that step's addresses and for HR (manage-employees). Returns null when the leave is not in the email flow
+     * (HR-recorded or older requests): HR then decides directly as before.
+     */
+    public function decideInApp(Leave $leave, User $actor, string $decision, ?string $signature, ?string $comment): ?string
+    {
+        $step = $leave->status === 'pending' ? $this->currentStep($leave) : null;
+        if (! $step) {
+            return null;
+        }
+        $email = Str::lower((string) $actor->email);
+        abort_unless($this->canSignInApp($leave, $actor, $step), 403);
+        $actor->refuseOwn($leave->user_id, 'reason', 'approve or reject leave');
+        if ($step === 'management' && $email === Str::lower((string) $leave->hod_email)) {
+            throw ValidationException::withMessages(['reason' => 'You signed the HOD step. Another person must give the Management approval.']);
+        }
+        $comment = trim((string) $comment) ?: null;
+        if ($decision === 'reject' && ! $comment) {
+            throw ValidationException::withMessages(['reason' => 'Please give a reason to reject this leave.']);
+        }
+        if ($decision === 'approve' && ! $signature) {
+            throw ValidationException::withMessages(['signature' => 'Please sign to approve this leave form.']);
+        }
+
+        return $this->record($leave, $step, $email, $actor, $decision, $signature, $comment, null);
+    }
+
+    /** Who may sign the waiting step in the app: that step's addresses, or HR. */
+    public function canSignInApp(Leave $leave, User $user, ?string $step = null): bool
+    {
+        $step ??= $leave->status === 'pending' ? $this->currentStep($leave) : null;
+
+        return $step !== null && ($user->can('manage-employees') || in_array(Str::lower((string) $user->email), $this->approvers($leave, $step), true));
+    }
+
+    /** Records one step's decision (from the email link $t, or in the app when $t is null). */
+    private function record(Leave $leave, string $step, string $email, ?User $user, string $decision, ?string $signature, ?string $comment, ?LeaveApprovalToken $t): string
+    {
+        $p = self::STEPS[$step]['prefix'];
         $approved = $decision === 'approve';
-        $final = ! $approved || $t->step === 'management';
-        $user = User::whereRaw('lower(email) = ?', [$t->email])->first();
-        $sig = $signature ? $this->leaves->storeSignature($leave, $t->step, $signature) : null;
+        $final = ! $approved || $step === 'management';
+        $sig = $signature ? $this->leaves->storeSignature($leave, $step, $signature) : null;
 
         $changed = Leave::whereKey($leave->id)->where('status', 'pending')->whereNull($p.'_decided_at')->update(array_filter([
             $p.'_decision' => $approved ? 'approved' : 'rejected',
-            $p.'_email' => $t->email,
-            $p.'_name' => $user?->name ?? $t->email,
+            $p.'_email' => $email,
+            $p.'_name' => $user?->name ?? $email,
             $p.'_signature' => $sig,
             $p.'_decided_at' => now(),
             $p.'_comment' => $comment,
@@ -196,15 +238,15 @@ class LeaveApprovalService
             if ($sig) {
                 Storage::disk(LeaveService::PROOF_DISK)->delete($sig);
             }
-            throw ValidationException::withMessages(['decision' => $this->problem($t->fresh('leave')) ?? 'Someone else decided first.']);
+            throw ValidationException::withMessages([$t ? 'decision' : 'reason' => ($t ? $this->problem($t->fresh('leave')) : null) ?? 'Someone else decided first.']);
         }
-        $t->update(['state' => 'used', 'used_at' => now()]);
-        LeaveApprovalToken::where(['leave_id' => $leave->id, 'step' => $t->step, 'state' => 'open'])->update(['state' => 'closed', 'updated_at' => now()]);
+        $t?->update(['state' => 'used', 'used_at' => now()]);
+        LeaveApprovalToken::where(['leave_id' => $leave->id, 'step' => $step, 'state' => 'open'])->update(['state' => 'closed', 'updated_at' => now()]);
         $leave->refresh();
 
         $synced = $final && $approved ? $this->leaves->syncDays($leave, true) : 0;
-        ActivityLogger::audit('leave.'.$t->step.'_'.($approved ? 'approved' : 'rejected'), $leave, ['status' => 'pending'],
-            ['status' => $leave->status, 'step' => $t->step, 'by_email' => $t->email, 'by_name' => $leave->{$p.'_name'}]
+        ActivityLogger::audit('leave.'.$step.'_'.($approved ? 'approved' : 'rejected'), $leave, ['status' => 'pending'],
+            ['status' => $leave->status, 'step' => $step, 'by_email' => $email, 'by_name' => $leave->{$p.'_name'}, 'via' => $t ? 'email' : 'app']
             + ($synced ? ['attendance_days_updated' => $synced] : []), $comment);
 
         if (! $final) {

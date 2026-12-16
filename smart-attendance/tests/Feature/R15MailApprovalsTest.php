@@ -225,9 +225,11 @@ class R15MailApprovalsTest extends TestCase
         $this->assertSame('HOD lost the email', AuditLog::where('action', 'leave.approval_resent')->sole()->reason);
         $this->get(route('leaves.form', $leave))->assertSee('data-testid="resend-approval"', false)->assertSee('Waiting: email sent to');
 
-        // HR deciding in the app still works and ends the email flow.
+        // HR deciding in the app signs the waiting step (HOD); Management then signs (here Annie, in the app).
         $this->post(route('admin.leaves.transition', [$leave, 'approve']), ['signature' => self::SIGNATURE])->assertSessionHasNoErrors();
-        $this->get($this->link('chang@bluedale.com.my'))->assertSee('this leave is approved');
+        $this->get($this->link('chang@bluedale.com.my'))->assertSee('Already decided: approved by Hr Person');
+        $this->actingAs($this->super)->post(route('admin.leaves.transition', [$leave, 'approve']), ['signature' => self::SIGNATURE])->assertSessionHasNoErrors();
+        $this->assertSame('approved', $leave->fresh()->status);
     }
 
     public function test_hod_and_management_addresses_are_settings_only_a_super_admin_changes(): void
@@ -369,6 +371,42 @@ class R15MailApprovalsTest extends TestCase
             LeaveApprovalToken::where('leave_id', $leave->id)->pluck('email')->all());
     }
 
+    public function test_approve_in_the_app_signs_hod_then_management_like_the_email(): void
+    {
+        Mail::fake();
+        $chang = User::factory()->create(['name' => 'Chang', 'email' => 'chang@bluedale.com.my'])->assignRole('HR Admin');
+        $lyndon = User::factory()->create(['name' => 'Lyndon', 'email' => 'lyndon@bluedale.com.my'])->assignRole('Employee');
+        $leave = $this->ask($this->employee('Sharifah'));
+        $go = fn (User $u, array $data) => $this->actingAs($u)->from(route('leaves.form', $leave))->post(route('admin.leaves.transition', [$leave, 'approve']), $data);
+
+        // Chang (a HOD with an HR account) approves on the web: HOD step only, leave stays pending, Management is emailed.
+        $this->actingAs($chang)->get(route('leaves.form', $leave))->assertSee('HOD approval (step 1 of 2)');
+        $go($chang, ['signature' => self::SIGNATURE, 'reason' => 'Approve'])->assertSessionHas('status', 'Thank you: approved and signed. The request now goes to Management for the final approval.');
+        $leave->refresh();
+        $this->assertSame(['pending', 'approved', 'Chang', 'chang@bluedale.com.my'], [$leave->status, $leave->hod_decision, $leave->hod_name, $leave->hod_email]);
+        Storage::disk('local')->assertExists($leave->hod_signature);
+        $this->assertSame(['gilangeko70@gmail.com', 'annie@bluedale.com.my', 'lyndon@bluedale.com.my'], $this->sent('management'));
+        $this->assertSame('app', AuditLog::where('action', 'leave.hod_approved')->sole()->new_values['via']);
+
+        // Chang cannot sign Management too; the HOD's email links are closed.
+        $this->actingAs($chang)->get(route('leaves.form', $leave))->assertDontSee('data-testid="leave-decision"', false);
+        $go($chang, ['signature' => self::SIGNATURE])->assertSessionHasErrors('reason');
+        $this->assertSame(0, LeaveApprovalToken::where(['leave_id' => $leave->id, 'step' => 'hod', 'state' => 'open'])->count());
+
+        // An employee who is not on the Management list cannot open or sign it.
+        $other = $this->employee('Other');
+        $this->actingAs($other)->get(route('leaves.form', $leave))->assertForbidden();
+        $go($other, ['signature' => self::SIGNATURE])->assertForbidden();
+
+        // Lyndon (Management address, plain Employee account) signs on the web: final, approved; Management links close.
+        $this->actingAs($lyndon)->get(route('leaves.form', $leave))->assertSee('Management approval (final step)');
+        $go($lyndon, ['signature' => self::SIGNATURE])->assertSessionHas('status', 'Thank you: the leave is approved. The employee gets an email with the form.');
+        $leave->refresh();
+        $this->assertSame(['approved', 'approved', 'Lyndon', $lyndon->id], [$leave->status, $leave->mgmt_decision, $leave->mgmt_name, (int) $leave->approved_by]);
+        $this->assertSame(0, LeaveApprovalToken::where(['leave_id' => $leave->id, 'state' => 'open'])->count());
+        $this->get($this->link('annie@bluedale.com.my', 'management'))->assertSee('Already decided: approved by Lyndon');
+    }
+
     public function test_super_admin_deletes_leave_and_it_leaves_the_roster(): void
     {
         Mail::fake();
@@ -377,6 +415,8 @@ class R15MailApprovalsTest extends TestCase
         $board = app(\App\Services\LeaveBoardService::class);
         $has = fn () => str_contains(json_encode($board->yearSheet(2026)), '- AL'); // only approved leave is in the month cells
         $this->actingAs($this->hr)->post(route('admin.leaves.transition', [$leave, 'approve']), ['signature' => self::SIGNATURE])->assertSessionHasNoErrors();
+        $this->actingAs($this->super)->post(route('admin.leaves.transition', [$leave, 'approve']), ['signature' => self::SIGNATURE])->assertSessionHasNoErrors();
+        $this->assertSame('approved', $leave->fresh()->status);
 
         $this->actingAs($this->super)->get(route('leaves.form', $leave))->assertSee('Delete leave')->assertDontSee('Cancel leave');
         $this->actingAs($this->hr)->get(route('leaves.form', $leave))->assertSee('Cancel leave')->assertDontSee('Delete leave');

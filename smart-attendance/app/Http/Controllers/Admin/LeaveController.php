@@ -127,8 +127,14 @@ class LeaveController extends Controller
 
     public function transition(Request $request, Leave $leave, string $action, LeaveService $service)
     {
-        $this->allow($request);
         abort_unless(array_key_exists($action, LeaveService::TRANSITIONS), 404);
+        $approvals = app(\App\Services\LeaveApprovalService::class);
+        // In the email flow, Approve / Not approved signs the waiting step (HOD, then Management), as the email does;
+        // that step's addresses may do it too, not only HR.
+        $inFlow = $action !== 'cancel' && $approvals->canSignInApp($leave, $request->user());
+        if (! $inFlow) {
+            $this->allow($request);
+        }
 
         // Approve: reason optional. Reject / cancel: a reason is required (it goes to the employee and the audit log).
         $request->validate([
@@ -136,6 +142,9 @@ class LeaveController extends Controller
             // The approver's drawn signature (required by the service for signed forms); checked again when saved.
             'signature' => ['nullable', 'string', 'starts_with:data:image/png;base64', 'max:'.(int) (LeaveService::SIGNATURE_MAX_BYTES * 1.4)],
         ], ['reason.required' => 'Please give a reason to '.$action.' this leave.']);
+        if ($inFlow) {
+            return back()->with('status', $approvals->decideInApp($leave, $request->user(), $action, $request->input('signature'), $request->input('reason')));
+        }
         $service->transition($leave, $action, $request->input('reason'), $request->user(), $request->input('signature'));
         $told = $action === 'cancel' || $leave->user?->isActive();
 

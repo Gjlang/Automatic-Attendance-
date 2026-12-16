@@ -29,6 +29,9 @@ class LeaveFormTest extends TestCase
     {
         parent::setUp();
         $this->seed(RolePermissionSeeder::class);
+        // HR's one-step decision in the app; the two-step email flow is tested in R15MailApprovalsTest.
+        Setting::put('leave_hod_emails', '');
+        Setting::put('leave_management_emails', '');
         WorkSchedule::create(['name' => 'Office', 'start_time' => '09:00', 'end_time' => '18:00', 'grace_minutes' => 10,
             'working_days' => [1, 2, 3, 4, 5], 'is_default' => true]);
         Carbon::setTestNow('2026-12-09 15:00:00');
