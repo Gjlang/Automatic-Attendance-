@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Leave form · {{ $leave->user->name }} · {{ $leave->start_date->uiDate() }}</title>
+    <title>Leave form · {{ $leave->user->label() }} · {{ $leave->start_date->uiDate() }}</title>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     <style>
         @page { size: A4 portrait; margin: 12mm; }
@@ -41,7 +41,7 @@
                     <div class="flex items-center gap-3">{!! $tick($leave->company === $c) !!} {{ $c }}</div>
                 @endforeach
                 <div class="flex items-center gap-3 pt-2">{!! $tick($leave->key_holder_id !== null) !!} Key Holder</div>
-                <div class="{{ $line }}">{{ $leave->keyHolder?->name }}</div>
+                <div class="{{ $line }}">{{ $leave->keyHolder?->label() }}</div>
             </div>
             <div class="space-y-3">
                 @foreach ($typeLabels as $key => $label)
@@ -56,7 +56,7 @@
         <div class="border-2 border-gray-800 bg-gray-50 text-center font-semibold py-1 tracking-wide">LEAVE FORM</div>
 
         <div class="grid grid-cols-[auto_1fr_auto_1fr] gap-x-3 gap-y-4 items-end">
-            <span class="font-medium">Applicant:</span><span class="{{ $line }}">{{ $leave->user->name }}</span>
+            <span class="font-medium">Applicant:</span><span class="{{ $line }}">{{ $leave->user->label() }}</span>
             <span class="font-medium">Date Applied:</span><span class="{{ $line }}">{{ $leave->created_at?->uiDate() }}</span>
             <span class="font-medium">Position:</span><span class="{{ $line }}">{{ $leave->user->position }}</span>
             <span class="font-medium">Date(s) of Leave:</span>

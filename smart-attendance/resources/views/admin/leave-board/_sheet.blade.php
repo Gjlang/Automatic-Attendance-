@@ -43,7 +43,7 @@
                 @foreach ($rows as $row)
                     <tr>
                         <td class="n">{{ ++$n }}</td>
-                        <td class="name"><b>{{ $row['user']->name }}</b>Join Date : {{ $row['join_date']?->format('d.m.y') }}</td>
+                        <td class="name"><b>{{ $row['user']->label() }}</b>Join Date : {{ $row['join_date']?->format('d.m.y') }}</td>
                         @for ($m = 1; $m <= 12; $m++)
                             <td class="m">@foreach ($row['cells'][$m] as $line)<div>{{ $line }}</div>@endforeach</td>
                         @endfor

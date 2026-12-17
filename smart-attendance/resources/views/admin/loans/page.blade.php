@@ -62,7 +62,7 @@
                              data-search="{{ Str::lower($req->user->name.' '.$req->loans->map(fn ($l) => $l->asset->code.' '.$l->asset->name)->join(' ')) }}">
                             <div class="flex flex-wrap items-center justify-between gap-2 text-sm">
                                 <div>
-                                    <a href="{{ route('admin.loan-requests.show', $req) }}" class="font-semibold text-brand-700 hover:underline">#{{ $req->id }} · {{ $req->user->name }}</a>
+                                    <a href="{{ route('admin.loan-requests.show', $req) }}" class="font-semibold text-brand-700 hover:underline">#{{ $req->id }} · {{ $req->user->label() }}</a>
                                     <span class="text-gray-600">asked {{ $req->created_at->diffForHumans() }}</span>
                                 </div>
                                 @if ($first)

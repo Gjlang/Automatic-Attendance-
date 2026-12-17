@@ -11,7 +11,7 @@
                     data-search="{{ Str::lower($loan->asset->code.' '.$loan->asset->name.' '.$loan->user->name) }}">
                     {{-- One wrapper per cell: on phones the cell is a flex row (label | value). --}}
                     <td data-label="Asset"><span><span class="font-medium">{{ $loan->asset->code }}</span> · {{ $loan->asset->name }}</span></td>
-                    <td data-label="Borrower">{{ $loan->user->name }}</td>
+                    <td data-label="Borrower">{{ $loan->user->label() }}</td>
                     <td data-label="Dates" class="whitespace-nowrap">{{ $loan->date_out->format('d M') }} – {{ $loan->expected_return->uiDate() }}</td>
                     <td data-label="Returned" class="whitespace-nowrap"><span>
                         {{ $loan->returned_on?->uiDate() ?? '—' }}

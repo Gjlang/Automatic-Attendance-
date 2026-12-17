@@ -173,7 +173,9 @@ class AttendanceMonthPrintTest extends TestCase
 
         preg_match('/<thead>(.*?)<\/thead>/s', $html, $head);
         $this->assertSame(31, preg_match_all('/<th class="d[^"]*">\d+<br>/', $head[1]));
-        $this->assertSame(1, preg_match('/<th class="who">Employee<\/th>\s*<th class="who">ID<\/th>\s*<th class="who">Department<\/th>/', $head[1]));
+        $this->assertSame(1, preg_match('/<th class="who">Employee ID - Name<\/th>\s*<th class="who">Department<\/th>/', $head[1]));
+        $this->assertStringContainsString('<td class="who">'.e($aisha->employee_id).' - Aisha</td>', $html); // easier to read when printed
+        $this->assertSame('Aisha', User::labelOf(null, 'Aisha'));                                      // no ID: just the name
         $this->assertSame(1, preg_match('/Present<\/th>\s*<th class="sum">Late<\/th>\s*<th class="sum">Absent<\/th>\s*<th class="sum">Leave<\/th>/', $head[1]));
 
         $this->assertMatchesRegularExpression('/<span>08:55<\/span><span>18:00<\/span>/', $html);

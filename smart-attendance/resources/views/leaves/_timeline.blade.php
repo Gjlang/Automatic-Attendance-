@@ -4,7 +4,7 @@
     $waiting = fn (string $step) => $approvalStep === $step
         ? 'Waiting'.($approvalWaiting ? ': email sent to '.implode(', ', $approvalWaiting) : '')
         : null;
-    $steps = [['Submitted', $leave->user->name.', '.$at($leave->created_at), 'done']];
+    $steps = [['Submitted', $leave->user->label().', '.$at($leave->created_at), 'done']];
     $steps[] = ['HOD', match (true) {
         $leave->hod_decided_at !== null => ucfirst($leave->hod_decision).' by '.$leave->hod_name.', '.$at($leave->hod_decided_at),
         $approvalStep === 'management' => 'Skipped (no HOD other than the applicant)',

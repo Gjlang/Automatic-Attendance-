@@ -53,14 +53,13 @@
 
         <table class="grid">
             <colgroup>
-                <col style="width: 24mm"><col style="width: 13mm"><col style="width: 16mm">
+                <col style="width: 36mm"><col style="width: 16mm">
                 @foreach ($dates as $d)<col>@endforeach
                 <col style="width: 9mm"><col style="width: 7mm"><col style="width: 8.5mm"><col style="width: 8mm">
             </colgroup>
             <thead>
                 <tr>
-                    <th class="who">Employee</th>
-                    <th class="who">ID</th>
+                    <th class="who">Employee ID - Name</th>
                     <th class="who">Department</th>
                     @foreach ($dates as $d)
                         <th @class(['d', 'shade' => $d->isWeekend()])>{{ $d->format('j') }}<br>{{ substr($d->format('D'), 0, 2) }}</th>
@@ -74,8 +73,7 @@
             <tbody>
                 @forelse ($employees as $e)
                     <tr>
-                        <td class="who">{{ $e['name'] }}</td>
-                        <td class="who">{{ $e['employee_id'] }}</td>
+                        <td class="who">{{ \App\Models\User::labelOf($e['employee_id'], $e['name']) }}</td>
                         <td class="who">{{ $e['department'] }}</td>
                         @foreach ($dates as $d)
                             @php($c = $e['cells'][$d->toDateString()] ?? null)
@@ -93,7 +91,7 @@
                         <td class="sum">{{ $e['summary']['leave'] }}</td>
                     </tr>
                 @empty
-                    <tr><td colspan="{{ count($dates) + 7 }}" class="who">No employees match these filters.</td></tr>
+                    <tr><td colspan="{{ count($dates) + 6 }}" class="who">No employees match these filters.</td></tr>
                 @endforelse
             </tbody>
         </table>

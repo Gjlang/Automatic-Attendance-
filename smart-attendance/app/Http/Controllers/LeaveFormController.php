@@ -23,7 +23,8 @@ class LeaveFormController extends Controller
 
         $leave->loadMissing('user');
         // ?download=1 saves the file; otherwise it opens in the browser to print. The name is ASCII-safe for the header.
-        $name = 'Leave form - '.$leave->user->name.' - '.$leave->start_date->format('d M Y').'.pdf';
+        // "/", "\" and "%" are not allowed in a download name (an employee ID like "BM/001" would break it).
+        $name = str_replace(['/', '\\', '%'], '-', 'Leave form - '.$leave->user->label().' - '.$leave->start_date->format('d M Y').'.pdf');
         $disposition = \Symfony\Component\HttpFoundation\HeaderUtils::makeDisposition(
             $request->boolean('download') ? 'attachment' : 'inline', $name, \Illuminate\Support\Str::ascii($name) ?: 'leave-form.pdf');
 

@@ -34,7 +34,7 @@
         <td width="50%">
             @foreach (config('attendance.leave.companies') as $c)<div>{!! $tick($leave->company === $c) !!}{{ $c }}</div>@endforeach
             <div style="margin-top:6px">{!! $tick($leave->key_holder_id !== null) !!}Key Holder</div>
-            <div class="line">{{ $leave->keyHolder?->name }}</div>
+            <div class="line">{{ $leave->keyHolder?->label() }}</div>
         </td>
         <td width="50%">
             @foreach ($typeLabels as $key => $label)
@@ -48,7 +48,7 @@
 <div class="bar">LEAVE FORM</div>
 
 <table>
-    <tr><td width="18%"><b>Applicant:</b></td><td width="32%" class="line">{{ $leave->user->name }}</td>
+    <tr><td width="18%"><b>Applicant:</b></td><td width="32%" class="line">{{ $leave->user->label() }}</td>
         <td width="18%"><b>Date Applied:</b></td><td width="32%" class="line">{{ $leave->created_at?->uiDate() }}</td></tr>
     <tr><td><b>Position:</b></td><td class="line">{{ $leave->user->position }}</td>
         <td><b>Date(s) of Leave:</b></td><td class="line">{{ $leave->start_date->uiDate() }}@if (! $leave->start_date->isSameDay($leave->end_date)) - {{ $leave->end_date->uiDate() }}@endif</td></tr>

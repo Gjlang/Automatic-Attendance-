@@ -129,4 +129,18 @@ class LeaveFormPdfTest extends TestCase
         $other = User::factory()->create()->assignRole('Employee');
         $this->actingAs($other)->get(route('leaves.form.pdf', $leave))->assertForbidden();
     }
+
+    public function test_printed_pages_show_employee_id_dash_name(): void
+    {
+        $hr = User::factory()->create()->assignRole('HR Admin');
+        $emp = User::factory()->create(['name' => 'Aisha', 'employee_id' => 'BM/001'])->assignRole('Employee');
+        $leave = $this->leave($emp, []);
+        $leave->update(['status' => 'approved']);
+
+        $this->actingAs($hr)->get(route('leaves.form', $leave))->assertOk()
+            ->assertSee('<title>Leave form · BM/001 - Aisha', false)->assertSee('BM/001 - Aisha, '); // applicant line + timeline
+        $this->actingAs($hr)->get(route('leaves.form.pdf', [$leave, 'download' => 1]))->assertOk()
+            ->assertHeader('Content-Disposition', 'attachment; filename="Leave form - BM-001 - Aisha - 14 Dec 2026.pdf"');
+        $this->actingAs($hr)->get(route('admin.leave-board.year', ['year' => 2026, 'print' => 1]))->assertOk()->assertSee('<b>BM/001 - Aisha</b>', false);
+    }
 }
