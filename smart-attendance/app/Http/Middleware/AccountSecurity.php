@@ -10,7 +10,7 @@ use Symfony\Component\HttpFoundation\Response;
 
 /**
  * For signed-in users, in this order:
- *  0. sign-ins without "Remember me" (shared phones): signed out attendance.security.session_max_hours after signing in;
+ *  0. sign-ins without "Remember me" (shared phones; HR Admin / Super Admin always): signed out attendance.security.session_max_hours after signing in;
  *  1. admin roles without "Remember me": session ends after attendance.security.admin_idle_minutes without activity
  *     (employees keep their long session so the evening scan needs no login);
  *  2. accounts flagged must_change_password (seeded / demo accounts) must pick a new password first.
@@ -30,8 +30,9 @@ class AccountSecurity
         if (Auth::guard('web')->viaRemember()) {
             $session->put('remembered', true); // signed back in by the remember-me cookie
         }
-        // "Remember me" devices stay signed in: no sign-in limit and no idle logout (until Logout or a password change).
-        $remembered = (bool) $session->get('remembered');
+        // "Remember me" devices of employees stay signed in: no sign-in limit and no idle logout (until the 30-day
+        // cookie expires, Logout or a password change). HR Admin / Super Admin always keep the limits.
+        $remembered = $session->get('remembered') && $user->canStaySignedIn();
         $since = (int) $session->get('signed_in_at', 0);
         if (! $remembered && $since === 0) {
             $session->put('signed_in_at', now()->getTimestamp());

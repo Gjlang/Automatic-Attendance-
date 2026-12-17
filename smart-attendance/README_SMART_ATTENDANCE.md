@@ -436,16 +436,21 @@ goes to whoever is in the Reports recipient list.
   log keeps employee, type, dates, status and the reason. HR Admin keeps "Cancel leave" (record kept as Cancelled).
 - **Admin > Leave tabs:** the Whole year tab is gone; the Leave roster page has Print and Excel. HODs with the
   Management role still see their read-only "Leave summary (whole year)".
-- **Remember me** on the login page, ticked by default: that device stays signed in (no 12-hour limit, no idle
-  logout) until Logout or a password change. Untick it on a shared phone: the 12-hour limit and the admin idle
-  logout then apply as before. The merge uses FPDI 2.6.12 / FPDF 1.9.0
+- **Remember me** on the login page, ticked by default, **for employees only, up to 30 days**: that device stays
+  signed in (no 12-hour limit) until the 30-day cookie expires, Logout or a password change. Untick it on a shared
+  phone. HR Admin and Super Admin never stay signed in: their 12-hour sign-in and idle logout always apply.
+- **Leave PDF:** the merge uses FPDI 2.6.12 / FPDF 1.9.0
   shipped in `resources/lib` (vendor/ untouched). The free FPDI cannot read some PDFs (compressed cross-reference,
   encrypted): those get a page with the file name saying to print it from the app.
 - **Unpaid leave (UL) = no check-in OR no check-out**, decided as soon as the working hours end (the schedule's end
   time, today too; no schedule: from the next day). A check-in with no check-out after the end time shows UL on the
   dashboard, My attendance, the Excel (red UL), Reports, the leave roster and the weekly email. HR excuses a day with a
-  correction (add the check-out) or an authorised absence. Nothing stored is rewritten; Payroll still shows
-  "missing check-out" days in their own column.
+  correction (add the check-out) or an authorised absence. Nothing stored is rewritten.
+- **Payroll: column "UL (no check-in / check-out)"** (export column `ul_days`, added at the end) with the same rule,
+  for HR to review before locking. Locked pay periods keep their saved figures; periods locked before R20 show it empty.
+- **Leave #6 fix (Annie could not delete):** the R19 "Delete leave" button only cancelled the leave (it stayed in Leave
+  records as Cancelled) and the page then hid the result message. Now Delete removes it for good and shows
+  "Leave deleted..." on Leave records.
 
 ## On-site GPS test (do this before go-live)
 

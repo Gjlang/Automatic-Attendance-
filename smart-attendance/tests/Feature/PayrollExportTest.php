@@ -40,7 +40,7 @@ class PayrollExportTest extends TestCase
         Carbon::setTestNow('2026-12-20 12:00:00');
         $this->hr = User::factory()->create(['name' => 'Zed HR', 'employee_id' => 'T-900'])->assignRole('HR Admin');
         $this->worker = User::factory()->create([
-            'name' => 'Amy Worker', 'employee_id' => 'T-100', 'department_id' => Department::create(['name' => 'Ops'])->id,
+            'name' => 'Amy Worker', 'employee_id' => 'T-100', 'created_at' => '2026-01-05', 'department_id' => Department::create(['name' => 'Ops'])->id,
         ])->assignRole('Employee');
     }
 
@@ -62,6 +62,11 @@ class PayrollExportTest extends TestCase
                 'server_time' => "$date $checkIn:00", 'status' => $status === 'late' ? 'present_late' : 'present_on_time',
             ]);
             $day->update(['check_in_record_id' => $record->id]);
+        }
+        if ($checkIn && $minutes !== null) { // worked minutes: the day has its check-out too
+            $out = AttendanceRecord::create(['user_id' => $user->id, 'attendance_day_id' => $day->id, 'type' => 'out',
+                'server_time' => Carbon::parse("$date $checkIn:00")->addMinutes($minutes), 'status' => 'checked_out']);
+            $day->update(['check_out_record_id' => $out->id]);
         }
 
         return $day;
@@ -125,12 +130,38 @@ class PayrollExportTest extends TestCase
             'approved_leave_days' => 2, 'leave_days_by_type' => 'annual:1;sick:1', 'authorised_absence_days' => 1,
             'holiday_days' => 1, 'pending_review_days' => 1, 'missing_checkout_days' => 1,
             'work_minutes' => 1140, 'work_hours' => '19.00', 'overtime_minutes' => 180, 'overtime_hours' => '3.00',
-            'overtime_multiplier' => '1.5',
+            'overtime_multiplier' => '1.5', 'ul_days' => 2, // UL: 3 Dec no check-in + 10 Dec no check-out
         ], $amy);
 
         // Employees without attendance are listed with zeros; inactive ones without attendance are not.
         $this->assertSame(0, $this->rowFor($rows, 'T-900')['days_worked']);
         $this->assertNull($this->rowFor($rows, 'T-OLD'));
+    }
+
+    public function test_ul_column_counts_no_check_out_after_hours_and_locked_periods_never_change(): void
+    {
+        $this->fullMonth();
+        [$start, $end] = app(PayrollService::class)->period();
+        Carbon::setTestNow('2026-12-21 17:00:00');
+        $this->day($this->worker, '2026-12-21', 'present', null, '08:50'); // today, no check-out yet
+        $ul = fn () => $this->rowFor(app(PayrollService::class)->rows($start, $end), 'T-100')['ul_days'];
+        $this->assertSame(2, $ul());               // before 18:00 it is not UL yet
+        Carbon::setTestNow('2026-12-21 18:00:00');
+        $this->assertSame(3, $ul());               // working hours over, still no check-out: UL
+
+        $this->actingAs($this->hr)->get(route('admin.payroll.index'))->assertSee('UL (no check-in / check-out)')
+            ->assertSee('data-testid="ul-days" >3<', false);
+
+        // Locked: the saved figures stay, whatever happens afterwards.
+        app(PayrollService::class)->lock($start, $end, $this->hr);
+        $this->day($this->worker, '2026-12-14', 'absent');
+        $this->assertSame(3, $ul());
+
+        // A period locked before R20 has no ul_days: it stays empty (never recomputed).
+        \App\Models\PayPeriodLock::query()->update(['snapshot' => collect(app(PayrollService::class)->compute($start, $end))
+            ->map(fn ($r) => \Illuminate\Support\Arr::except($r, 'ul_days'))->all()]);
+        $this->assertNull($this->rowFor(app(PayrollService::class)->rows($start, $end), 'T-100')['ul_days'] ?? null);
+        $this->assertSame('', $this->csv()[0]['ul_days']);
     }
 
     public function test_overtime_threshold_is_a_setting(): void
@@ -182,7 +213,7 @@ class PayrollExportTest extends TestCase
         $response = $this->actingAs($this->hr)->get(route('admin.payroll.export', ['format' => 'xlsx']))
             ->assertOk()->assertDownload('payroll-2026-12-01_2026-12-31.xlsx');
         $sheet = IOFactory::load($response->baseResponse->getFile()->getPathname())->getActiveSheet();
-        $this->assertSame(PayrollService::COLUMNS, $sheet->rangeToArray('A1:V1')[0]);
+        $this->assertSame(PayrollService::COLUMNS, $sheet->rangeToArray('A1:W1')[0]);
         $this->assertSame('00123', $sheet->getCell('C2')->getValue()); // Amy sorts first; zeros kept
         $this->assertSame(1140, $sheet->getCell('P2')->getValue());     // work_minutes stays a number
         $this->actingAs($this->hr)->get(route('admin.payroll.index', ['period' => '2026-11-15']))

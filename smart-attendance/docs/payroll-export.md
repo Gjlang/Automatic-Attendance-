@@ -50,6 +50,7 @@ the next month: start day 26 gives 26 Nov - 25 Dec. The screen lists the current
 | 20 | `overtime_multiplier` | Multiplier from Settings (default 1.5), passed on as-is; not applied |
 | 21 | `locked` | `yes` if the figures come from a lock, else `no` |
 | 22 | `locked_at` | When the period was locked (empty if not locked) |
+| 23 | `ul_days` | Unpaid leave (UL) days: working days with no check-in, or a check-in but no check-out once the schedule's end time has passed (R20). Overlaps `absent_days` and `missing_checkout_days`; HR reviews it before locking. Empty for periods locked before R20 |
 
 Day statuses come from `attendance_days` as written by check-in / check-out and `attendance:close-day`, the same data
 the dashboard and Reports use. Days not yet closed (close-day has not run, or the shift is not over) are not counted.

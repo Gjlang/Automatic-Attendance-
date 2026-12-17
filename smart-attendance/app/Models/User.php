@@ -157,6 +157,14 @@ class User extends Authenticatable
             ?? WorkSchedule::where('is_default', true)->first();
     }
 
+    /** Remember me: employees only, for this many days. HR Admin and Super Admin keep the 12-hour sign-in. */
+    public const REMEMBER_DAYS = 30;
+
+    public function canStaySignedIn(): bool
+    {
+        return $this->hasRole('Employee') && ! $this->hasAnyRole(['Super Admin', 'HR Admin']);
+    }
+
     public function hasAdminRole(): bool
     {
         return $this->hasAnyRole(config('attendance.security.admin_roles'));

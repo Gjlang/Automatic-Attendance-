@@ -7,6 +7,7 @@ use App\Models\Leave;
 use App\Models\PayPeriodLock;
 use App\Models\Setting;
 use App\Models\User;
+use App\Support\UnpaidLeave;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -27,6 +28,7 @@ class PayrollService
         'pending_review_days', 'missing_checkout_days',
         'work_minutes', 'work_hours', 'overtime_minutes', 'overtime_hours', 'overtime_multiplier',
         'locked', 'locked_at',
+        'ul_days',
     ];
 
     public function __construct(private ReportService $reports) {}
@@ -62,7 +64,7 @@ class PayrollService
             ->whereNull('unlocked_at')->with('locker')->latest('id')->first();
     }
 
-    /** Export rows: the lock-time snapshot when the period is locked, live figures otherwise. */
+    /** Export rows: the lock-time snapshot when the period is locked (never recomputed; columns added later stay empty), live figures otherwise. */
     public function rows(Carbon $start, Carbon $end): array
     {
         $lock = $this->activeLock($start, $end);
@@ -119,6 +121,8 @@ class PayrollService
                 'overtime_minutes' => $overtime,
                 'overtime_hours' => $this->hours($overtime),
                 'overtime_multiplier' => $multiplier,
+                // R20: unpaid leave = no check-in OR a check-in without check-out once the working hours ended.
+                'ul_days' => $g->filter(fn ($d) => UnpaidLeave::status($d) === 'absent')->count(),
             ];
         })->values()->all();
     }

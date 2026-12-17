@@ -24,11 +24,11 @@
             <x-input-error :messages="$errors->get('password')" class="mt-2" />
         </div>
 
-        {{-- Ticked by default: the device stays signed in. On a shared phone untick it: the sign-in then lasts
-             attendance.security.session_max_hours (admins also time out when idle). --}}
+        {{-- Ticked by default: an employee's device stays signed in for 30 days. HR Admin / Super Admin, and anyone who
+             unticks it, sign in for attendance.security.session_max_hours (admins also time out when idle). --}}
         <label class="flex items-center gap-2 mt-4 text-sm text-gray-600">
             <input type="checkbox" name="remember" value="1" class="rounded" @checked(old('remember', ! session()->hasOldInput()))>
-            Remember me (stay signed in on this device; untick on a shared phone)
+            Remember me for 30 days (employees; untick on a shared phone)
         </label>
 
         <div class="flex items-center justify-end mt-4">

@@ -42,8 +42,12 @@ class LoginRequest extends FormRequest
     {
         $this->ensureIsNotRateLimited();
 
-        // "Remember me" (ticked by default): this device stays signed in; untick it on a shared phone.
-        if (! Auth::attempt($this->only('email', 'password'), $this->boolean('remember'))) {
+        // "Remember me" (ticked by default): employees stay signed in on this device for up to 30 days (the cookie
+        // expires then). HR Admin / Super Admin never get the cookie: their 12-hour sign-in and idle logout stay.
+        $remember = $this->boolean('remember')
+            && (bool) \App\Models\User::where('email', (string) $this->input('email'))->first()?->canStaySignedIn();
+        Auth::guard('web')->setRememberDuration(\App\Models\User::REMEMBER_DAYS * 24 * 60);
+        if (! Auth::attempt($this->only('email', 'password'), $remember)) {
             RateLimiter::hit($this->throttleKey());
             RateLimiter::hit($this->lockoutKey(), config('attendance.security.lockout_minutes') * 60);
 

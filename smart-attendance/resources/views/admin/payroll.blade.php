@@ -56,7 +56,7 @@
                 <table class="min-w-full text-xs">
                     <thead class="bg-gray-50 text-left">
                         <tr>
-                            @foreach (['Employee ID', 'Name', 'Department', 'Worked', 'Late', 'Late min', 'Absent', 'Leave', 'Leave by type', 'Auth. absence', 'Holiday', 'Pending review', 'Missing check-out', 'Hours', 'Overtime h'] as $h)
+                            @foreach (['Employee ID', 'Name', 'Department', 'Worked', 'Late', 'Late min', 'Absent', 'Leave', 'Leave by type', 'Auth. absence', 'Holiday', 'Pending review', 'Missing check-out', 'UL (no check-in / check-out)', 'Hours', 'Overtime h'] as $h)
                                 <th class="px-3 py-2 font-medium">{{ $h }}</th>
                             @endforeach
                         </tr>
@@ -67,12 +67,13 @@
                                 <td class="px-3 py-2">{{ $r['employee_id'] }}</td>
                                 <td class="px-3 py-2">{{ $r['name'] }}</td>
                                 <td class="px-3 py-2">{{ $r['department'] }}</td>
-                                @foreach (['days_worked', 'late_count', 'late_minutes', 'absent_days', 'approved_leave_days', 'leave_days_by_type', 'authorised_absence_days', 'holiday_days', 'pending_review_days', 'missing_checkout_days', 'work_hours', 'overtime_hours'] as $c)
-                                    <td class="px-3 py-2 {{ $c === 'pending_review_days' && $r[$c] ? 'text-amber-700 font-medium' : '' }}">{{ $r[$c] }}</td>
+                                @foreach (['days_worked', 'late_count', 'late_minutes', 'absent_days', 'approved_leave_days', 'leave_days_by_type', 'authorised_absence_days', 'holiday_days', 'pending_review_days', 'missing_checkout_days', 'ul_days', 'work_hours', 'overtime_hours'] as $c)
+                                    {{-- ul_days is empty in periods locked before R20 (their saved figures never change). --}}
+                                    <td class="px-3 py-2 {{ in_array($c, ['pending_review_days', 'ul_days'], true) && ($r[$c] ?? 0) ? 'text-amber-700 font-medium' : '' }}" @if ($c === 'ul_days') data-testid="ul-days" @endif>{{ $r[$c] ?? '' }}</td>
                                 @endforeach
                             </tr>
                         @empty
-                            <tr><td colspan="15" class="p-6 text-center text-gray-500">No employees.</td></tr>
+                            <tr><td colspan="16" class="p-6 text-center text-gray-500">No employees.</td></tr>
                         @endforelse
                     </tbody>
                 </table>

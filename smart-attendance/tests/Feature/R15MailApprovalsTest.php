@@ -480,6 +480,53 @@ class R15MailApprovalsTest extends TestCase
             ->assertSee('data-testid="roster-print"', false)->assertSee('data-testid="roster-excel"', false);
     }
 
+    /**
+     * Server case leave #6 (R19): Annie (Super Admin, also a Management address) approved Gilang's leave in the app,
+     * then pressed "Delete leave". In R19 that button only cancelled it, and the page hid the result, so the leave
+     * stayed in Leave records. Now it is deleted for good, with a visible message, files, links and balance cleaned up.
+     */
+    public function test_annie_deletes_the_leave_she_approved_from_its_form(): void
+    {
+        Mail::fake();
+        $gilang = $this->employee('Gilang');
+        $service = app(\App\Services\LeaveService::class);
+        $before = $service->balance($gilang, 2026)['balance'];
+        $leave = $this->ask($gilang);
+        Storage::disk('local')->put("leave-proofs/{$leave->id}/mc.png", 'png');
+        $leave->update(['attachments' => [['path' => "leave-proofs/{$leave->id}/mc.png", 'name' => 'mc.png', 'mime' => 'image/png', 'size' => 3]]]);
+
+        $this->post($this->link('chang@bluedale.com.my'), ['decision' => 'approve', 'sign' => self::SIGNATURE]);
+        $this->actingAs($this->super)->post(route('admin.leaves.transition', [$leave, 'approve']), ['signature' => self::SIGNATURE])->assertSessionHasNoErrors();
+        $leave->refresh();
+        $this->assertSame('approved', $leave->status);
+        $this->assertSame($before - 5, $service->balance($gilang, 2026)['balance']);
+        $files = ["leave-proofs/{$leave->id}/mc.png", $leave->applicant_signature, $leave->hod_signature, $leave->mgmt_signature];
+        Storage::disk('local')->assertExists($files);
+
+        $this->actingAs($this->super)->get(route('leaves.form', $leave))->assertSee('data-testid="delete-leave"', false);
+        $this->actingAs($this->super)->from(route('leaves.form', $leave))->followingRedirects()
+            ->post(route('admin.leaves.destroy', $leave), ['reason' => 'Delete'])
+            ->assertOk()->assertSee('Leave deleted. It is gone from Leave records and the leave roster.');
+
+        $this->assertNull(Leave::find($leave->id));
+        $this->actingAs($this->super)->get(route('leaves.form', $leave->id))->assertNotFound();
+        $this->actingAs($this->super)->get(route('admin.leaves.index'))->assertDontSee('Family trip'); // the leave's reason line is gone from the list
+        $this->assertStringNotContainsString('- AL', json_encode(app(\App\Services\LeaveBoardService::class)->yearSheet(2026)));
+        $this->assertSame($before, $service->balance($gilang, 2026)['balance']);
+        Storage::disk('local')->assertMissing($files);
+        $this->assertSame(['Delete', 'Gilang', 'approved'], [
+            ($log = AuditLog::where('action', 'leave.deleted')->sole())->reason, $log->old_values['employee'], $log->old_values['status']]);
+
+        // A leave still waiting for HOD: its open email links stop working when it is deleted.
+        $waiting = $this->ask($gilang);
+        $url = $this->link('chang@bluedale.com.my');
+        $this->assertGreaterThan(0, LeaveApprovalToken::where(['leave_id' => $waiting->id, 'state' => 'open'])->count());
+        $this->actingAs($this->super)->post(route('admin.leaves.destroy', $waiting), ['reason' => 'Duplicate'])->assertSessionHasNoErrors();
+        $this->assertSame(0, LeaveApprovalToken::where('leave_id', $waiting->id)->count());
+        auth()->logout();
+        $this->get($url)->assertDontSee('data-leave-sign', false);
+    }
+
 }
 
 /** Test mail transport: records each message's recipients and refuses reject@example.com like a real SMTP server. */
