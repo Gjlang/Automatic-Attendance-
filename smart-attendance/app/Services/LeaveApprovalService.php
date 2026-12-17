@@ -286,7 +286,7 @@ class LeaveApprovalService
             'Working days' => (string) ($leave->days ?? $this->leaves->workingDays($leave->user, $leave->start_date, $leave->end_date)),
             'Reason' => $leave->note ?: '-',
             'Annual leave balance' => $b['eligible'] ? "{$b['balance']} of {$b['entitlement']} day(s) left in {$b['year']}" : 'No annual leave entitlement',
-            'Document attached' => $files ? "Yes ({$files} file(s), HR can open them in the app)"
+            'Document attached' => $files ? "Yes ({$files} file(s), in the attached PDF after the letter)"
                 : (in_array($leave->type, Leave::PROOF_TYPES, true) ? 'No, not yet' : 'Not needed'),
         ];
     }

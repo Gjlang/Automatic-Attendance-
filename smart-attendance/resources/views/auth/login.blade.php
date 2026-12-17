@@ -24,7 +24,12 @@
             <x-input-error :messages="$errors->get('password')" class="mt-2" />
         </div>
 
-        {{-- No "Remember me": phones can be shared, so a sign-in lasts at most attendance.security.session_max_hours. --}}
+        {{-- Ticked by default: the device stays signed in. On a shared phone untick it: the sign-in then lasts
+             attendance.security.session_max_hours (admins also time out when idle). --}}
+        <label class="flex items-center gap-2 mt-4 text-sm text-gray-600">
+            <input type="checkbox" name="remember" value="1" class="rounded" @checked(old('remember', ! session()->hasOldInput()))>
+            Remember me (stay signed in on this device; untick on a shared phone)
+        </label>
 
         <div class="flex items-center justify-end mt-4">
             @if (Route::has('password.request'))

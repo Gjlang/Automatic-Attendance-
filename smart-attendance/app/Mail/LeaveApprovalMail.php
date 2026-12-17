@@ -6,10 +6,12 @@ use App\Mail\Concerns\TracksDelivery;
 use App\Models\Leave;
 use App\Services\LeaveApprovalService;
 use App\Services\LeaveService;
+use App\Support\LeaveFormPdf;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldBeEncrypted;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Mail\Mailable;
+use Illuminate\Mail\Mailables\Attachment;
 use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
 use Illuminate\Support\Facades\Storage;
@@ -49,5 +51,14 @@ class LeaveApprovalMail extends Mailable implements ShouldQueue, ShouldBeEncrypt
             'hods' => $this->info ? app(LeaveApprovalService::class)->approvers($leave, 'hod') : [],
             'days' => LeaveApprovalService::LINK_DAYS,
         ]);
+    }
+
+    /** The leave form as PDF: the letter, then the employee's attachments (MC, photos), so approvers can check them. */
+    public function attachments(): array
+    {
+        $leave = Leave::find($this->leaveId);
+
+        return $leave ? [Attachment::fromData(fn () => LeaveFormPdf::make($leave), 'leave-form-'.$leave->start_date->format('Y-m-d').'.pdf')
+            ->withMime('application/pdf')] : [];
     }
 }

@@ -407,6 +407,36 @@ class R15MailApprovalsTest extends TestCase
         $this->get($this->link('annie@bluedale.com.my', 'management'))->assertSee('Already decided: approved by Lyndon');
     }
 
+    public function test_every_approval_email_carries_the_form_pdf_with_the_attachments(): void
+    {
+        Mail::fake();
+        $leave = $this->ask($this->employee('Bala'));
+        $png = (function () {
+            $im = imagecreatetruecolor(300, 400);
+            ob_start();
+            imagepng($im);
+
+            return (string) ob_get_clean();
+        })();
+        Storage::disk('local')->put("leave-proofs/{$leave->id}/mc.png", $png);
+        $leave->update(['attachments' => [['path' => "leave-proofs/{$leave->id}/mc.png", 'name' => 'mc.png', 'mime' => 'image/png', 'size' => strlen($png)]]]);
+        $pdfOf = function (LeaveApprovalMail $m): string {
+            $this->assertCount(1, $m->attachments());
+
+            return (string) $m->attachments()[0]->attachWith(fn () => null, fn ($data) => $data());
+        };
+        $pages = fn (string $pdf) => preg_match_all('#/Type\s*/Page(?![s\w])#', $pdf);
+
+        $hod = Mail::queued(LeaveApprovalMail::class, fn ($m) => ! $m->info)->first();
+        $info = Mail::queued(LeaveApprovalMail::class, fn ($m) => $m->info)->first();
+        $this->assertSame(2, $pages($pdfOf($hod)));  // the letter + the MC photo
+        $this->assertSame(2, $pages($pdfOf($info))); // the information copy too
+        $this->assertStringContainsString('in the attached PDF after the letter', $hod->render());
+
+        $this->post($this->link('chang@bluedale.com.my'), ['decision' => 'approve', 'sign' => self::SIGNATURE, 'comment' => 'OK']);
+        $this->assertSame(2, $pages($pdfOf(Mail::queued(LeaveApprovalMail::class, fn ($m) => $m->step === 'management')->first())));
+    }
+
     public function test_super_admin_deletes_leave_and_it_leaves_the_roster(): void
     {
         Mail::fake();

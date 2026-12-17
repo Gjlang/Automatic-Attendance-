@@ -426,7 +426,11 @@ goes to whoever is in the Reports recipient list.
 - **Leave board is called Leave roster** on screen (menu, tab, title, weekly email button). URLs are unchanged.
 - **Print with attachments.** A leave with proof files shows "Print with attachments (n)" on the leave form: one PDF
   with the letter on page 1, then each attachment on its own page (photo fitted to the page; a PDF with its own
-  pages, captioned). The approval email to the employee carries the same PDF. The merge uses FPDI 2.6.12 / FPDF 1.9.0
+  pages, captioned). The same PDF goes with every HOD / MANAGEMENT APPROVAL email (and the information copy), so
+  approvers see the MC before they sign, and with the approval email to the employee.
+- **Remember me** on the login page, ticked by default: that device stays signed in (no 12-hour limit, no idle
+  logout) until Logout or a password change. Untick it on a shared phone: the 12-hour limit and the admin idle
+  logout then apply as before. The merge uses FPDI 2.6.12 / FPDF 1.9.0
   shipped in `resources/lib` (vendor/ untouched). The free FPDI cannot read some PDFs (compressed cross-reference,
   encrypted): those get a page with the file name saying to print it from the app.
 

@@ -173,4 +173,28 @@ class ReviewFixesTest extends TestCase
         $this->get('/my-attendance')->assertRedirect(route('login'));
         $this->assertGuest();
     }
+
+    public function test_remember_me_keeps_the_device_signed_in_and_unticked_keeps_the_limits(): void
+    {
+        config(['attendance.security.session_max_hours' => 12, 'attendance.security.admin_idle_minutes' => 30]);
+        $this->get('/login')->assertSee('name="remember"', false)->assertSee('checked', false); // ticked by default
+        $admin = User::factory()->create(['password' => bcrypt('Secret-pass-123')])->assignRole('HR Admin');
+
+        // Ticked: no 12-hour limit and no idle logout, and the remember-me cookie is set.
+        $this->post('/login', ['email' => $admin->email, 'password' => 'Secret-pass-123', 'remember' => '1'])
+            ->assertRedirect()->assertCookie(\Illuminate\Support\Facades\Auth::guard('web')->getRecallerName());
+        Carbon::setTestNow(now()->addDays(3));
+        $this->get('/my-attendance')->assertOk();
+        $this->assertAuthenticatedAs($admin);
+
+        $this->post('/logout');
+        $this->assertGuest();
+
+        // Unticked (shared phone): the limits stay.
+        $this->post('/login', ['email' => $admin->email, 'password' => 'Secret-pass-123'])->assertRedirect();
+        $this->get('/my-attendance')->assertOk(); // the page after signing in starts the clock
+        Carbon::setTestNow(now()->addHours(13));
+        $this->get('/my-attendance')->assertRedirect(route('login'));
+        $this->assertGuest();
+    }
 }

@@ -16,6 +16,8 @@ This leave request is still waiting for your decision.
 @endforeach
 </x-mail::panel>
 
+The attached PDF is the leave form, followed by the employee's documents (MC, photos), one per page.
+
 @if ($isManagement)
 <x-mail::panel>
 **HOD approved:** {{ $leave->hod_name }}, {{ $leave->hod_decided_at?->format('D d M Y, H:i') }}<br>

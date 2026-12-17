@@ -42,7 +42,8 @@ class LoginRequest extends FormRequest
     {
         $this->ensureIsNotRateLimited();
 
-        if (! Auth::attempt($this->only('email', 'password'))) { // no remember-me cookie (shared phones)
+        // "Remember me" (ticked by default): this device stays signed in; untick it on a shared phone.
+        if (! Auth::attempt($this->only('email', 'password'), $this->boolean('remember'))) {
             RateLimiter::hit($this->throttleKey());
             RateLimiter::hit($this->lockoutKey(), config('attendance.security.lockout_minutes') * 60);
 
