@@ -350,7 +350,7 @@ app (Review & sign) at any time; the leave form shows a status timeline and a **
 required). Every decision, resend and settings change goes to the audit log.
 
 **Excel (both Excel buttons on the Attendance page and the 09:10 email; tabs Daily, Monthly, Leave roster).** "This table: Excel" uses the day the table shows for the Daily and Leave roster tabs; its CSV / PDF stay the plain table. Third tab **Leave roster** for the Daily tab's day: who is on
-leave (type, from, to, working days), on a public holiday, on unpaid leave (no check-in, red UL) and, for today,
+leave (type, from, to, working days), on a public holiday, on unpaid leave (no check-in or no check-out, red UL) and, for today,
 "Not yet". UL is shown only for a working day that is over, from the Leave board "Counts from" date; today shows "Not
 yet". Names sort A-Z ignoring upper / lower case and are numbered after sorting.
 
@@ -441,6 +441,11 @@ goes to whoever is in the Reports recipient list.
   logout then apply as before. The merge uses FPDI 2.6.12 / FPDF 1.9.0
   shipped in `resources/lib` (vendor/ untouched). The free FPDI cannot read some PDFs (compressed cross-reference,
   encrypted): those get a page with the file name saying to print it from the app.
+- **Unpaid leave (UL) = no check-in OR no check-out**, decided as soon as the working hours end (the schedule's end
+  time, today too; no schedule: from the next day). A check-in with no check-out after the end time shows UL on the
+  dashboard, My attendance, the Excel (red UL), Reports, the leave roster and the weekly email. HR excuses a day with a
+  correction (add the check-out) or an authorised absence. Nothing stored is rewritten; Payroll still shows
+  "missing check-out" days in their own column.
 
 ## On-site GPS test (do this before go-live)
 

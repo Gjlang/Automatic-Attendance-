@@ -41,7 +41,7 @@ class LeaveBoardService
     public function yearSheet(int $year, string $by = ''): array
     {
         $asOf = $year === (int) now()->year ? today() : Carbon::create($year, 12, 31);
-        $board = $this->board($year, $asOf); // with unpaid (no check-in) days in the month cells
+        $board = $this->board($year, $asOf); // with unpaid (no check-in / check-out) days in the month cells
         $skip = array_map('strtolower', config('attendance.exports.excel_excluded_emails', []));
         $rows = $board['rows']->reject(fn ($r) => in_array(strtolower($r['user']->email), $skip, true))->values();
 
@@ -142,7 +142,7 @@ class LeaveBoardService
         $lastCompany = Leave::whereIn('user_id', $users->pluck('id'))->whereNotNull('company')->orderBy('id')->get(['user_id', 'company'])
             ->keyBy('user_id')->map->company; // latest leave form's company (last one wins)
         $work = new WorkingDays($users, $from, $to);
-        $unpaid = $withUnpaid ? $this->unpaid($from, $asOf->copy()->subDay()->min($to)) : collect();
+        $unpaid = $withUnpaid ? $this->unpaid($from, $asOf->copy()->min($to)) : collect(); // today counts once its working hours are over
 
         $result = $users->map(function (User $u) use ($year, $from, $to, $asOf, $rules, $rows, $leaves, $lastCompany, $work, $unpaid) {
             $e = $this->entitlement($u, $year, $rows->get($u->id), false);
@@ -169,7 +169,7 @@ class LeaveBoardService
             $carried = $expires && $asOf->toDateString() > $expires ? min($e['carried'], $altByExpiry) : $e['carried'];
             $company = $u->company ?: $lastCompany->get($u->id);
             $unpaidDates = $unpaid->get($u->id, []);
-            foreach ($unpaidDates as $date) { // unpaid leave (no check-in) in the month cells too: "8 & 9 - UL"
+            foreach ($unpaidDates as $date) { // unpaid leave (no check-in / check-out) in the month cells too: "8 & 9 - UL"
                 $months[(int) substr($date, 5, 2)]['no_check_in'][] = (int) substr($date, 8, 2);
             }
 
@@ -227,7 +227,7 @@ class LeaveBoardService
     }
 
     /**
-     * Computed unpaid days (no check-in) per employee between two dates, from the dashboard rules.
+     * Computed unpaid days (no check-in / check-out) per employee between two dates, from the dashboard rules.
      *
      * @return Collection<int, list<string>> user_id => dates
      */

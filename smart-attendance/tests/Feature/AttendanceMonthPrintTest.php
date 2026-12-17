@@ -181,7 +181,7 @@ class AttendanceMonthPrintTest extends TestCase
         $this->assertMatchesRegularExpression('/<td class="d shade">\s*<span class="mark">L<\/span>/', $html);
         $this->assertMatchesRegularExpression('/<td class="d shade">\s*<span class="mark">H<\/span>/', $html);
         $this->assertSame(2, substr_count($html, '<span class="mark">H</span>'));   // both employees on Christmas (the HR viewer has no data: left out)
-        $this->assertStringContainsString('Unpaid leave days (no check-in)', $html);
+        $this->assertStringContainsString('Unpaid leave days (no check-in / check-out)', $html);
         $this->assertStringContainsString('Back to attendance', $html);
 
         $log = ExportLog::latest('id')->firstOrFail();

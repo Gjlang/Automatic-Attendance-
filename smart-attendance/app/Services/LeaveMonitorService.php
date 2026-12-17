@@ -11,7 +11,7 @@ use Illuminate\Support\Carbon;
 /**
  * Content of the Monday 09:00 "leave monitor" email: who is on approved leave this week (Mon-Fri), requests waiting
  * for HR, low or negative annual leave balances, carried-forward days about to expire, last week's unpaid days
- * (no check-in), and a link to the year board.
+ * (no check-in / check-out), and a link to the year board.
  */
 class LeaveMonitorService
 {

@@ -2,10 +2,12 @@
 
 namespace App\Services;
 
+
 use App\Models\AttendanceAttempt;
 use App\Models\AttendanceDay;
 use App\Models\Department;
 use App\Models\User;
+use App\Support\UnpaidLeave;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
@@ -137,11 +139,13 @@ class ReportService
      */
     public function tally(Collection $days): array
     {
+        $s = $days->map(fn ($d) => UnpaidLeave::status($d));
+
         return [
-            'attended' => $days->whereIn('day_status', self::ATTENDED)->count(),
-            'late' => $days->where('day_status', 'late')->count(),
-            'absent' => $days->where('day_status', 'absent')->count(),
-            'leave' => $days->whereIn('day_status', ['on_leave', 'authorized_absence'])->count(),
+            'attended' => $s->filter(fn ($v) => in_array($v, self::ATTENDED, true))->count(),
+            'late' => $s->filter(fn ($v) => $v === 'late')->count(),
+            'absent' => $s->filter(fn ($v) => $v === 'absent')->count(),
+            'leave' => $s->filter(fn ($v) => in_array($v, ['on_leave', 'authorized_absence'], true))->count(),
             'minutes' => (int) $days->sum('total_minutes'),
         ];
     }
@@ -153,18 +157,18 @@ class ReportService
 
     private function daily(array $f): array
     {
-        $t = ['Days' => 0, 'Attended' => 0, 'Late' => 0, 'Unpaid (no check-in)' => 0, 'Leave / authorised' => 0, 'Holiday' => 0, 'Pending review' => 0];
+        $t = ['Days' => 0, 'Attended' => 0, 'Late' => 0, 'Unpaid (no check-in / check-out)' => 0, 'Leave / authorised' => 0, 'Holiday' => 0, 'Pending review' => 0];
         $minutes = 0;
 
         $rows = (function () use ($f, &$t, &$minutes) {
             foreach ($this->dayGroups($f) as $days) {
                 usort($days, fn ($a, $b) => $a->user?->name <=> $b->user?->name);
                 foreach ($days as $d) {
-                    $s = $d->day_status;
+                    $s = UnpaidLeave::status($d);
                     $t['Days']++;
                     $t['Attended'] += (int) in_array($s, self::ATTENDED, true);
                     $t['Late'] += (int) ($s === 'late');
-                    $t['Unpaid (no check-in)'] += (int) ($s === 'absent');
+                    $t['Unpaid (no check-in / check-out)'] += (int) ($s === 'absent');
                     $t['Leave / authorised'] += (int) in_array($s, ['on_leave', 'authorized_absence'], true);
                     $t['Holiday'] += (int) ($s === 'holiday');
                     $t['Pending review'] += (int) ($s === 'pending_review');
@@ -196,7 +200,7 @@ class ReportService
                 foreach ($days as $d) {
                     $key = $period($d->work_date).'|'.$d->user_id;
                     $acc[$key] ??= [$period($d->work_date), $d->user?->name, $d->user?->department?->name, 0, 0, 0, 0, 0];
-                    $s = $d->day_status;
+                    $s = UnpaidLeave::status($d);
                     $acc[$key][3] += (int) in_array($s, self::ATTENDED, true);
                     $acc[$key][4] += (int) ($s === 'late');
                     $acc[$key][5] += (int) ($s === 'absent');
@@ -215,10 +219,10 @@ class ReportService
         })();
 
         return [
-            'columns' => [$label, 'Employee', 'Department', 'Attended', 'Late', 'Unpaid (no check-in)', 'Leave / authorised', 'Hours'],
+            'columns' => [$label, 'Employee', 'Department', 'Attended', 'Late', 'Unpaid (no check-in / check-out)', 'Leave / authorised', 'Hours'],
             'rows' => $rows,
             'totals' => function () use (&$sums) {
-                return ['Attended' => $sums[0], 'Late' => $sums[1], 'Unpaid (no check-in)' => $sums[2],
+                return ['Attended' => $sums[0], 'Late' => $sums[1], 'Unpaid (no check-in / check-out)' => $sums[2],
                     'Leave / authorised' => $sums[3], 'Hours' => $this->hm($sums[4])];
             },
         ];
@@ -272,19 +276,20 @@ class ReportService
 
     private function absences(array $f): array
     {
-        $t = ['Unpaid (no check-in)' => 0, 'Authorised absence' => 0, 'Leave' => 0];
-        $label = ['absent' => 'Unpaid (no check-in)', 'authorized_absence' => 'Authorised absence', 'on_leave' => 'Leave'];
+        $t = ['Unpaid (no check-in / check-out)' => 0, 'Authorised absence' => 0, 'Leave' => 0];
+        $label = ['absent' => 'Unpaid (no check-in / check-out)', 'authorized_absence' => 'Authorised absence', 'on_leave' => 'Leave'];
 
         $rows = (function () use ($f, &$t, $label) {
             foreach ($this->dayGroups($f) as $days) {
                 foreach ($days as $d) {
-                    if (! in_array($d->day_status, self::ABSENT, true)) {
+                    $s = UnpaidLeave::status($d);
+                    if (! in_array($s, self::ABSENT, true)) {
                         continue;
                     }
-                    $t[$label[$d->day_status]]++;
+                    $t[$label[$s]]++;
 
                     yield [$d->work_date->toDateString(), $d->user?->name, $d->user?->department?->name,
-                        $label[$d->day_status], $d->note];
+                        $label[$s], $d->note];
                 }
             }
         })();

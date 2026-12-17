@@ -29,7 +29,7 @@ class LeaveYearExport implements FromArray, WithEvents, WithTitle
         'UL/EL : Emergency Leave (applied less than 7 days)',
         'UL/MC : Medical Leave',
         'MCT : Medical Leave Taken',
-        'UL : Unpaid leave (no check-in)',
+        'UL : Unpaid leave (no check-in / check-out)',
     ];
 
     public const MONDAY_NOTE = ['MON : Send email to AG & Mr Chang (Finger Print) :', '- Attendance Summary', '- Daily Attendance', '- User Movement'];

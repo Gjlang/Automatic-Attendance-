@@ -65,7 +65,10 @@ class ExcelExportAndArchiveTest extends TestCase
             'day_status' => 'present', 'expected_end_at' => "$date 18:00:00"]);
         $rec = AttendanceRecord::create(['user_id' => $u->id, 'attendance_day_id' => $day->id, 'type' => 'in',
             'server_time' => "$date 08:55:00", 'status' => 'present_on_time']);
-        $day->update(['check_in_record_id' => $rec->id]);
+        // A full day: a check-in without a check-out would be unpaid leave once the working hours are over.
+        $out = AttendanceRecord::create(['user_id' => $u->id, 'attendance_day_id' => $day->id, 'type' => 'out',
+            'server_time' => "$date 18:05:00", 'status' => 'checked_out']);
+        $day->update(['check_in_record_id' => $rec->id, 'check_out_record_id' => $out->id]);
     }
 
     private function sheet(User $as, string $month = '2026-12'): array
@@ -196,7 +199,7 @@ class ExcelExportAndArchiveTest extends TestCase
         $this->assertSame(['Zara Early', 'Tie A', 'Tie B', 'Adam Late', 'Nobody', 'Leave Person'], $rows->pluck(1)->all());
         $this->assertSame([1, 2, 3, 4, 5, 6], $rows->pluck(0)->map(fn ($v) => (int) $v)->all());
         $this->assertSame(['no', 'no', 'no', 'yes, 42 min', '', ''], $rows->pluck(4)->map(fn ($v) => (string) $v)->all());
-        $this->assertSame(['Present', 'Present', 'Present', 'Late', 'Unpaid leave (no check-in)', 'On leave'], $rows->pluck(5)->all());
+        $this->assertSame(['Present', 'Present', 'Present', 'Late', 'Unpaid leave (no check-in / check-out)', 'On leave'], $rows->pluck(5)->all());
         $this->assertSame(0, $this->find($daily, 'Annie'));
         $this->assertSame(0, $this->find($daily, 'Lyndon'));
         // Red: only the Status cell of the absent row.

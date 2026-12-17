@@ -112,7 +112,7 @@ class LeaveBoardController extends Controller
             ActivityLogger::audit('settings.updated', null, ['unpaid_from' => $old], ['unpaid_from' => $new], $data['reason']);
         }
 
-        return back()->with('status', $new ? 'Unpaid leave (no check-in) now counts from '.Carbon::parse($new)->format('d M Y').'.' : 'Unpaid leave (no check-in) counts from each person\'s start date.');
+        return back()->with('status', $new ? 'Unpaid leave (no check-in / check-out) now counts from '.Carbon::parse($new)->format('d M Y').'.' : 'Unpaid leave (no check-in / check-out) counts from each person\'s start date.');
     }
 
     public function carry(Request $request)

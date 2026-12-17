@@ -151,7 +151,7 @@ class ReportExportTest extends TestCase
         $this->assertSame(2, $export->row_count);
         $lines = $this->csv(Storage::disk('local')->get($export->file_path));
         $this->assertContains(['2026-11-30', 'Test Beta', '', 'Leave', ''], $lines);
-        $this->assertContains(['Total: Unpaid (no check-in)', '1'], $lines);
+        $this->assertContains(['Total: Unpaid (no check-in / check-out)', '1'], $lines);
     }
 
     public function test_exports_contain_no_biometric_data_or_photo_paths(): void

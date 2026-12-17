@@ -81,6 +81,25 @@ class ReportTest extends TestCase
             $r = AttendanceRecord::create(['user_id' => $u->id, 'attendance_day_id' => $day->id, 'type' => 'in', 'server_time' => "$date $in", 'status' => 'present_on_time']);
             $day->update(['check_in_record_id' => $r->id]);
         }
+        if ($out) {
+            $r = AttendanceRecord::create(['user_id' => $u->id, 'attendance_day_id' => $day->id, 'type' => 'out', 'server_time' => "$date $out", 'status' => 'checked_out']);
+            $day->update(['check_out_record_id' => $r->id]);
+        }
+    }
+
+    public function test_check_in_without_check_out_is_unpaid_once_the_working_hours_are_over(): void
+    {
+        $chen = User::factory()->create(['name' => 'Chen', 'department_id' => $this->sales->id])->assignRole('Employee');
+        $this->day($chen, '2026-12-04', 'present', '08:50');
+        $f = ['from' => '2026-12-04', 'to' => '2026-12-04', 'user_id' => $chen->id];
+
+        Carbon::setTestNow('2026-12-04 17:59:00'); // still working hours: counted as attended
+        $this->assertSame(1, $this->run_('daily', $f)['totals']['Attended']);
+
+        Carbon::setTestNow('2026-12-04 18:00:00'); // working hours over, no check-out: unpaid leave
+        $totals = $this->run_('daily', $f)['totals'];
+        $this->assertSame([0, 1], [$totals['Attended'], $totals['Unpaid (no check-in / check-out)']]);
+        $this->assertSame(1, $this->run_('absences', $f)['totals']['Unpaid (no check-in / check-out)']);
     }
 
     private function run_(string $type, array $f = []): array
@@ -93,7 +112,7 @@ class ReportTest extends TestCase
         $r = $this->run_('daily');
 
         $this->assertCount(10, $r['rows']);
-        $this->assertSame(['Days' => 10, 'Attended' => 6, 'Late' => 2, 'Unpaid (no check-in)' => 1, 'Leave / authorised' => 3, 'Holiday' => 0,
+        $this->assertSame(['Days' => 10, 'Attended' => 6, 'Late' => 2, 'Unpaid (no check-in / check-out)' => 1, 'Leave / authorised' => 3, 'Holiday' => 0,
             'Pending review' => 0, 'Hours' => '53:20'], $r['totals']);
         $this->assertSame(['From' => '2026-11-30', 'To' => '2026-12-04'], $r['filters']);
         $this->assertNotEmpty($r['generated_at']);
@@ -111,7 +130,7 @@ class ReportTest extends TestCase
     {
         $weekly = $this->run_('weekly');
         $this->assertCount(2, $weekly['rows']); // one week, two people
-        $this->assertSame(['Attended' => 6, 'Late' => 2, 'Unpaid (no check-in)' => 1, 'Leave / authorised' => 3, 'Hours' => '53:20'], $weekly['totals']);
+        $this->assertSame(['Attended' => 6, 'Late' => 2, 'Unpaid (no check-in / check-out)' => 1, 'Leave / authorised' => 3, 'Hours' => '53:20'], $weekly['totals']);
 
         $monthly = $this->run_('monthly');
         $this->assertCount(4, $monthly['rows']); // Nov + Dec for each
@@ -128,7 +147,7 @@ class ReportTest extends TestCase
 
     public function test_absence_report(): void
     {
-        $this->assertSame(['Unpaid (no check-in)' => 1, 'Authorised absence' => 1, 'Leave' => 2], $this->run_('absences')['totals']);
+        $this->assertSame(['Unpaid (no check-in / check-out)' => 1, 'Authorised absence' => 1, 'Leave' => 2], $this->run_('absences')['totals']);
     }
 
     public function test_hours_report(): void
@@ -162,7 +181,7 @@ class ReportTest extends TestCase
 
         $this->assertSame($overview['present'], $report['totals']['Attended']);
         $this->assertSame($overview['late'], $report['totals']['Late']);
-        $this->assertSame($overview['absent'], $report['totals']['Unpaid (no check-in)']);
+        $this->assertSame($overview['absent'], $report['totals']['Unpaid (no check-in / check-out)']);
     }
 
     public function test_report_permissions(): void

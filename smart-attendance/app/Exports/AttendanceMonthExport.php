@@ -132,8 +132,8 @@ class AttendanceMonthExport extends ReportExport implements WithEvents
         $totalsEnd = $totalsStart + count($r['totals']) - 1;
         $sheet->getStyle("A{$totalsStart}:B{$totalsEnd}")->getFont()->setBold(true);
         $legend = $totalsEnd + 2;
-        $sheet->setCellValue("A{$legend}", 'Legend: L = leave (blue), H = public holiday (violet), red UL = unpaid leave (no check-in): a working day '
-            .'that is over, with no check-in and no approved leave, authorised absence or correction. "Not yet" = today, no check-in so far. Grey columns = weekend. '
+        $sheet->setCellValue("A{$legend}", 'Legend: L = leave (blue), H = public holiday (violet), red UL = unpaid leave (no check-in / check-out): a working day '
+            .'whose working hours are over, with no check-in or no check-out, and no approved leave, authorised absence or correction. "Not yet" = today, no check-in so far. Grey columns = weekend. '
             .'Present / Late = days as in Reports > Monthly attendance; Unpaid (UL) / Leave = the days marked in the grid.');
         $sheet->getStyle("A{$legend}")->getFont()->setItalic(true)->getColor()->setRGB('4B5563');
 

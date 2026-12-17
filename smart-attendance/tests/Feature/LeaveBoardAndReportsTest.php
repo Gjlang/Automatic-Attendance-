@@ -31,7 +31,7 @@ use Illuminate\Support\Facades\Storage;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use Tests\TestCase;
 
-/** R14: leave board, whole year sheet, carry-forward, unpaid leave (no check-in), report emails, SOP videos admin. "Today" is Monday 2026-12-14 09:15. */
+/** R14: leave board, whole year sheet, carry-forward, unpaid leave (no check-in / check-out), report emails, SOP videos admin. "Today" is Monday 2026-12-14 09:15. */
 class LeaveBoardAndReportsTest extends TestCase
 {
     use RefreshDatabase;
@@ -74,7 +74,9 @@ class LeaveBoardAndReportsTest extends TestCase
     {
         $day = AttendanceDay::create(['user_id' => $u->id, 'work_date' => $date, 'opened_at' => "$date $time", 'status' => 'open', 'day_status' => 'present']);
         $rec = AttendanceRecord::create(['user_id' => $u->id, 'attendance_day_id' => $day->id, 'type' => 'in', 'server_time' => "$date $time", 'status' => 'present_on_time']);
-        $day->update(['check_in_record_id' => $rec->id]);
+        // A full day: a check-in without a check-out would be unpaid leave once the working hours are over.
+        $out = AttendanceRecord::create(['user_id' => $u->id, 'attendance_day_id' => $day->id, 'type' => 'out', 'server_time' => "$date 18:05:00", 'status' => 'checked_out']);
+        $day->update(['check_in_record_id' => $rec->id, 'check_out_record_id' => $out->id]);
 
         return $day;
     }
@@ -230,7 +232,7 @@ class LeaveBoardAndReportsTest extends TestCase
         }
     }
 
-    // ---------- unpaid leave (no check-in) ----------
+    // ---------- unpaid leave (no check-in / check-out) ----------
 
     public function test_a_past_working_day_without_check_in_is_unpaid_leave_but_not_before_start_weekends_holidays_or_leave(): void
     {
@@ -255,7 +257,7 @@ class LeaveBoardAndReportsTest extends TestCase
         // Owners (excel_excluded_emails) never scan: no unpaid days for them on the board or in the weekly email.
         $this->assertSame(0, $this->board()->board(2026)['rows']->firstWhere('user.id', $this->super->id)['unpaid']);
 
-        $this->actingAs($bala)->get('/my-attendance?month=2026-12')->assertOk()->assertSee('Unpaid (no check-in)')->assertSee('data-testid="unpaid-explain"', false);
+        $this->actingAs($bala)->get('/my-attendance?month=2026-12')->assertOk()->assertSee('Unpaid (no check-in / check-out)')->assertSee('data-testid="unpaid-explain"', false);
     }
 
     public function test_unpaid_leave_counts_only_from_the_date_set_in_admin_and_shows_in_the_month_cells(): void

@@ -187,7 +187,7 @@ class DashboardService
             'totals' => [
                 'Employees' => $grid['employees']->count(),
                 'Days present (all employees)' => $grid['employees']->sum(fn ($e) => $e['summary']['attended']),
-                'Unpaid leave days (no check-in)' => $grid['employees']->sum(fn ($e) => $e['summary']['absent']),
+                'Unpaid leave days (no check-in / check-out)' => $grid['employees']->sum(fn ($e) => $e['summary']['absent']),
                 'Not checked in yet (today)' => $grid['employees']->sum(fn ($e) => collect($e['cells'])
                     ->filter(fn ($c, $date) => $c['status'] === 'not_checked_in' && $date === today()->toDateString())->count()),
             ],
@@ -322,6 +322,7 @@ class DashboardService
     private function row(User $user, Carbon $date, ?AttendanceDay $day, ?WorkSchedule $schedule, bool $onLeave, bool $holiday, bool $flagged): array
     {
         $key = $date->toDateString();
+        $over = UnpaidLeave::dayOver($date, $schedule);
         $status = match (true) {
             // Leave approved after the nightly close wrote "absent": the day is leave (a locked pay period keeps its value).
             $day !== null && $day->day_status === 'absent' && ! $day->check_in_record_id && $onLeave && ! UnpaidLeave::isLocked($key) => 'on_leave',
@@ -330,11 +331,16 @@ class DashboardService
             $holiday => 'holiday',
             $schedule && ! $schedule->isWorkingDay($date) => 'off',
             $onLeave => 'on_leave',
-            // The working day is over with no check-in, from the start date on: unpaid leave (no check-in), shown as
-            // "absent". Today stays "not checked in" (it is decided only after the day; see UnpaidLeave).
-            $date->lt(today()) && $key >= UnpaidLeave::since($user) => 'absent',
+            // The working hours are over with no check-in, from the start date on: unpaid leave, shown as "absent".
+            // Before the end time today it stays "not checked in" (see UnpaidLeave).
+            $over && $key >= UnpaidLeave::since($user) => 'absent',
             default => 'not_checked_in',
         };
+        // Checked in but no check-out once the working hours are over: unpaid leave too (the check-in time is kept).
+        if (UnpaidLeave::noCheckOut($day, $status) && $over && $key >= UnpaidLeave::since($user) && ! $onLeave && ! $holiday
+            && (! $schedule || $schedule->isWorkingDay($date))) {
+            $status = 'absent';
+        }
 
         $in = $day?->checkIn?->attempt;
         $out = $day?->checkOut?->attempt;

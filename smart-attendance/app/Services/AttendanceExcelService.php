@@ -10,7 +10,7 @@ use Illuminate\Support\Collection;
 
 /**
  * The month Excel of the attendance dashboard ("Whole month: Excel"): tab Monthly (In / Out per day, summary, red
- * "UL" cells for unpaid leave (no check-in)) and tab Daily (one day in arrival order). Used by the Excel button and
+ * "UL" cells for unpaid leave (no check-in / check-out)) and tab Daily (one day in arrival order). Used by the Excel button and
  * by the 09:10 weekday email (reports:daily-attendance), so both give exactly the same file.
  */
 class AttendanceExcelService
@@ -26,22 +26,21 @@ class AttendanceExcelService
         $today = today()->toDateString();
         $printed = now('Asia/Kuala_Lumpur')->format('d M Y');
         $described = $this->describe($filters, $details);
-        // Unpaid leave (no check-in), per employee: indexes of the days. A working day (not a weekend, holiday or
-        // approved leave, schedule says working) with no check-in, from the employee's "since" date (start date /
-        // Leave board "Counts from"), up to the archive date, and only once the day is over (before today).
-        $ul = $grid['employees']->map(fn ($e) => $dates->keys()->filter(function ($k) use ($e, $dates, $workdays, $today) {
+        // Unpaid leave, per employee: indexes of the days. Status "absent" = a working day (not a weekend, holiday or
+        // approved leave) with no check-in or no check-out once the working hours are over (see UnpaidLeave), from the
+        // employee's "since" date (start date / Leave roster "Counts from"), up to the archive date.
+        $ul = $grid['employees']->map(fn ($e) => $dates->keys()->filter(function ($k) use ($e, $dates, $workdays) {
             $d = $dates[$k];
 
-            return $workdays->has($d) && $d >= (string) $e['since'] && $d < $today
-                && in_array($e['cells'][$d]['status'] ?? null, ['absent', 'not_checked_in'], true);
+            return $workdays->has($d) && $d >= (string) $e['since'] && ($e['cells'][$d]['status'] ?? null) === 'absent';
         })->values()->all())->all();
-        // Cell text: the time in, else UL (red) / "Not yet" (today, no check-in so far) / L / H; never "UL" outside the rule.
-        $cell = fn ($e, int $i, int $k, string $d) => $e['cells'][$d]['in'] ?? match (true) {
-            in_array($k, $ul[$i], true) => UnpaidLeave::SHORT,
+        // Cell text: UL (red, also over a check-in without check-out), else the time in / "Not yet" (today, no check-in
+        // so far) / L / H; never "UL" outside the rule.
+        $cell = fn ($e, int $i, int $k, string $d) => in_array($k, $ul[$i], true) ? UnpaidLeave::SHORT : ($e['cells'][$d]['in'] ?? match (true) {
             $d === $today && ($e['cells'][$d]['status'] ?? null) === 'not_checked_in' => 'Not yet',
             ($e['cells'][$d]['mark'] ?? null) === UnpaidLeave::SHORT => '',
             default => $e['cells'][$d]['mark'] ?? '',
-        };
+        });
 
         return [
             'type' => 'attendance_month',
@@ -61,9 +60,9 @@ class AttendanceExcelService
             'rows' => $grid['employees']->map(fn ($e, $i) => array_merge([$i + 1, $e['name'], $e['employee_id'], $e['department']],
                 $dates->flatMap(fn ($d, $k) => [$cell($e, $i, $k, $d), $e['cells'][$d]['out'] ?? ''])->all(),
                 [$e['summary']['attended'], $e['summary']['late'], count($ul[$i]), $e['summary']['leave']])),
-            'totals' => array_replace($grid['totals'], ['Unpaid leave days (no check-in)' => array_sum(array_map('count', $ul))]),
+            'totals' => array_replace($grid['totals'], ['Unpaid leave days (no check-in / check-out)' => array_sum(array_map('count', $ul))]),
             'user_ids' => $grid['employees']->pluck('user_id')->all(), // the 09:10 email lists exactly these people
-            // Red cells (Excel only): per row, the indexes of unpaid days (no check-in). A working day (not a weekend,
+            // Red cells (Excel only): per row, the indexes of unpaid days (no check-in / check-out). A working day (not a weekend,
             // holiday or approved leave, schedule says working) with no check-in, from the start date, up to the
             // archive date (no cell after it), and over (before today) or marked absent by close-day. See UnpaidLeave.
             'absent' => $ul,
@@ -74,7 +73,7 @@ class AttendanceExcelService
      * The "Daily" tab: one day of the exported month, the same employees as the Monthly tab (filters + exclusions),
      * in arrival order (first check-in, earliest first), everyone without a check-in below.
      * Which day: the exported month is the current month -> today; a past month -> its last day; a future month -> its
-     * first day. Red = unpaid leave (no check-in), same rule as the Monthly tab; today is "Not checked in yet".
+     * first day. Red = unpaid leave (no check-in / check-out), same rule as the Monthly tab; today is "Not checked in yet".
      */
     private function daily(array $filters, Carbon $month, Collection $employees, string $printed, array $described, ?Carbon $day = null): array
     {
@@ -85,8 +84,7 @@ class AttendanceExcelService
         };
         $ids = $employees->pluck('user_id')->flip();
         $rows = DashboardService::arrivalOrder($this->dashboard->rows($date, $date, $filters)->filter(fn ($r) => $ids->has($r['user_id'])));
-        $absent = fn ($r) => in_array($r['status'], ['absent', 'not_checked_in'], true) && $date->lt(today()) && ! $date->isWeekend()
-            && $date->toDateString() >= (string) $r['since'];
+        $absent = fn ($r) => $r['status'] === 'absent' && ! $date->isWeekend() && $date->toDateString() >= (string) $r['since'];
         $status = fn ($r) => match (true) {
             $absent($r) => UnpaidLeave::LABEL,
             $r['status'] === 'not_checked_in' && $date->gte(today()) => 'Not yet',

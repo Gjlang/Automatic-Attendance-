@@ -31,14 +31,14 @@ Nobody.
 @endforeach
 
 @endif
-## Unpaid leave (no check-in) last week, {{ $r['last_week'] }}
+## Unpaid leave (no check-in / check-out) last week, {{ $r['last_week'] }}
 @forelse ($r['unpaid'] as $p)
 - **{{ $p['name'] }}**: {{ $p['count'] }} day(s), {{ $p['days'] }}
 @empty
 Nobody.
 @endforelse
 
-Unpaid leave (no check-in): a working day that is over with no check-in, no approved leave and no authorised absence. It does not use annual leave. HR can excuse a day in Corrections (authorised absence or a fixed check-in).
+Unpaid leave (no check-in / check-out): a working day whose working hours are over with no check-in or no check-out, no approved leave and no authorised absence. It does not use annual leave. HR can excuse a day in Corrections (authorised absence or a fixed check-in / check-out).
 
 <x-mail::button :url="$r['board_url']">
 Open the leave roster
