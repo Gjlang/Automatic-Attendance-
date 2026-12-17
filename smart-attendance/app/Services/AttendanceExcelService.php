@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Exports\AttendanceWorkbook;
 use App\Models\Department;
+use App\Models\User;
 use App\Support\UnpaidLeave;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -54,10 +55,10 @@ class AttendanceExcelService
             'generated_at' => now()->toDateTimeString(),
             'raw_filters' => self::rawFilters($filters, $month),
             'filters' => ['Month' => $month->format('F Y')] + $described,
-            'columns' => array_merge(['No.', 'Employee', 'Employee ID', 'Department'],
+            'columns' => array_merge(['No.', 'Employee ID - Name', 'Department'],
                 collect($grid['dates'])->flatMap(fn (Carbon $d) => [$d->format('d D').' In', $d->format('d D').' Out'])->all(),
                 ['Present', 'Late', 'Unpaid (UL)', 'Leave']),
-            'rows' => $grid['employees']->map(fn ($e, $i) => array_merge([$i + 1, $e['name'], $e['employee_id'], $e['department']],
+            'rows' => $grid['employees']->map(fn ($e, $i) => array_merge([$i + 1, User::labelOf($e['employee_id'], $e['name']), $e['department']],
                 $dates->flatMap(fn ($d, $k) => [$cell($e, $i, $k, $d), $e['cells'][$d]['out'] ?? ''])->all(),
                 [$e['summary']['attended'], $e['summary']['late'], count($ul[$i]), $e['summary']['leave']])),
             'totals' => array_replace($grid['totals'], ['Unpaid leave days (no check-in / check-out)' => array_sum(array_map('count', $ul))]),
@@ -100,9 +101,9 @@ class AttendanceExcelService
             'printed' => $printed,
             'generated_at' => now()->toDateTimeString(),
             'filters' => ['Date' => $date->format('d M Y').' (arrival order: earliest check-in first)'] + $described,
-            'columns' => ['No.', 'Name', 'First check-in', 'Check-out', 'Late', 'Status'],
+            'columns' => ['No.', 'Employee ID - Name', 'First check-in', 'Check-out', 'Late', 'Status'],
             'rows' => $rows->values()->map(fn ($r, $i) => [
-                $i + 1, $r['name'], $r['check_in'] ?? '', $r['check_out'] ?? '',
+                $i + 1, User::labelOf($r['employee_id'] ?? null, $r['name']), $r['check_in'] ?? '', $r['check_out'] ?? '',
                 $r['check_in'] === null ? '' : ($r['late_minutes'] !== null ? 'yes, '.$r['late_minutes'].' min' : 'no'),
                 $status($r),
             ]),

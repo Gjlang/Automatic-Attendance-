@@ -313,7 +313,7 @@ class LeaveProofAndArrivalOrderTest extends TestCase
 
         $response = $this->actingAs($this->hr)->get('/admin/attendance/export-month?format=xlsx&month=2026-12')->assertOk();
         $daily = IOFactory::load($response->baseResponse->getFile()->getPathname())->getSheetByName('Daily');
-        $r = collect(range(1, $daily->getHighestRow()))->first(fn ($i) => $daily->getCell("B$i")->getValue() === 'Bala');
+        $r = collect(range(1, $daily->getHighestRow()))->first(fn ($i) => $daily->getCell("B$i")->getValue() === 'E-Bala - Bala'); // Employee ID - Name
         $this->assertSame('On leave', $daily->getCell("F$r")->getValue());
         $this->assertNotSame('FECACA', $daily->getStyle("F$r")->getFill()->getStartColor()->getRGB());
     }

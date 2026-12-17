@@ -83,7 +83,7 @@ class R15AttendanceExcelTest extends TestCase
 
     private function dayCol(int $day): string
     {
-        return Coordinate::stringFromColumnIndex(5 + 2 * ($day - 1)); // E = day 1 In
+        return Coordinate::stringFromColumnIndex(4 + 2 * ($day - 1)); // D = day 1 In (after No., Employee ID - Name, Department)
     }
 
     public function test_three_tabs_ul_rules_not_yet_roster_and_case_insensitive_names(): void
@@ -113,7 +113,7 @@ class R15AttendanceExcelTest extends TestCase
         $this->assertNull($cell(13)); // Sunday
         $this->assertSame('FECACA', $s['Monthly']->getStyle($this->dayCol(8).$r)->getFill()->getStartColor()->getRGB());
         $this->assertNotSame('FECACA', $s['Monthly']->getStyle($this->dayCol(4).$r)->getFill()->getStartColor()->getRGB()); // before "Counts from"
-        $this->assertSame(3, (int) $s['Monthly']->getCell(Coordinate::stringFromColumnIndex(4 + 62 + 3).$r)->getValue()); // Unpaid (UL) column
+        $this->assertSame(3, (int) $s['Monthly']->getCell(Coordinate::stringFromColumnIndex(3 + 62 + 3).$r)->getValue()); // Unpaid (UL) column
         $zr = array_keys($monthly)[3];
         $this->assertSame('L', $s['Monthly']->getCell($this->dayCol(14).$zr)->getValue());
 

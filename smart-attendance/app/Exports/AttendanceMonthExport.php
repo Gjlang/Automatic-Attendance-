@@ -27,11 +27,35 @@ class AttendanceMonthExport extends ReportExport implements WithEvents
     private const ABSENT = 'FECACA';   // light red fill ...
     private const ABSENT_TEXT = '991B1B'; // ... dark red text
     private const SUMMARY_COLS = 4;
-    private const FIRST_DAY = 5;          // column E: No., Employee, ID, Department come first
+    private const FIRST_DAY = 4;          // column D: No., Employee ID - Name, Department come first
 
     public function registerEvents(): array
     {
         return [AfterSheet::class => fn (AfterSheet $e) => $this->style($e->sheet->getDelegate())];
+    }
+
+    /**
+     * Column A is the narrow "No." column, so labels written there were cut off by the value in B ("Gene", "Total:").
+     * Header rows 2..$lastInfo with a value in B become "Label: value" in A (reads across the empty cells); each totals row gets its
+     * label over A..(column before $valueCol) and its number in $valueCol.
+     */
+    public static function readableLabels(Worksheet $sheet, int $lastInfo, int $totalsStart, int $totalsEnd, string $valueCol): void
+    {
+        for ($row = 2; $row <= $lastInfo; $row++) {
+            $label = (string) $sheet->getCell("A{$row}")->getValue();
+            if ($label !== '' && (string) $sheet->getCell("B{$row}")->getValue() !== '') { // "Printed: ..." has no B
+                $sheet->setCellValueExplicit("A{$row}", $label.': '.$sheet->getCell("B{$row}")->getFormattedValue(), \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
+                $sheet->setCellValue("B{$row}", null);
+            }
+        }
+        $before = Coordinate::stringFromColumnIndex(Coordinate::columnIndexFromString($valueCol) - 1);
+        for ($row = $totalsStart; $row <= $totalsEnd; $row++) {
+            $value = $sheet->getCell("B{$row}")->getValue();
+            $sheet->setCellValue("B{$row}", null);
+            $sheet->setCellValue("{$valueCol}{$row}", $value);
+            $sheet->mergeCells("A{$row}:{$before}{$row}");
+            $sheet->getStyle("{$valueCol}{$row}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_LEFT);
+        }
     }
 
     private function style(Worksheet $sheet): void
@@ -121,16 +145,16 @@ class AttendanceMonthExport extends ReportExport implements WithEvents
         // Thin grid on the whole table, names readable, names + header stay visible, filter arrows.
         $sheet->getStyle("A{$top}:{$lastCol}{$last}")->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_THIN)->getColor()->setRGB('9CA3AF');
         $sheet->getColumnDimension('A')->setWidth(5);
-        $sheet->getColumnDimension('B')->setWidth(24);
-        $sheet->getColumnDimension('C')->setWidth(11);
-        $sheet->getColumnDimension('D')->setWidth(15);
-        $sheet->freezePane('E'.($head + 1));
+        $sheet->getColumnDimension('B')->setWidth(30);
+        $sheet->getColumnDimension('C')->setWidth(15);
+        $sheet->freezePane('D'.($head + 1));
         $sheet->setAutoFilter("A{$head}:{$lastCol}{$last}");
 
         // Totals bold, then a legend under them.
         $totalsStart = $last + 1;
         $totalsEnd = $totalsStart + count($r['totals']) - 1;
-        $sheet->getStyle("A{$totalsStart}:B{$totalsEnd}")->getFont()->setBold(true);
+        self::readableLabels($sheet, $top - 1, $totalsStart, $totalsEnd, 'D');
+        $sheet->getStyle("A{$totalsStart}:D{$totalsEnd}")->getFont()->setBold(true);
         $legend = $totalsEnd + 2;
         $sheet->setCellValue("A{$legend}", 'Legend: L = leave (blue), H = public holiday (violet), red UL = unpaid leave (no check-in / check-out): a working day '
             .'whose working hours are over, with no check-in or no check-out, and no approved leave, authorised absence or correction. "Not yet" = today, no check-in so far. Grey columns = weekend. '

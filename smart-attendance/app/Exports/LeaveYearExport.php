@@ -88,7 +88,7 @@ class LeaveYearExport implements FromArray, WithEvents, WithTitle
             foreach ($rows as $row) {
                 $r++;
                 $num(1, $r, ++$n);
-                $text(2, $r, $row['user']->name."\nJoin Date : ".$row['join_date']?->format('d.m.y'));
+                $text(2, $r, $row['user']->label()."\nJoin Date : ".$row['join_date']?->format('d.m.y'));
                 foreach (range(1, 12) as $m) {
                     if ($row['cells'][$m]) {
                         $text(2 + $m, $r, implode("\n", $row['cells'][$m]));

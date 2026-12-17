@@ -84,7 +84,8 @@ class ExcelExportAndArchiveTest extends TestCase
     private function find(Worksheet $sheet, string $name): int
     {
         foreach (range(1, $sheet->getHighestRow()) as $r) {
-            if ($sheet->getCell("B$r")->getValue() === $name) {
+            $v = (string) $sheet->getCell("B$r")->getValue(); // "Employee ID - Name" (or the name when there is no ID)
+            if ($v === $name || str_ends_with($v, ' - '.$name)) {
                 return $r;
             }
         }
@@ -94,7 +95,7 @@ class ExcelExportAndArchiveTest extends TestCase
 
     private function dayCol(int $dd): string
     {
-        return Coordinate::stringFromColumnIndex(5 + 2 * ($dd - 1));
+        return Coordinate::stringFromColumnIndex(4 + 2 * ($dd - 1)); // after No., Employee ID - Name, Department
     }
 
     private function isRed(Worksheet $sheet, string $cell): bool
@@ -118,7 +119,7 @@ class ExcelExportAndArchiveTest extends TestCase
         $this->assertSame('Printed: 09 Dec 2026', $sheet->getCell('A2')->getValue());
         $this->assertTrue($sheet->getStyle('A2')->getFont()->getBold());
         $this->assertSame('No.', $sheet->getCell('A5')->getValue());
-        $this->assertSame('E7', $sheet->getFreezePane());
+        $this->assertSame('D7', $sheet->getFreezePane());
 
         // Only Aisha and Bala (Annie, Lyndon excluded; HR has no attendance): numbered 1..2, no gaps.
         $this->assertSame(0, $this->find($sheet, 'Annie'));
@@ -127,7 +128,7 @@ class ExcelExportAndArchiveTest extends TestCase
         $b = $this->find($sheet, 'Bala');
         $this->assertSame([7, 8], [$a, $b]);
         $this->assertSame([1, 2], [$sheet->getCell("A$a")->getValue(), $sheet->getCell("A$b")->getValue()]);
-        $totals = collect(range(9, $sheet->getHighestRow()))->mapWithKeys(fn ($r) => [(string) $sheet->getCell("A$r")->getValue() => $sheet->getCell("B$r")->getValue()]);
+        $totals = collect(range(9, $sheet->getHighestRow()))->mapWithKeys(fn ($r) => [(string) $sheet->getCell("A$r")->getValue() => $sheet->getCell("D$r")->getValue()]); // label over A:C, number in D
         $this->assertSame(2, $totals['Total: Employees']);
         $this->assertSame(1, $totals['Total: Days present (all employees)']);   // Annie's / Lyndon's days not counted
 
@@ -154,8 +155,8 @@ class ExcelExportAndArchiveTest extends TestCase
         $this->assertStringContainsString('BGOC-attendance-December-2026-09-Dec-2026.csv', $csv->headers->get('content-disposition'));
         $text = $csv->streamedContent();
         $this->assertStringContainsString('"Printed: 09 Dec 2026"', $text);
-        $this->assertStringContainsString("1,Aisha,", $text);
-        $this->assertStringContainsString("2,Bala,", $text);
+        $this->assertStringContainsString("1,\"E-Aisha - Aisha\",", $text); // Employee ID - Name
+        $this->assertStringContainsString("2,\"E-Bala - Bala\",", $text);
         $this->assertStringNotContainsString('Annie', $text);
         $this->assertStringNotContainsString('Lyndon', $text);
 
@@ -191,12 +192,12 @@ class ExcelExportAndArchiveTest extends TestCase
         $this->assertSame('Printed: 09 Dec 2026', $daily->getCell('A2')->getValue());
         $this->assertTrue($daily->getStyle('A2')->getFont()->getBold());
         $this->assertStringContainsString('Mon 30 Nov 2026', (string) $daily->getCell('A1')->getValue());
-        $head = $this->find($daily, 'Name');
-        $this->assertSame(['No.', 'Name', 'First check-in', 'Check-out', 'Late', 'Status'],
+        $head = $this->find($daily, 'Employee ID - Name');
+        $this->assertSame(['No.', 'Employee ID - Name', 'First check-in', 'Check-out', 'Late', 'Status'],
             $daily->rangeToArray("A$head:F$head")[0]);
         $rows = collect($daily->rangeToArray('A'.($head + 1).':F'.($head + 6)));
         // Earliest first, minute ties by name, then no check-in (not checked in / absent before leave).
-        $this->assertSame(['Zara Early', 'Tie A', 'Tie B', 'Adam Late', 'Nobody', 'Leave Person'], $rows->pluck(1)->all());
+        $this->assertSame(['E-Zara Early - Zara Early', 'E-Tie A - Tie A', 'E-Tie B - Tie B', 'E-Adam Late - Adam Late', 'E-Nobody - Nobody', 'E-Leave Person - Leave Person'], $rows->pluck(1)->all());
         $this->assertSame([1, 2, 3, 4, 5, 6], $rows->pluck(0)->map(fn ($v) => (int) $v)->all());
         $this->assertSame(['no', 'no', 'no', 'yes, 42 min', '', ''], $rows->pluck(4)->map(fn ($v) => (string) $v)->all());
         $this->assertSame(['Present', 'Present', 'Present', 'Late', 'Unpaid leave (no check-in / check-out)', 'On leave'], $rows->pluck(5)->all());

@@ -50,6 +50,9 @@ class AttendanceDailyExport extends ReportExport implements WithEvents
         foreach (['A' => 5, 'B' => 28, 'C' => 14, 'D' => 14, 'E' => 14, 'F' => 18] as $c => $w) {
             $sheet->getColumnDimension($c)->setWidth($w);
         }
+        $totals = count($r['totals']);
+        AttendanceMonthExport::readableLabels($sheet, $head - 1, $last + 1, $last + $totals, 'D');
+        $sheet->getStyle('A'.($last + 1).':D'.($last + $totals))->getFont()->setBold(true);
         $sheet->freezePane('A'.($head + 1));
         $sheet->getPageSetup()->setFitToWidth(1)->setFitToHeight(0);
     }
