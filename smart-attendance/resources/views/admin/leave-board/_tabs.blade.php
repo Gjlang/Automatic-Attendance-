@@ -3,14 +3,13 @@
     $tabs = [
         'records' => ['Leave records', route('admin.leaves.index')],
         'board' => ['Leave roster', route('admin.leave-board.index', ['year' => $year ?? null])],
-        'year' => ['Whole year', route('admin.leave-board.year', ['year' => $year ?? null])],
         'types' => ['Leave types', route('admin.leaves.index').'#leave-types'],
         'rules' => ['Rules', route('admin.leave-board.rules', ['year' => $year ?? null])],
         'reports' => ['Reports', route('admin.leave-reports.index')],
         'sop' => ['SOP videos', route('admin.sop-videos.index')],
     ];
-    if (! auth()->user()->can('manage-employees')) {
-        $tabs = array_intersect_key($tabs, ['year' => true]); // Management role: read-only Whole year only
+    if (! auth()->user()->can('manage-employees')) { // Management role: only their read-only whole-year page
+        $tabs = ['year' => ['Leave summary (whole year)', route('admin.leave-board.year', ['year' => $year ?? null])]];
     }
 @endphp
 <nav class="flex gap-1 overflow-x-auto border-b border-gray-200 text-sm print:hidden" aria-label="Leave sections">

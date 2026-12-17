@@ -151,6 +151,33 @@ class LeaveController extends Controller
         return back()->with('status', 'Leave updated.'.($told ? '' : ' The employee is inactive, so no email was sent.'));
     }
 
+    /** Super Admin: delete one leave for good (reason required, audited). */
+    public function destroy(Request $request, Leave $leave, LeaveService $service)
+    {
+        abort_unless($request->user()->hasRole('Super Admin'), 403);
+        $data = $request->validate(['reason' => ['required', 'string', 'min:3', 'max:500']], ['reason.required' => 'Please give a reason to delete this leave.']);
+        $service->destroy($leave, $request->user(), $data['reason']);
+
+        return redirect()->route('admin.leaves.index')->with('status', 'Leave deleted. It is gone from Leave records and the leave roster.');
+    }
+
+    /** Super Admin: delete the ticked leave records for good (one reason for all, each audited). */
+    public function destroyMany(Request $request, LeaveService $service)
+    {
+        abort_unless($request->user()->hasRole('Super Admin'), 403);
+        $data = $request->validate([
+            'ids' => ['required', 'array', 'min:1', 'max:200'],
+            'ids.*' => ['integer'],
+            'reason' => ['required', 'string', 'min:3', 'max:500'],
+        ], ['ids.required' => 'Tick the leave records to delete first.', 'reason.required' => 'Please give a reason to delete.']);
+        $leaves = Leave::whereIn('id', $data['ids'])->get();
+        foreach ($leaves as $leave) {
+            $service->destroy($leave, $request->user(), $data['reason']);
+        }
+
+        return back()->with('status', $leaves->count().' leave record(s) deleted. They are gone from Leave records and the leave roster.');
+    }
+
     /** HR: send the HOD / MANAGEMENT APPROVAL email again (new links) for the step that is waiting. Reason required. */
     public function resendApproval(Request $request, Leave $leave, \App\Services\LeaveApprovalService $approvals)
     {

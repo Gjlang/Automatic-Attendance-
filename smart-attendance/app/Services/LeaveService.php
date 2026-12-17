@@ -354,6 +354,34 @@ class LeaveService
         }
     }
 
+    /**
+     * Super Admin: removes a leave from the system for good (records, roster, Excel, balances). Approved days on the
+     * attendance sheet are freed first (as cancel does); its email links, proof files and signatures go too. The audit
+     * log keeps who / whose / type / dates / status and the reason.
+     */
+    public function destroy(Leave $leave, User $actor, string $reason): void
+    {
+        $leave->loadMissing('user');
+        $summary = ['employee' => $leave->user?->name, 'user_id' => $leave->user_id, 'type' => $leave->type,
+            'start_date' => $leave->start_date->toDateString(), 'end_date' => $leave->end_date->toDateString(),
+            'status' => $leave->status, 'days' => $leave->days, 'files' => count($leave->attachments ?? [])];
+        $paths = array_filter([...array_column($leave->attachments ?? [], 'path'),
+            $leave->applicant_signature, $leave->approver_signature, $leave->hod_signature, $leave->mgmt_signature]);
+
+        DB::transaction(function () use ($leave, $actor, $reason, $summary) {
+            if ($leave->status === 'approved') {
+                $this->syncDays($leave, false);
+            }
+            LeaveApprovalToken::where('leave_id', $leave->id)->delete();
+            ActivityLogger::audit('leave.deleted', $leave, $summary, ['deleted_by' => $actor->name], $reason);
+            $leave->delete();
+        });
+        $disk = Storage::disk(self::PROOF_DISK);
+        $disk->delete(array_values($paths));
+        $disk->deleteDirectory('leave-proofs/'.$leave->id);
+        $disk->deleteDirectory('leave-signatures/'.$leave->id);
+    }
+
     /** Employees may withdraw only their own, still pending, requests. */
     public function cancelOwn(Leave $leave, User $employee): void
     {

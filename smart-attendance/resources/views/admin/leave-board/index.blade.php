@@ -15,6 +15,8 @@
                 <input type="search" name="q" value="{{ $q }}" placeholder="Search name or ID" class="rounded-lg border-gray-300 text-sm" aria-label="Search">
                 <button class="px-3 py-2 rounded-lg border border-gray-300 bg-white">Search</button>
                 <a href="{{ route('admin.leave-board.rules', ['year' => $year, 'preview' => 1]) }}" class="px-3 py-2 rounded-lg border border-gray-300 bg-white">Start next year...</a>
+                <a href="{{ route('admin.leave-board.year', ['year' => $year, 'print' => 1]) }}" class="px-3 py-2 rounded-lg border border-gray-300 bg-white" data-testid="roster-print">Print</a>
+                <a href="{{ route('admin.leave-board.export', ['year' => $year]) }}" class="px-3 py-2 rounded-lg bg-green-700 text-white" data-testid="roster-excel">Excel</a>
             </form>
 
             <div class="bg-white shadow rounded-xl p-4 text-sm text-gray-700 space-y-1">

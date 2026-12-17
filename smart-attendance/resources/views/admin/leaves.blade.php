@@ -98,10 +98,24 @@
                 <a href="{{ route('admin.leaves.calendar', ['month' => request('month')]) }}" class="px-4 py-2 border rounded-lg text-sm">Calendar</a>
             </form>
 
+            @php($canDelete = auth()->user()->hasRole('Super Admin'))
+            @if ($canDelete && $leaves->isNotEmpty())
+                {{-- Super Admin: tick leave below, then delete them for good (gone from the roster too). --}}
+                <form id="bulk-delete" method="POST" action="{{ route('admin.leaves.destroy-many') }}" class="flex flex-wrap items-center gap-2 text-sm px-4 sm:px-0"
+                      data-confirm="Delete the ticked leave records permanently? They disappear from Leave records and the leave roster. This cannot be undone." data-testid="bulk-delete">
+                    @csrf
+                    <input name="reason" required minlength="3" maxlength="500" placeholder="Reason to delete the ticked leave" class="flex-1 min-w-48 rounded-lg border-gray-300 text-sm" aria-label="Reason to delete">
+                    <button class="px-4 py-2 rounded-lg bg-red-700 text-white">Delete ticked</button>
+                </form>
+            @endif
+
             <div class="bg-white shadow rounded-xl divide-y">
                 @forelse ($leaves as $leave)
                     <div class="p-4 space-y-2 text-sm">
                         <div class="flex flex-wrap items-center gap-3">
+                            @if ($canDelete)
+                                <input type="checkbox" name="ids[]" value="{{ $leave->id }}" form="bulk-delete" class="rounded" aria-label="Tick to delete this leave">
+                            @endif
                             <span class="font-medium">{{ $leave->user->name }}</span>
                             <span class="text-gray-500">{{ $typeLabels[$leave->type] ?? ucfirst($leave->type) }}</span>
                             <span>{{ $leave->start_date->uiDate() }} &ndash; {{ $leave->end_date->uiDate() }}</span>

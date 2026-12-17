@@ -195,6 +195,8 @@ Route::middleware('auth')->group(function () {
         Route::get('leaves/calendar', [LeaveController::class, 'calendar'])->name('leaves.calendar');
         Route::post('leaves', [LeaveController::class, 'store'])->name('leaves.store');
         Route::post('leaves/{leave}/resend-approval', [LeaveController::class, 'resendApproval'])->middleware('throttle:10,1')->name('leaves.resend-approval');
+        Route::post('leaves/bulk-delete', [LeaveController::class, 'destroyMany'])->middleware('throttle:10,1')->name('leaves.destroy-many');
+        Route::post('leaves/{leave}/delete', [LeaveController::class, 'destroy'])->middleware('throttle:20,1')->name('leaves.destroy');
         Route::post('leaves/{leave}/{action}', [LeaveController::class, 'transition'])
             ->whereIn('action', ['approve', 'reject', 'cancel'])->name('leaves.transition');
         Route::post('leave-types', [LeaveController::class, 'storeType'])->name('leave-types.store');

@@ -437,7 +437,7 @@ class R15MailApprovalsTest extends TestCase
         $this->assertSame(2, $pages($pdfOf(Mail::queued(LeaveApprovalMail::class, fn ($m) => $m->step === 'management')->first())));
     }
 
-    public function test_super_admin_deletes_leave_and_it_leaves_the_roster(): void
+    public function test_super_admin_deletes_leave_for_good_one_or_many_and_it_leaves_the_roster(): void
     {
         Mail::fake();
         $bala = $this->employee('Bala');
@@ -447,16 +447,37 @@ class R15MailApprovalsTest extends TestCase
         $this->actingAs($this->hr)->post(route('admin.leaves.transition', [$leave, 'approve']), ['signature' => self::SIGNATURE])->assertSessionHasNoErrors();
         $this->actingAs($this->super)->post(route('admin.leaves.transition', [$leave, 'approve']), ['signature' => self::SIGNATURE])->assertSessionHasNoErrors();
         $this->assertSame('approved', $leave->fresh()->status);
-
-        $this->actingAs($this->super)->get(route('leaves.form', $leave))->assertSee('Delete leave')->assertDontSee('Cancel leave');
-        $this->actingAs($this->hr)->get(route('leaves.form', $leave))->assertSee('Cancel leave')->assertDontSee('Delete leave');
         $this->assertTrue($has());
+        $files = [$leave->fresh()->applicant_signature, $leave->fresh()->hod_signature];
+        Storage::disk('local')->assertExists($files);
 
-        $this->actingAs($this->super)->post(route('admin.leaves.transition', [$leave, 'cancel']))->assertSessionHasErrors('reason');
-        $this->actingAs($this->super)->post(route('admin.leaves.transition', [$leave, 'cancel']), ['reason' => 'Entered by mistake'])->assertSessionHasNoErrors();
-        $this->assertSame('cancelled', $leave->fresh()->status);
+        // Super Admin sees Delete (permanent) and Cancel; HR Admin only Cancel and cannot delete.
+        $this->actingAs($this->super)->get(route('leaves.form', $leave))->assertSee('data-testid="delete-leave"', false)->assertSee('Cancel leave');
+        $this->actingAs($this->hr)->get(route('leaves.form', $leave))->assertSee('Cancel leave')->assertDontSee('data-testid="delete-leave"', false);
+        $this->actingAs($this->hr)->post(route('admin.leaves.destroy', $leave), ['reason' => 'Mistake'])->assertForbidden();
+        $this->actingAs($this->hr)->get(route('admin.leaves.index'))->assertDontSee('data-testid="bulk-delete"', false);
+
+        $this->actingAs($this->super)->post(route('admin.leaves.destroy', $leave))->assertSessionHasErrors('reason');
+        $this->actingAs($this->super)->post(route('admin.leaves.destroy', $leave), ['reason' => 'Entered by mistake'])->assertRedirect(route('admin.leaves.index'));
+        $this->assertNull(Leave::find($leave->id));
         $this->assertFalse($has());
-        $this->assertSame('Entered by mistake', AuditLog::where('action', 'leave.cancelled')->latest('id')->value('reason'));
+        Storage::disk('local')->assertMissing($files);
+        $this->assertSame(0, LeaveApprovalToken::where('leave_id', $leave->id)->count());
+        $log = AuditLog::where('action', 'leave.deleted')->sole();
+        $this->assertSame(['Entered by mistake', 'Bala', 'approved'], [$log->reason, $log->old_values['employee'], $log->old_values['status']]);
+
+        // Bulk: tick two, one reason.
+        $a = $this->ask($this->employee('Chen'));
+        $b = $this->ask($this->employee('Dan'));
+        $this->actingAs($this->super)->get(route('admin.leaves.index'))->assertSee('data-testid="bulk-delete"', false)->assertSee('name="ids[]" value="'.$a->id.'"', false);
+        $this->actingAs($this->super)->post(route('admin.leaves.destroy-many'), ['ids' => [$a->id, $b->id]])->assertSessionHasErrors('reason');
+        $this->actingAs($this->super)->post(route('admin.leaves.destroy-many'), ['ids' => [$a->id, $b->id], 'reason' => 'Test data'])->assertSessionHas('status');
+        $this->assertSame(0, Leave::whereIn('id', [$a->id, $b->id])->count());
+        $this->assertSame(3, AuditLog::where('action', 'leave.deleted')->count());
+
+        // Admin > Leave tabs: no Whole year tab; the roster page prints and exports itself.
+        $this->actingAs($this->super)->get(route('admin.leave-board.index'))->assertDontSee('>Whole year<', false)
+            ->assertSee('data-testid="roster-print"', false)->assertSee('data-testid="roster-excel"', false);
     }
 
 }

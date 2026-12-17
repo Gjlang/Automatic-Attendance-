@@ -132,7 +132,7 @@
     @include('leaves._timeline')
 
     {{-- HR / Super Admin: decide and sign (the paper's HOD box). Never printed. --}}
-    @if ($canDecide || $canCancel || session('status') || $errors->any())
+    @if ($canDecide || $canCancel || $canDelete || session('status') || $errors->any())
         <div class="print:hidden max-w-3xl mx-auto px-4 pb-10 space-y-3">
             <x-flash />
             @if ($canDecide)
@@ -157,10 +157,19 @@
             @endif
             @if ($canCancel)
                 <form method="POST" action="{{ route('admin.leaves.transition', [$leave, 'cancel']) }}" class="flex flex-wrap gap-2 text-sm"
-                    data-confirm="{{ $canDelete ? 'Delete this leave? It is removed from the leave roster.' : 'Cancel this leave?' }}">
+                    data-confirm="Cancel this leave?">
                     @csrf
-                    <input name="reason" required placeholder="Reason to {{ $canDelete ? 'delete' : 'cancel' }}" class="flex-1 rounded-lg border-gray-300 text-sm" aria-label="Reason to {{ $canDelete ? 'delete' : 'cancel' }}">
-                    <button class="px-4 py-2 rounded-lg {{ $canDelete ? 'bg-red-700' : 'bg-gray-600' }} text-white">{{ $canDelete ? 'Delete leave' : 'Cancel leave' }}</button>
+                    <input name="reason" required placeholder="Reason to cancel" class="flex-1 rounded-lg border-gray-300 text-sm" aria-label="Reason to cancel">
+                    <button class="px-4 py-2 rounded-lg bg-gray-600 text-white">Cancel leave</button>
+                </form>
+            @endif
+            @if ($canDelete)
+                {{-- Super Admin only: removes the leave from the system (Leave records, roster, Excel). --}}
+                <form method="POST" action="{{ route('admin.leaves.destroy', $leave) }}" class="flex flex-wrap gap-2 text-sm" data-testid="delete-leave"
+                    data-confirm="Delete this leave permanently? It disappears from Leave records and the leave roster. This cannot be undone.">
+                    @csrf
+                    <input name="reason" required minlength="3" placeholder="Reason to delete" class="flex-1 rounded-lg border-gray-300 text-sm" aria-label="Reason to delete">
+                    <button class="px-4 py-2 rounded-lg bg-red-700 text-white">Delete leave</button>
                 </form>
             @endif
         </div>

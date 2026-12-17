@@ -430,6 +430,12 @@ goes to whoever is in the Reports recipient list.
   approvers see the MC before they sign, and with the approval email to the employee.
 - **Download PDF** (leave form, Admin > Leave records "PDF", My leave): the same PDF with the attachments, saved as
   "Leave form - <name> - <date>.pdf".
+- **Delete leave for good (Super Admin only).** Leave records: tick one or more and "Delete ticked" (one reason); or
+  "Delete leave" on the leave form. The leave leaves the system: Leave records, leave roster, Excel and balances;
+  approved days are freed on the attendance sheet, its email links, MC files and signatures are deleted. The audit
+  log keeps employee, type, dates, status and the reason. HR Admin keeps "Cancel leave" (record kept as Cancelled).
+- **Admin > Leave tabs:** the Whole year tab is gone; the Leave roster page has Print and Excel. HODs with the
+  Management role still see their read-only "Leave summary (whole year)".
 - **Remember me** on the login page, ticked by default: that device stays signed in (no 12-hour limit, no idle
   logout) until Logout or a password change. Untick it on a shared phone: the 12-hour limit and the admin idle
   logout then apply as before. The merge uses FPDI 2.6.12 / FPDF 1.9.0
