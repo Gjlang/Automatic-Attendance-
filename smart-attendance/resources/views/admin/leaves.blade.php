@@ -114,6 +114,7 @@
                                 <span class="text-gray-500">by {{ $leave->approver->name }}@if ($leave->decided_at) on {{ $leave->decided_at->uiDateTime() }}@endif</span>
                             @endif
                             <a href="{{ route('leaves.form', $leave) }}" class="ms-auto text-indigo-700 underline">Form</a>
+                            <a href="{{ route('leaves.form.pdf', [$leave, 'download' => 1]) }}" class="text-indigo-700 underline">PDF</a>
                         </div>
                         @if ($leave->note)
                             <div class="text-gray-600"><span class="text-gray-500">Reason:</span> {{ $leave->note }}</div>

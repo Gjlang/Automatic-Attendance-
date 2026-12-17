@@ -114,6 +114,16 @@ class LeaveFormPdfTest extends TestCase
         // The email after approval carries the same merged PDF.
         $this->assertSame(6, self::pages((string) LeaveUpdate::formPdf($leave)));
 
+        // Download: the same PDF saved as a file, from the form, the leave list and My leave.
+        $this->actingAs($hr)->get(route('leaves.form', $leave))->assertSee('Download PDF (with attachments)');
+        $dl = $this->actingAs($hr)->get(route('leaves.form.pdf', [$leave, 'download' => 1]))->assertOk();
+        $this->assertStringStartsWith('attachment; filename="Leave form - Bala - 14 Dec 2026.pdf"', (string) $dl->headers->get('Content-Disposition'));
+        $this->assertSame(6, self::pages($dl->getContent()));
+        $this->assertStringStartsWith('inline;', (string) $res->headers->get('Content-Disposition'));
+        $this->actingAs($hr)->get(route('admin.leaves.index'))->assertSee(route('leaves.form.pdf', [$leave, 'download' => 1]), false);
+        \App\Models\Setting::put('leave_requests_enabled', true);
+        $this->actingAs($bala)->get(route('leaves.mine'))->assertSee(route('leaves.form.pdf', [$leave, 'download' => 1]), false);
+
         // Same rule as the form: the employee may open their own, others may not.
         $this->actingAs($bala)->get(route('leaves.form.pdf', $leave))->assertOk();
         $other = User::factory()->create()->assignRole('Employee');

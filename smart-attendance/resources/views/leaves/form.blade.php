@@ -28,6 +28,7 @@
         @else
             <button type="button" data-print class="ms-auto px-4 py-2 rounded-lg bg-gray-800 text-white">Print / save as PDF</button>
         @endif
+        <a href="{{ route('leaves.form.pdf', [$leave, 'download' => 1]) }}" class="px-4 py-2 rounded-lg border border-gray-300 bg-white" data-testid="download-pdf">Download PDF{{ $leave->attachments ? ' (with attachments)' : '' }}</a>
     </div>
 
     <main class="sheet max-w-3xl mx-auto my-4 bg-white shadow rounded-xl p-8 text-sm space-y-6" data-testid="leave-form">

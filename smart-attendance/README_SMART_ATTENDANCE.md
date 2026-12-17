@@ -428,6 +428,8 @@ goes to whoever is in the Reports recipient list.
   with the letter on page 1, then each attachment on its own page (photo fitted to the page; a PDF with its own
   pages, captioned). The same PDF goes with every HOD / MANAGEMENT APPROVAL email (and the information copy), so
   approvers see the MC before they sign, and with the approval email to the employee.
+- **Download PDF** (leave form, Admin > Leave records "PDF", My leave): the same PDF with the attachments, saved as
+  "Leave form - <name> - <date>.pdf".
 - **Remember me** on the login page, ticked by default: that device stays signed in (no 12-hour limit, no idle
   logout) until Logout or a password change. Untick it on a shared phone: the 12-hour limit and the admin idle
   logout then apply as before. The merge uses FPDI 2.6.12 / FPDF 1.9.0

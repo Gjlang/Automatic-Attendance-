@@ -148,6 +148,7 @@
                         @if ($leave->days !== null) <span class="text-gray-500">{{ $leave->days }} working day(s)</span> @endif
                         <x-status-badge :status="$leave->status" />
                         <a href="{{ route('leaves.form', $leave) }}" class="text-xs text-indigo-700 underline">View / print form</a>
+                        <a href="{{ route('leaves.form.pdf', [$leave, 'download' => 1]) }}" class="text-xs text-indigo-700 underline">Download PDF</a>
                         @if ($leave->decision_reason)
                             <span class="basis-full text-gray-600">HR: {{ $leave->decision_reason }}</span>
                         @endif

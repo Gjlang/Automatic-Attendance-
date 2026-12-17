@@ -21,9 +21,15 @@ class LeaveFormController extends Controller
         $this->allow($request, $leave);
         ActivityLogger::access('leave_form', $leave->id, 'pdf');
 
+        $leave->loadMissing('user');
+        // ?download=1 saves the file; otherwise it opens in the browser to print. The name is ASCII-safe for the header.
+        $name = 'Leave form - '.$leave->user->name.' - '.$leave->start_date->format('d M Y').'.pdf';
+        $disposition = \Symfony\Component\HttpFoundation\HeaderUtils::makeDisposition(
+            $request->boolean('download') ? 'attachment' : 'inline', $name, \Illuminate\Support\Str::ascii($name) ?: 'leave-form.pdf');
+
         return response(\App\Support\LeaveFormPdf::make($leave), 200, [
             'Content-Type' => 'application/pdf',
-            'Content-Disposition' => 'inline; filename="leave-form-'.$leave->id.'.pdf"',
+            'Content-Disposition' => $disposition,
             'X-Content-Type-Options' => 'nosniff',
             'Cache-Control' => 'private, no-store',
         ]);
