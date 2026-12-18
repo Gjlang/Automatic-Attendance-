@@ -93,6 +93,22 @@ class AdminFoundationTest extends TestCase
 
     // ---------- roles ----------
 
+    public function test_home_keeps_sop_videos_under_attendance_and_settings_in_one_box(): void
+    {
+        $html = $this->actingAs($this->user('HR Admin'))->get('/dashboard')->assertOk()->getContent();
+        $sop = strpos($html, route('sop.index'));
+        $this->assertNotFalse($sop);
+        $this->assertLessThan(strpos($html, 'Asset loans'), $sop);
+        $this->assertSame(1, substr_count($html, 'data-testid="home-settings"'));
+        $box = substr($html, strpos($html, 'data-testid="home-settings"'));
+        foreach (['admin.settings.edit', 'admin.privacy.index', 'admin.gps-calibration', 'admin.qr', 'admin.logs.index', 'privacy.show'] as $name) {
+            $this->assertStringContainsString(route($name), $box);
+        }
+
+        $employee = $this->actingAs($this->user('Employee'))->get('/dashboard')->assertOk();
+        $employee->assertSee(route('sop.index'))->assertSee(route('privacy.show'))->assertDontSee(route('admin.settings.edit'));
+    }
+
     public function test_hr_cannot_edit_a_super_admin(): void
     {
         $hr = $this->user('HR Admin');

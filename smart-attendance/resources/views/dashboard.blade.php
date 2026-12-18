@@ -96,7 +96,11 @@
                                 @endif
                             </x-home-tile>
                         @endcan
+                        <x-home-tile :href="route('sop.index')" title="SOP videos" text="How-to videos for company procedures." />
                     </div>
+                @else
+                    {{-- SOP videos are for everyone signed in, also accounts that do not scan. --}}
+                    <div class="{{ $grid }}"><x-home-tile :href="route('sop.index')" title="SOP videos" text="How-to videos for company procedures." /></div>
                 @endcan
 
                 @if ($user->can('view-all-attendance') || $user->can('review-attendance') || $user->can('correct-attendance') || $user->can('view-reports') || $user->can('manage-employees'))
@@ -158,13 +162,6 @@
                 @endif
             </x-home-section>
 
-            {{-- SOP VIDEOS: everyone signed in --}}
-            <x-home-section title="SOP videos" subtitle="How-to videos for company procedures." color="gray">
-                <div class="{{ $grid }}">
-                    <x-home-tile :href="route('sop.index')" title="SOP videos" text="Watch the standard operating procedure videos." />
-                </div>
-            </x-home-section>
-
             {{-- PEOPLE (HR) --}}
             @can('manage-employees')
                 <x-home-section title="People" subtitle="Employees, schedules, holidays and leave." color="gray">
@@ -177,22 +174,36 @@
                 </x-home-section>
             @endcan
 
-            {{-- SETTINGS & PRIVACY --}}
+            {{-- SETTINGS & PRIVACY: one box that opens the list (details/summary: no JS, CSP-safe) --}}
             <x-home-section title="Settings and privacy" color="gray">
                 <div class="{{ $grid }}">
-                    <x-home-tile :href="route('privacy.show')" title="Privacy" text="What is collected, how long it is kept, download your data." />
-                    @can('manage-settings')
-                        <x-home-tile :href="route('admin.privacy.index')" title="Privacy officer" text="Requests, legal holds, retention, who can see what." />
-                        <x-home-tile :href="route('admin.settings.edit')" title="Settings" text="Check-out strictness, GPS values, windows." />
-                        <x-home-tile :href="route('admin.gps-calibration')" title="GPS calibration" text="Measure GPS at the office and set radius." />
-                        @can('view-face-data')
-                            <x-home-tile :href="route('admin.liveness-lab')" title="Liveness test lab" text="Compare live face, photo and screen scores." />
-                        @endcan
-                        <x-home-tile :href="route('admin.qr')" title="Office QR code" text="Print once and put it at the entrance." />
-                    @endcan
-                    @can('export-logs')
-                        <x-home-tile :href="route('admin.logs.index')" title="Logs and export" text="Every log, searchable, exportable as one workbook." />
-                    @endcan
+                    <details class="rounded-xl shadow-sm border border-gray-100 bg-white" data-testid="home-settings">
+                        <summary class="flex items-center justify-between gap-3 p-5 cursor-pointer list-none font-semibold">
+                            <span><span aria-hidden="true">&#9776;</span> Settings and privacy</span>
+                            <span class="text-gray-400" aria-hidden="true">&#9662;</span>
+                        </summary>
+                        <ul class="border-t border-gray-100 divide-y divide-gray-100">
+                            <li><a href="{{ route('privacy.show') }}" class="block px-5 py-3 hover:bg-gray-50"><span class="font-medium">Privacy</span> <span class="block text-sm text-gray-500">What is collected, how long it is kept, download your data.</span></a></li>
+                        @if ($user->can('manage-settings'))
+                            <li><a href="{{ route('admin.privacy.index') }}" class="block px-5 py-3 hover:bg-gray-50"><span class="font-medium">Privacy officer</span> <span class="block text-sm text-gray-500">Requests, legal holds, retention, who can see what.</span></a></li>
+                        @endif
+                        @if ($user->can('manage-settings'))
+                            <li><a href="{{ route('admin.settings.edit') }}" class="block px-5 py-3 hover:bg-gray-50"><span class="font-medium">Settings</span> <span class="block text-sm text-gray-500">Check-out, GPS, leave types, rules, reports, SOP videos.</span></a></li>
+                        @endif
+                        @if ($user->can('manage-settings'))
+                            <li><a href="{{ route('admin.gps-calibration') }}" class="block px-5 py-3 hover:bg-gray-50"><span class="font-medium">GPS calibration</span> <span class="block text-sm text-gray-500">Measure GPS at the office and set radius.</span></a></li>
+                        @endif
+                        @if ($user->can('manage-settings') && $user->can('view-face-data'))
+                            <li><a href="{{ route('admin.liveness-lab') }}" class="block px-5 py-3 hover:bg-gray-50"><span class="font-medium">Liveness test lab</span> <span class="block text-sm text-gray-500">Compare live face, photo and screen scores.</span></a></li>
+                        @endif
+                        @if ($user->can('manage-settings'))
+                            <li><a href="{{ route('admin.qr') }}" class="block px-5 py-3 hover:bg-gray-50"><span class="font-medium">Office QR code</span> <span class="block text-sm text-gray-500">Print once and put it at the entrance.</span></a></li>
+                        @endif
+                        @if ($user->can('export-logs'))
+                            <li><a href="{{ route('admin.logs.index') }}" class="block px-5 py-3 hover:bg-gray-50"><span class="font-medium">Logs and export</span> <span class="block text-sm text-gray-500">Every log, searchable, exportable as one workbook.</span></a></li>
+                        @endif
+                        </ul>
+                    </details>
                 </div>
             </x-home-section>
         </div>

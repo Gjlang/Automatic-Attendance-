@@ -4,13 +4,12 @@
     $groups = [
         'Attendance' => [
             ['Attendance dashboard', 'admin.attendance.index', 'view-all-attendance', 'admin.attendance.*'],
-            ['Check photos', 'admin.photos.index', 'view-attendance-photos', ['admin.photos.*', 'admin.days.photos']],
-            ['Corrections', 'admin.corrections.index', 'correct-attendance', ['admin.corrections.*', 'admin.days.show']],
             ['Leave records', 'admin.leaves.index', 'manage-employees', 'admin.leaves.*'],
             ['Leave roster', 'admin.leave-board.index', 'manage-employees', ['admin.leave-board.index', 'admin.leave-board.year']],
             ...($user->can('manage-employees') ? [] : [['Leave summary (whole year)', 'admin.leave-board.year', 'view-reports', 'admin.leave-board.*']]),
             ['Reports', 'admin.reports.index', 'view-reports', 'admin.reports.*'],
             ['Payroll export', 'admin.payroll.index', 'manage-employees', 'admin.payroll.*'],
+            ['Corrections', 'admin.corrections.index', 'correct-attendance', ['admin.corrections.*', 'admin.days.show']],
         ],
         'Assets & Loans' => [
             ['Assets & Loans', 'admin.assets-loans', 'approve-loans', ['admin.assets-loans', 'admin.loan-requests.*', 'admin.loans.*']],
@@ -28,6 +27,7 @@
             ['GPS calibration', 'admin.gps-calibration', 'manage-settings', 'admin.gps-calibration*'],
             ['Liveness test lab', 'admin.liveness-lab', ['manage-settings', 'view-face-data'], 'admin.liveness-lab*'],
             ['Office QR code', 'admin.qr', 'manage-settings', 'admin.qr*'],
+            ['Check photos', 'admin.photos.index', 'view-attendance-photos', ['admin.photos.*', 'admin.days.photos']],
             ['Logs and export', 'admin.logs.index', 'export-logs', ['admin.logs.*', 'admin.exports.*']],
         ],
     ];
