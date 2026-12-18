@@ -7,7 +7,7 @@
             ['Check photos', 'admin.photos.index', 'view-attendance-photos', ['admin.photos.*', 'admin.days.photos']],
             ['Corrections', 'admin.corrections.index', 'correct-attendance', ['admin.corrections.*', 'admin.days.show']],
             ['Leave records', 'admin.leaves.index', 'manage-employees', 'admin.leaves.*'],
-            ['Leave roster', 'admin.leave-board.index', 'manage-employees', ['admin.leave-board.*', 'admin.leave-reports.*', 'admin.sop-videos.*']],
+            ['Leave roster', 'admin.leave-board.index', 'manage-employees', ['admin.leave-board.index', 'admin.leave-board.year']],
             ...($user->can('manage-employees') ? [] : [['Leave summary (whole year)', 'admin.leave-board.year', 'view-reports', 'admin.leave-board.*']]),
             ['Reports', 'admin.reports.index', 'view-reports', 'admin.reports.*'],
             ['Payroll export', 'admin.payroll.index', 'manage-employees', 'admin.payroll.*'],
@@ -23,7 +23,7 @@
             ['Holidays', 'admin.holidays.index', 'manage-employees', 'admin.holidays.*'],
         ],
         'Settings' => [
-            ['Settings', 'admin.settings.edit', 'manage-settings', 'admin.settings.*'],
+            ['Settings', 'admin.settings.edit', 'manage-settings', ['admin.settings.*', 'admin.leave-types.*', 'admin.leave-board.rules', 'admin.leave-reports.*', 'admin.sop-videos.*']],
             ['Privacy officer', 'admin.privacy.index', 'manage-settings', ['admin.privacy.*', 'admin.access-matrix']],
             ['GPS calibration', 'admin.gps-calibration', 'manage-settings', 'admin.gps-calibration*'],
             ['Liveness test lab', 'admin.liveness-lab', ['manage-settings', 'view-face-data'], 'admin.liveness-lab*'],

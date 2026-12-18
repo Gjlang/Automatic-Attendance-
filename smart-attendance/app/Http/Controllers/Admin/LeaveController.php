@@ -31,6 +31,17 @@ class LeaveController extends Controller
             'actions' => LeaveService::TRANSITIONS,
             'typeChoices' => LeaveType::choices(),
             'typeLabels' => LeaveType::labels(),
+        ]);
+    }
+
+    /** Settings > Leave types: add a type or switch one off. */
+    public function types(Request $request)
+    {
+        $this->allow($request);
+
+        return view('admin.leave-types', [
+            'tab' => 'types',
+            'typeChoices' => LeaveType::choices(),
             'leaveTypes' => LeaveType::orderBy('name')->get(),
         ]);
     }

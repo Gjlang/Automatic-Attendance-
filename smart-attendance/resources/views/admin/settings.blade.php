@@ -7,6 +7,7 @@
 
     <div class="py-6">
         <div class="max-w-3xl mx-auto sm:px-6 lg:px-8 space-y-4">
+            @include('admin._settings-tabs', ['tab' => 'general'])
             <x-flash />
 
             {{-- Jump to a section; the page stays one form so one Save keeps every value. --}}

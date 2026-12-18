@@ -213,13 +213,26 @@ class LeaveAndShiftsTest extends TestCase
         $this->assertSame(Leave::TYPES, array_keys(LeaveType::choices()));
     }
 
+    public function test_leave_set_up_pages_live_under_settings_and_leave_records_starts_with_the_filters(): void
+    {
+        $this->actingAs($this->hr)->get('/admin/leave-types')->assertOk()->assertSee('aria-label="Settings pages"', false)
+            ->assertSee('data-testid="leave-types"', false)->assertSee('Leave rules')->assertSee('SOP videos');
+
+        $page = $this->actingAs($this->hr)->get('/admin/leaves')->assertOk()
+            ->assertDontSee('data-testid="leave-types"', false)->assertDontSee('Leave rules')->assertSee('+ Record leave');
+        $html = $page->getContent();
+        $this->assertLessThan(strpos($html, 'data-testid="record-leave"'), strpos($html, 'data-testid="leave-filters"'));
+
+        $this->actingAs($this->employee())->get('/admin/leave-types')->assertForbidden();
+    }
+
     public function test_adding_a_type_keeps_built_ins_and_switched_off_types_are_refused(): void
     {
         $user = $this->employee();
         $this->actingAs($this->hr)->post('/admin/leave-types', ['key' => 'maternity', 'name' => 'Maternity'])->assertSessionHasNoErrors();
 
         $this->assertEqualsCanonicalizing([...Leave::TYPES, 'maternity'], LeaveType::pluck('key')->all());
-        $this->actingAs($this->hr)->get('/admin/leaves')->assertSee('Maternity');
+        $this->actingAs($this->hr)->get('/admin/leave-types')->assertSee('Maternity');
 
         $sick = LeaveType::where('key', 'sick')->sole();
         $this->actingAs($this->hr)->post("/admin/leave-types/{$sick->id}/toggle")->assertSessionHasNoErrors();

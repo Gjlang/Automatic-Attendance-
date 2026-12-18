@@ -6,7 +6,7 @@
     @php($field = 'rounded-lg border-gray-300 text-sm')
     <div class="py-6">
         <div class="max-w-4xl mx-auto sm:px-6 lg:px-8 space-y-4">
-            @include('admin.leave-board._tabs')
+            @include('admin._settings-tabs')
             <x-flash />
 
             <section class="bg-white shadow rounded-xl p-4 space-y-3 text-sm">

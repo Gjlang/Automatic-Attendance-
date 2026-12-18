@@ -199,6 +199,7 @@ Route::middleware('auth')->group(function () {
         Route::post('leaves/{leave}/delete', [LeaveController::class, 'destroy'])->middleware('throttle:20,1')->name('leaves.destroy');
         Route::post('leaves/{leave}/{action}', [LeaveController::class, 'transition'])
             ->whereIn('action', ['approve', 'reject', 'cancel'])->name('leaves.transition');
+        Route::get('leave-types', [LeaveController::class, 'types'])->name('leave-types.index');
         Route::post('leave-types', [LeaveController::class, 'storeType'])->name('leave-types.store');
         Route::post('leave-types/{type}/toggle', [LeaveController::class, 'toggleType'])->name('leave-types.toggle');
         // Admin > Leave tabs (R14): board, whole year, rules + start next year, report emails, SOP videos.
