@@ -9,7 +9,7 @@
 
 <x-mail::panel>
 @if ($showEmployee)
-**{{ $leave->user->name }}** ({{ $leave->user->employee_id }})<br>
+**{{ $leave->user->label() }}**<br>
 @endif
 Type: {{ $type }}<br>
 {{ $leave->start_date->uiDate() }} to {{ $leave->end_date->uiDate() }} ({{ $workingDays }} working day(s), weekends and public holidays not counted)

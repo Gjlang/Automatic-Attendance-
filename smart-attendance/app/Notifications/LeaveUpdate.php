@@ -54,14 +54,16 @@ class LeaveUpdate extends Notification implements ShouldQueue
         $l = $this->leave;
         [$subject, $intro] = $this->text();
 
-        $mail = (new MailMessage)->subject(config('app.name').': '.$subject);
+        // The employee "ID - Name" in every leave email subject (R23), unless the subject already names them.
+        $who = $l?->user?->label();
+        $mail = (new MailMessage)->subject(config('app.name').': '.$subject.($who && ! str_contains($subject, $who) ? ' - '.$who : ''));
         // Approved: the signed leave form as a PDF (R15). A PDF problem never stops the email.
         if ($this->kind === 'decided' && $l->status === 'approved' && ($pdf = self::formPdf($l))) {
             $mail->attachData($pdf, 'leave-form-'.$l->start_date->format('Y-m-d').'.pdf', ['mime' => 'application/pdf']);
         }
 
         return $mail->markdown('mail.leave', [
-            'greeting' => $notifiable instanceof AnonymousNotifiable ? 'Hello,' : 'Hello '.$notifiable->name.',',
+            'greeting' => $notifiable instanceof AnonymousNotifiable ? 'Hello,' : 'Hello '.$notifiable->label().',',
             'intro' => $intro,
             'leave' => $l,
             'type' => LeaveType::labels()[$l->type] ?? ucfirst($l->type),
@@ -95,7 +97,7 @@ class LeaveUpdate extends Notification implements ShouldQueue
 
     private function text(): array
     {
-        $name = $this->leave?->user?->name;
+        $name = $this->leave?->user?->label(); // "ID - Name" in every email (R23)
 
         return match (true) {
             $this->kind === 'submitted' => ["New leave request from {$name}", "{$name} asked for leave. Please open the request, check the proof and approve or reject it."],

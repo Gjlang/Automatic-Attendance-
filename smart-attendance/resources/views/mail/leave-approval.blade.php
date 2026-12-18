@@ -5,9 +5,9 @@
 This leave request is still waiting for your decision.
 @endif
 @if ($info)
-{{ $leave->user->name }} asked for leave. **For your information only, nothing to do now.** The HOD ({{ implode(', ', $hods) }}) reviews and signs first; after the HOD approves you get the "MANAGEMENT APPROVAL" email to sign.
+{{ $leave->user->label() }} asked for leave. **For your information only, nothing to do now.** The HOD ({{ implode(', ', $hods) }}) reviews and signs first; after the HOD approves you get the "MANAGEMENT APPROVAL" email to sign.
 @else
-{{ $leave->user->name }} asked for leave. Please review it and sign to approve, or reject it with a reason.
+{{ $leave->user->label() }} asked for leave. Please review it and sign to approve, or reject it with a reason.
 @endif
 
 <x-mail::panel>

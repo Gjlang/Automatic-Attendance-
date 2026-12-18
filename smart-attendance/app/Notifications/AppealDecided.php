@@ -28,7 +28,7 @@ class AppealDecided extends Notification implements ShouldQueue, TextMessage
     public function toMail(object $notifiable): MailMessage
     {
         return (new MailMessage)
-            ->subject(config('app.name').': appeal '.$this->appeal['status'])
+            ->subject(config('app.name').': appeal '.$this->appeal['status'].(method_exists($notifiable, 'label') ? ' - '.$notifiable->label() : ''))
             ->line($this->sentence())
             ->line('HR comment: '.$this->appeal['decision_reason'])
             ->action('View my attendance', route('attendance.mine', ['month' => substr($this->appeal['work_date'], 0, 7)]));

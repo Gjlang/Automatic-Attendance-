@@ -5,7 +5,7 @@
 
 <x-mail::panel>
 **Request #{{ $request?->id }}**<br>
-Borrower: **{{ $first?->user?->name }}**@if ($first?->user?->department) ({{ $first->user->department->name }})@endif<br>
+Borrower: **{{ $first?->user?->label() }}**@if ($first?->user?->department) ({{ $first->user->department->name }})@endif<br>
 @if ($first)
 Dates: {{ $first->date_out->uiDay() }} to {{ $first->expected_return->uiDay() }}<br>
 @endif

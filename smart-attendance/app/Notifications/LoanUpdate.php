@@ -83,7 +83,7 @@ class LoanUpdate extends Notification implements ShouldQueue
     {
         $this->loans ??= new Collection;
         [$subject, $intro] = $this->text();
-        $greeting = $notifiable instanceof AnonymousNotifiable ? 'Hello,' : 'Hello '.$notifiable->name.',';
+        $greeting = $notifiable instanceof AnonymousNotifiable ? 'Hello,' : 'Hello '.$notifiable->label().',';
         $message = (new MailMessage)->subject(config('app.name').': '.$subject);
 
         if ($this->kind === 'submitted') {
@@ -185,7 +185,7 @@ class LoanUpdate extends Notification implements ShouldQueue
     private function text(): array
     {
         $first = ($this->loans ?? new Collection)->first();
-        $borrower = $first?->user?->name;
+        $borrower = $first?->user?->label();
 
         return match ($this->kind) {
             'submitted' => ["New borrow request from {$borrower}", "{$borrower} asked to borrow these items. Please approve or reject the request."],

@@ -55,6 +55,6 @@ class AttendanceNeedsReview extends Notification implements ShouldQueue, TextMes
 
     private function format(array $l): string
     {
-        return sprintf('%s (%s) - %s %s - %s', $l['name'] ?? '?', $l['employee_id'] ?? 'no ID', $l['date'], $l['time'], $l['status']);
+        return sprintf('%s - %s %s - %s', \App\Models\User::labelOf($l['employee_id'] ?? null, $l['name'] ?? '?'), $l['date'], $l['time'], $l['status']);
     }
 }

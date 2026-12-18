@@ -30,7 +30,10 @@ class LeaveApprovalMail extends Mailable implements ShouldQueue, ShouldBeEncrypt
 
     public function envelope(): Envelope
     {
-        return new Envelope(subject: LeaveApprovalService::STEPS[$this->step]['subject'].($this->info ? ' (for your information)' : ''));
+        // "HOD APPROVAL - GV - Gilang": every email names the employee "ID - Name" (R23).
+        $who = Leave::with('user')->find($this->leaveId)?->user?->label();
+
+        return new Envelope(subject: LeaveApprovalService::STEPS[$this->step]['subject'].($who ? ' - '.$who : '').($this->info ? ' (for your information)' : ''));
     }
 
     public function content(): Content

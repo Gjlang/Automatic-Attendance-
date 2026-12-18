@@ -279,7 +279,7 @@ class LeaveApprovalService
         $files = count($leave->attachments ?? []);
 
         return [
-            'Employee' => $leave->user->name.($leave->user->employee_id ? ' ('.$leave->user->employee_id.')' : ''),
+            'Employee' => $leave->user->label(),
             'Company' => $leave->company ?: '-',
             'Leave type' => LeaveType::labels()[$leave->type] ?? ucfirst($leave->type),
             'Dates' => $leave->start_date->format('D d M Y').($leave->start_date->isSameDay($leave->end_date) ? '' : ' to '.$leave->end_date->format('D d M Y')),

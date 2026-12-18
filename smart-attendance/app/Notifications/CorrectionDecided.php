@@ -19,7 +19,7 @@ class CorrectionDecided extends Notification
     public function toMail(object $notifiable): MailMessage
     {
         return (new MailMessage)
-            ->subject(config('app.name').': correction request '.$this->request->status)
+            ->subject(config('app.name').': correction request '.$this->request->status.' - '.$notifiable->label())
             ->line('Your correction request for '.$this->request->work_date->format('d M Y').' was '.$this->request->status.'.')
             ->line('HR comment: '.$this->request->decision_reason)
             ->action('View my requests', route('corrections.index'));

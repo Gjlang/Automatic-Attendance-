@@ -97,7 +97,7 @@ class R15MailApprovalsTest extends TestCase
         $leave = $this->ask($bala);
 
         $this->assertSame(['media3@bluedale.com.my', 'chang@bluedale.com.my'], $this->sent('hod'));
-        $this->assertSame('HOD APPROVAL', (new LeaveApprovalMail($leave->id, 'hod', 'https://x.test'))->envelope()->subject);
+        $this->assertSame('HOD APPROVAL - Bala', (new LeaveApprovalMail($leave->id, 'hod', 'https://x.test'))->envelope()->subject); // + "ID - Name" (no ID: the name)
         $this->assertSame(2, MailDelivery::where('kind', 'leave_hod')->where('ref_id', $leave->id)->count());
 
         // The page: summary, no menu / no link into the app. Approve needs a signature.
@@ -119,7 +119,7 @@ class R15MailApprovalsTest extends TestCase
         // Step 2 to management (the gmail, Annie, Lyndon), with the HOD's name, time and signature.
         $this->assertSame(['gilangeko70@gmail.com', 'annie@bluedale.com.my', 'lyndon@bluedale.com.my'], $this->sent('management'));
         $mgmtMail = new LeaveApprovalMail($leave->id, 'management', 'https://x.test/review');
-        $this->assertSame('MANAGEMENT APPROVAL', $mgmtMail->envelope()->subject);
+        $this->assertSame('MANAGEMENT APPROVAL - Bala', $mgmtMail->envelope()->subject);
         $html = $mgmtMail->render();
         $this->assertStringContainsString('HOD approved:', $html);
         $this->assertStringContainsString('Review and sign', $html);
@@ -305,7 +305,8 @@ class R15MailApprovalsTest extends TestCase
         $html = $info->first()->render();
         $this->assertStringContainsString('For your information only', $html);
         $this->assertStringNotContainsString('Review and sign', $html);
-        $this->assertSame('HOD APPROVAL (for your information)', $info->first()->envelope()->subject);
+        $this->assertStringEndsWith(' (for your information)', $info->first()->envelope()->subject);
+        $this->assertStringStartsWith('HOD APPROVAL - ', $info->first()->envelope()->subject);
         $this->assertSame(0, LeaveApprovalToken::where('leave_id', $leave->id)->where('email', 'annie@bluedale.com.my')->count()); // cannot sign at HOD
 
         Carbon::setTestNow('2026-12-10 16:00:00'); // reminders go to the HODs only, no second info copy

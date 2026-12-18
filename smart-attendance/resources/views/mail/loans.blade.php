@@ -9,7 +9,7 @@
 
 <x-mail::panel>
 @foreach ($loans as $loan)
-**{{ $loan->asset->code }} · {{ $loan->asset->name }}**@if ($showBorrower) — {{ $loan->user->name }}@endif<br>
+**{{ $loan->asset->code }} · {{ $loan->asset->name }}**@if ($showBorrower) — {{ $loan->user->label() }}@endif<br>
 @if ($details)
 Category: {{ $loan->asset->category?->name }}<br>
 @endif

@@ -63,6 +63,11 @@ class R23EmergencyLeaveTest extends TestCase
         $leave = Leave::sole();
         $this->assertSame(['emergency', 'pending', 1.0], [$leave->type, $leave->status, (float) $leave->days]);
         $this->assertTrue($state()['too_early']); // waiting: still locked
+        // Emails name the employee "ID - Name", subject and text.
+        $hodMail = Mail::queued(LeaveApprovalMail::class, fn ($m) => $m->hasTo('chang@bluedale.com.my'))->first();
+        $this->assertSame('HOD APPROVAL - GV - Gilang', $hodMail->envelope()->subject);
+        $this->assertStringContainsString('GV - Gilang asked for leave', $hodMail->render());
+        $this->assertStringNotContainsString('Gilang (GV)', $hodMail->render());
 
         // HOD approves by email: still locked (Management next).
         $this->post($this->link('chang@bluedale.com.my', 'hod'), ['decision' => 'approve', 'sign' => LeaveAndShiftsTest::SIGNATURE]);

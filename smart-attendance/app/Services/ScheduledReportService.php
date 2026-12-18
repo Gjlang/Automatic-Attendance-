@@ -142,9 +142,10 @@ class ScheduledReportService
         return [
             'date' => today()->format('l, d F Y'),
             'at' => $at,
-            'in' => $in->map(fn ($r) => ['name' => $r['name'], 'time' => $r['check_in'], 'late' => $r['late_minutes']])->values()->all(),
-            'not_in' => $notIn->pluck('name')->values()->all(),
-            'leave' => $leave->pluck('name')->values()->all(),
+            // Emails name people "ID - Name" (R23).
+            'in' => $in->map(fn ($r) => ['name' => \App\Models\User::labelOf($r['employee_id'] ?? null, $r['name']), 'time' => $r['check_in'], 'late' => $r['late_minutes']])->values()->all(),
+            'not_in' => $notIn->map(fn ($r) => \App\Models\User::labelOf($r['employee_id'] ?? null, $r['name']))->values()->all(),
+            'leave' => $leave->map(fn ($r) => \App\Models\User::labelOf($r['employee_id'] ?? null, $r['name']))->values()->all(),
             'counts' => ['Checked in' => $in->count(), 'Not checked in yet' => $notIn->count(), 'On leave' => $leave->count(), 'Employees' => $rows->count()],
             'filename' => $report['filename'].'.xlsx',
             'attachment' => base64_encode($bytes), // text, so the queued job payload stays valid JSON
