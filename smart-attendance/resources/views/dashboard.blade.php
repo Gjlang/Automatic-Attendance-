@@ -89,13 +89,6 @@
                         <x-home-tile :href="route('corrections.index')" title="Correction requests" text="Forgot to scan? Ask HR to fix it.">
                             @if ($user->unreadNotifications()->whereIn('type', \App\Http\Controllers\CorrectionController::NOTIFICATION_TYPES)->exists()) <span class="ml-1 px-2 rounded-full bg-indigo-600 text-white text-xs">new</span> @endif
                         </x-home-tile>
-                        @can('manage-employees')
-                            <x-home-tile :href="route('admin.leaves.index')" title="Leave records" text="Everyone's leave forms: review, sign and approve.">
-                                @if ($leavePending)
-                                    <span class="ms-1 inline-flex items-center justify-center min-w-5 px-1.5 rounded-full bg-amber-500 text-white text-xs" aria-label="{{ $leavePending }} pending leave requests">{{ $leavePending }}</span>
-                                @endif
-                            </x-home-tile>
-                        @endcan
                         <x-home-tile :href="route('sop.index')" title="SOP videos" text="How-to videos for company procedures." />
                     </div>
                 @else
@@ -116,9 +109,6 @@
                                     <span class="ms-1 inline-flex items-center justify-center min-w-6 px-2 rounded-full bg-amber-500 text-white text-xs" aria-label="{{ $waiting }} waiting for review">{{ $waiting }}</span>
                                 @endif
                             </x-home-tile>
-                        @endcan
-                        @can('view-attendance-photos')
-                            <x-home-tile :href="route('admin.photos.index')" title="Check photos" text="Compare each scan selfie with the registered face." />
                         @endcan
                         @can('correct-attendance')
                             <x-home-tile :href="route('admin.corrections.index')" title="Corrections" text="Employee requests and authorised absences." />
@@ -162,50 +152,7 @@
                 @endif
             </x-home-section>
 
-            {{-- PEOPLE (HR) --}}
-            @can('manage-employees')
-                <x-home-section title="People" subtitle="Employees, schedules, holidays and leave." color="gray">
-                    <div class="{{ $grid }}">
-                        <x-home-tile :href="route('admin.employees.index')" title="Employees" text="Add and manage accounts and roles." />
-                        <x-home-tile :href="route('admin.departments.index')" title="Departments" text="Teams employees belong to." />
-                        <x-home-tile :href="route('admin.schedules.index')" title="Work schedules" text="Start, end and grace minutes." />
-                        <x-home-tile :href="route('admin.holidays.index')" title="Holidays" text="Public and company holidays." />
-                    </div>
-                </x-home-section>
-            @endcan
 
-            {{-- SETTINGS & PRIVACY: one box that opens the list (details/summary: no JS, CSP-safe) --}}
-            <x-home-section title="Settings and privacy" color="gray">
-                <div class="{{ $grid }}">
-                    <details class="rounded-xl shadow-sm border border-gray-100 bg-white" data-testid="home-settings">
-                        <summary class="flex items-center justify-between gap-3 p-5 cursor-pointer list-none font-semibold">
-                            <span><span aria-hidden="true">&#9776;</span> Settings and privacy</span>
-                            <span class="text-gray-400" aria-hidden="true">&#9662;</span>
-                        </summary>
-                        <ul class="border-t border-gray-100 divide-y divide-gray-100">
-                            <li><a href="{{ route('privacy.show') }}" class="block px-5 py-3 hover:bg-gray-50"><span class="font-medium">Privacy</span> <span class="block text-sm text-gray-500">What is collected, how long it is kept, download your data.</span></a></li>
-                        @if ($user->can('manage-settings'))
-                            <li><a href="{{ route('admin.privacy.index') }}" class="block px-5 py-3 hover:bg-gray-50"><span class="font-medium">Privacy officer</span> <span class="block text-sm text-gray-500">Requests, legal holds, retention, who can see what.</span></a></li>
-                        @endif
-                        @if ($user->can('manage-settings'))
-                            <li><a href="{{ route('admin.settings.edit') }}" class="block px-5 py-3 hover:bg-gray-50"><span class="font-medium">Settings</span> <span class="block text-sm text-gray-500">Check-out, GPS, leave types, rules, reports, SOP videos.</span></a></li>
-                        @endif
-                        @if ($user->can('manage-settings'))
-                            <li><a href="{{ route('admin.gps-calibration') }}" class="block px-5 py-3 hover:bg-gray-50"><span class="font-medium">GPS calibration</span> <span class="block text-sm text-gray-500">Measure GPS at the office and set radius.</span></a></li>
-                        @endif
-                        @if ($user->can('manage-settings') && $user->can('view-face-data'))
-                            <li><a href="{{ route('admin.liveness-lab') }}" class="block px-5 py-3 hover:bg-gray-50"><span class="font-medium">Liveness test lab</span> <span class="block text-sm text-gray-500">Compare live face, photo and screen scores.</span></a></li>
-                        @endif
-                        @if ($user->can('manage-settings'))
-                            <li><a href="{{ route('admin.qr') }}" class="block px-5 py-3 hover:bg-gray-50"><span class="font-medium">Office QR code</span> <span class="block text-sm text-gray-500">Print once and put it at the entrance.</span></a></li>
-                        @endif
-                        @if ($user->can('export-logs'))
-                            <li><a href="{{ route('admin.logs.index') }}" class="block px-5 py-3 hover:bg-gray-50"><span class="font-medium">Logs and export</span> <span class="block text-sm text-gray-500">Every log, searchable, exportable as one workbook.</span></a></li>
-                        @endif
-                        </ul>
-                    </details>
-                </div>
-            </x-home-section>
         </div>
     </div>
 </x-app-layout>

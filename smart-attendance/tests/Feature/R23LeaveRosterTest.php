@@ -137,7 +137,7 @@ class R23LeaveRosterTest extends TestCase
         $board = fn () => app(LeaveBoardService::class)->board(2026, null, false)['rows']->pluck('user.name')
             ->filter(fn ($n) => in_array($n, ['Aisha', 'Bala', 'Gilang'], true))->values()->all();
         $this->assertSame(['Aisha', 'Bala', 'Gilang'], $board()); // A-Z at first
-        $this->actingAs($this->hr)->get(route('admin.leave-board.index'))->assertSee('data-move="up"', false)
+        $this->actingAs($this->hr)->get(route('admin.leave-board.index', ['edit' => 1]))->assertSee('data-move="up"', false)
             ->assertSee('name="rows['.$this->gilang->id.'][order]"', false)->assertSee('GV - Gilang');
 
         $this->save([], [$this->gilang->id => 1, $this->aisha->id => 2, $this->bala->id => 3])->assertSessionHasNoErrors();
@@ -153,6 +153,18 @@ class R23LeaveRosterTest extends TestCase
         $this->save([], [$this->gilang->id => 1, $this->aisha->id => 2, $this->bala->id => 3]);
         $this->assertSame(1, AuditLog::where('action', 'leave_roster.reordered')->count());
         // While searching there are no arrows (a partial list cannot be ordered).
-        $this->actingAs($this->hr)->get(route('admin.leave-board.index', ['q' => 'Gil']))->assertDontSee('data-move="up"', false);
+        $this->actingAs($this->hr)->get(route('admin.leave-board.index', ['q' => 'Gil', 'edit' => 1]))->assertDontSee('data-move="up"', false);
+    }
+
+    public function test_roster_is_a_tidy_sheet_until_edit_roster_is_clicked(): void
+    {
+        $this->save([$this->gilang->id => [12 => '15 - AL']])->assertSessionHasNoErrors();
+
+        $view = $this->actingAs($this->hr)->get(route('admin.leave-board.index', ['year' => 2026]))->assertOk()
+            ->assertSee('data-testid="roster-edit"', false)->assertSee('15 - AL')
+            ->assertDontSee('<textarea', false)->assertDontSee('data-move="up"', false)->assertDontSee('Save changes');
+
+        $this->get(route('admin.leave-board.index', ['year' => 2026, 'edit' => 1]))->assertOk()
+            ->assertSee('data-testid="roster-done"', false)->assertSee('<textarea', false)->assertSee('Save changes');
     }
 }

@@ -93,20 +93,22 @@ class AdminFoundationTest extends TestCase
 
     // ---------- roles ----------
 
-    public function test_home_keeps_sop_videos_under_attendance_and_settings_in_one_box(): void
+    public function test_home_keeps_sop_videos_under_attendance_and_settings_only_in_the_menu(): void
     {
         $html = $this->actingAs($this->user('HR Admin'))->get('/dashboard')->assertOk()->getContent();
         $sop = strpos($html, route('sop.index'));
         $this->assertNotFalse($sop);
         $this->assertLessThan(strpos($html, 'Asset loans'), $sop);
-        $this->assertSame(1, substr_count($html, 'data-testid="home-settings"'));
-        $box = substr($html, strpos($html, 'data-testid="home-settings"'));
-        foreach (['admin.settings.edit', 'admin.privacy.index', 'admin.gps-calibration', 'admin.qr', 'admin.logs.index', 'privacy.show'] as $name) {
-            $this->assertStringContainsString(route($name), $box);
-        }
+        $this->assertStringNotContainsString('Settings and privacy', $html);
+        $this->assertStringNotContainsString('Teams employees belong to.', $html); // People: top menu only
+        $this->assertStringNotContainsString('Compare each scan selfie', $html); // Check photos: Settings menu only
+        $this->assertSame(1, substr_count($html, 'Record, approve, reject or cancel leave.'));
+        $this->assertStringNotContainsString('leave forms: review, sign and approve', $html);
+        $this->assertStringContainsString(route('admin.settings.edit'), $html); // top menu
 
-        $employee = $this->actingAs($this->user('Employee'))->get('/dashboard')->assertOk();
-        $employee->assertSee(route('sop.index'))->assertSee(route('privacy.show'))->assertDontSee(route('admin.settings.edit'));
+        // Employees still reach the privacy notice from the account menu.
+        $this->actingAs($this->user('Employee'))->get('/dashboard')->assertOk()
+            ->assertSee(route('sop.index'))->assertSee(route('privacy.show'))->assertDontSee(route('admin.settings.edit'));
     }
 
     public function test_hr_cannot_edit_a_super_admin(): void
