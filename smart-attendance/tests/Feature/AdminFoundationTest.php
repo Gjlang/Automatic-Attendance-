@@ -111,6 +111,16 @@ class AdminFoundationTest extends TestCase
             ->assertSee(route('sop.index'))->assertSee(route('privacy.show'))->assertDontSee(route('admin.settings.edit'));
     }
 
+    public function test_review_and_corrections_are_one_home_tile_with_tabs(): void
+    {
+        $hr = $this->user('HR Admin');
+        $this->actingAs($hr)->get('/dashboard')->assertSee('Review &amp; corrections', false)->assertDontSee('Employee requests and authorised absences.');
+        foreach (['/admin/review', '/admin/corrections'] as $url) {
+            $this->actingAs($hr)->get($url)->assertOk()->assertSee('aria-label="Review and corrections"', false)
+                ->assertSee(route('admin.review.index'))->assertSee(route('admin.corrections.index'));
+        }
+    }
+
     public function test_people_pages_sit_under_settings_with_tabs(): void
     {
         $hr = $this->user('HR Admin');

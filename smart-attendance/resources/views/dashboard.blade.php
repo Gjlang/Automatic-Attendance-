@@ -102,17 +102,14 @@
                         @can('view-all-attendance')
                             <x-home-tile :href="route('admin.attendance.index')" title="Attendance dashboard" text="Today's overview, all employees, charts." />
                         @endcan
-                        @can('review-attendance')
-                            <x-home-tile :href="route('admin.review.index')" title="Review queue" text="Rejected, pending and flagged scans.">
-                                @php($waiting = app(\App\Services\ReviewService::class)->waitingCount())
+                        @if ($user->can('review-attendance') || $user->can('correct-attendance'))
+                            <x-home-tile :href="route($user->can('review-attendance') ? 'admin.review.index' : 'admin.corrections.index')" title="Review & corrections" text="Flagged scans, employee correction requests and authorised absences.">
+                                @php($waiting = $user->can('review-attendance') ? app(\App\Services\ReviewService::class)->waitingCount() : 0)
                                 @if ($waiting)
                                     <span class="ms-1 inline-flex items-center justify-center min-w-6 px-2 rounded-full bg-amber-500 text-white text-xs" aria-label="{{ $waiting }} waiting for review">{{ $waiting }}</span>
                                 @endif
                             </x-home-tile>
-                        @endcan
-                        @can('correct-attendance')
-                            <x-home-tile :href="route('admin.corrections.index')" title="Corrections" text="Employee requests and authorised absences." />
-                        @endcan
+                        @endif
                         @can('manage-employees')
                             <x-home-tile :href="route('admin.leaves.index')" title="Leave records" text="Record, approve, reject or cancel leave.">
                                     @if ($leavePending)
