@@ -107,7 +107,7 @@ class AdminFoundationTest extends TestCase
         $this->assertStringContainsString(route('admin.settings.edit'), $html); // top menu
 
         // Employees still reach the privacy notice from the account menu.
-        $this->actingAs($this->user('Employee'))->get('/dashboard')->assertOk()
+        $this->actingAs($this->user('Employee'))->get('/dashboard')->assertOk()->assertSee('Correction &amp; appeal', false)
             ->assertSee(route('sop.index'))->assertSee(route('privacy.show'))->assertDontSee(route('admin.settings.edit'));
     }
 

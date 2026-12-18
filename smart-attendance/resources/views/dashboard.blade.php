@@ -86,7 +86,7 @@
                         @if (\App\Models\Setting::get('leave_requests_enabled'))
                             <x-home-tile :href="route('leaves.mine')" title="My leave" text="Request leave and see HR's decision." />
                         @endif
-                        <x-home-tile :href="route('corrections.index')" title="Correction requests" text="Forgot to scan? Ask HR to fix it.">
+                        <x-home-tile :href="route('corrections.index')" title="Correction & appeal" text="Scan error or wrong record? Ask HR to fix it or appeal.">
                             @if ($user->unreadNotifications()->whereIn('type', \App\Http\Controllers\CorrectionController::NOTIFICATION_TYPES)->exists()) <span class="ml-1 px-2 rounded-full bg-indigo-600 text-white text-xs">new</span> @endif
                         </x-home-tile>
                         <x-home-tile :href="route('sop.index')" title="SOP videos" text="How-to videos for company procedures." />
