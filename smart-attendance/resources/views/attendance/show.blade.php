@@ -72,7 +72,18 @@
                     </div>
                 @endif
 
-                @if ($state['mode'] !== 'done' || $state['can_update'])
+                @if ($state['mode'] === 'checkout' && $state['too_early'])
+                    {{-- R23: check-out opens at the end of the working hours; earlier only with approved Emergency Leave. --}}
+                    <div class="rounded-xl bg-amber-50 text-amber-900 text-sm p-4 space-y-3" data-testid="checkout-locked">
+                        <p class="font-medium">{{ \App\Services\AttendanceService::tooEarlyMessage($state) }}</p>
+                        @if (! $state['emergency'] && \App\Models\Setting::get('leave_requests_enabled'))
+                            <a href="{{ route('leaves.mine', ['emergency' => 1]) }}#apply" data-testid="emergency-leave"
+                                class="block w-full py-3 rounded-xl bg-red-600 hover:bg-red-700 text-white font-semibold">Emergency leave</a>
+                        @elseif ($state['emergency'])
+                            <a href="{{ route('leaves.form', $state['emergency']) }}" class="underline">See my Emergency Leave form</a>
+                        @endif
+                    </div>
+                @elseif ($state['mode'] !== 'done' || $state['can_update'])
                     @php($needsConfirm = ($state['mode'] === 'checkin' && $state['no_checkin_warning']) || ($state['mode'] === 'checkout' && $state['needs_confirm']))
                     <form method="POST" action="{{ route('attendance.store') }}" class="space-y-3" enctype="multipart/form-data"
                         x-data="gpsCapture({{ (int) $gpsMaxAccuracy }}, {{ $needsConfirm ? 'true' : 'false' }})" @submit="submit($event, {{ $perfTiming ? 'true' : 'false' }})">

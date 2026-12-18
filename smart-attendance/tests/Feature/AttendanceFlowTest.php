@@ -112,16 +112,42 @@ class AttendanceFlowTest extends TestCase
         $this->assertSame(550, $day->total_minutes);
     }
 
-    public function test_leaving_before_scheduled_end_is_early_departure(): void
+    public function test_leaving_before_scheduled_end_needs_approved_emergency_leave_and_is_early_departure(): void
     {
         Carbon::setTestNow('2026-12-02 08:55:00');
         $user = $this->employee();
         $token = $this->tokenFrom($this->scan($user));
 
+        // R23: no check-out before 18:00 (the schedule end), for every role.
+        \App\Models\Setting::put('leave_requests_enabled', true);
         Carbon::setTestNow('2026-12-02 16:00:00');
+        $this->scan($user, $token)->assertSessionHas('attendance_flash.kind', 'too_early');
+        $this->assertSame(0, AttendanceRecord::where('type', 'out')->count());
+        $this->actingAs($user)->get('/attendance')->assertSee('Check-out opens at 18:00')->assertSee('data-testid="emergency-leave"', false);
+
+        // Pending Emergency Leave is not enough; approved (HOD + Management) opens the check-out.
+        $leave = \App\Models\Leave::create(['user_id' => $user->id, 'type' => 'emergency', 'start_date' => '2026-12-02', 'end_date' => '2026-12-02', 'status' => 'pending', 'days' => 1]);
+        $this->scan($user, $token)->assertSessionHas('attendance_flash.kind', 'too_early');
+        $this->actingAs($user)->get('/attendance')->assertSee('waiting for approval')->assertDontSee('data-testid="emergency-leave"', false);
+        $leave->update(['status' => 'approved']);
         $this->scan($user, $token);
 
         $this->assertSame('early_departure', AttendanceDay::firstOrFail()->checkOut->status);
+    }
+
+    public function test_hr_admin_and_super_admin_also_wait_for_the_end_of_the_working_hours(): void
+    {
+        config(['attendance.security.admin_idle_minutes' => 24 * 60]); // the test jumps hours between scans
+        foreach (['HR Admin', 'Super Admin'] as $role) {
+            Carbon::setTestNow('2026-12-02 08:55:00');
+            $user = $this->employee($role);
+            $token = $this->tokenFrom($this->scan($user));
+            Carbon::setTestNow('2026-12-02 17:59:00');
+            $this->scan($user, $token)->assertSessionHas('attendance_flash.kind', 'too_early');
+            Carbon::setTestNow('2026-12-02 18:00:00');
+            $this->scan($user, $token);
+            $this->assertSame(1, AttendanceRecord::where(['user_id' => $user->id, 'type' => 'out'])->count());
+        }
     }
 
     public function test_checkout_from_an_unknown_new_device_is_flagged_for_hr(): void
@@ -140,11 +166,11 @@ class AttendanceFlowTest extends TestCase
 
     public function test_scan_right_after_checkin_needs_confirmation(): void
     {
-        Carbon::setTestNow('2026-12-02 09:00:00');
+        Carbon::setTestNow('2026-12-02 17:58:00'); // started late in the day
         $user = $this->employee();
-        $token = $this->tokenFrom($this->scan($user));
+        $token = $this->tokenFrom($this->scan($user, null, ['confirm' => 1]));
 
-        Carbon::setTestNow('2026-12-02 09:04:00');
+        Carbon::setTestNow('2026-12-02 18:02:00');
         $this->scan($user, $token);
         $this->assertSame(0, AttendanceRecord::where('type', 'out')->count());
 

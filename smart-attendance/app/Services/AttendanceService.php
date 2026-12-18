@@ -108,6 +108,13 @@ class AttendanceService
 
         if ($open) {
             $minutes = abs($open->opened_at->diffInMinutes(now()));
+            // R23: no check-out before the end of the working hours (everyone), unless Emergency Leave for that day
+            // is approved by HOD and Management. Days without a schedule end have no limit.
+            $opensAt = $open->expected_end_at ?? $user->schedule($open->work_date)?->shiftOn($open->work_date)['end'];
+            $emergency = Leave::where(['user_id' => $user->id, 'type' => 'emergency'])->whereIn('status', ['pending', 'approved'])
+                ->whereDate('start_date', '<=', $open->work_date)->whereDate('end_date', '>=', $open->work_date)
+                ->orderByRaw("status = 'approved' desc")->latest('id')->first();
+            $early = $opensAt && now()->lt($opensAt);
 
             return [
                 'mode' => 'checkout',
@@ -115,6 +122,9 @@ class AttendanceService
                 'needs_confirm' => $minutes < (int) Setting::get('min_work_minutes'),
                 'open_break' => $open->breaks()->whereNull('ended_at')->latest('started_at')->first(),
                 'breaks_enabled' => (bool) Setting::get('breaks_enabled'),
+                'opens_at' => $opensAt,
+                'emergency' => $emergency,
+                'too_early' => $early && $emergency?->status !== 'approved',
             ];
         }
 
@@ -141,6 +151,16 @@ class AttendanceService
         ));
 
         return ['mode' => 'checkin', 'no_checkin_warning' => $noCheckIn];
+    }
+
+    /** Why check-out is not open yet (shown on the scan page and returned by a scan). */
+    public static function tooEarlyMessage(array $state): string
+    {
+        $at = $state['opens_at']->format('H:i');
+
+        return $state['emergency']?->status === 'pending'
+            ? "Check-out opens at {$at}. Your Emergency Leave is waiting for approval (HOD, then Management): you can check out as soon as Management approves."
+            : "Check-out opens at {$at}. Need to leave earlier for an emergency? Apply for Emergency Leave: once HOD and Management approve, you can check out.";
     }
 
     /** @return array{date: \Illuminate\Support\Carbon, start: ?\Illuminate\Support\Carbon, end: ?\Illuminate\Support\Carbon} */
@@ -193,6 +213,10 @@ class AttendanceService
 
         $state = $this->timed('state', fn () => $this->state($user));
         $action = $request->input('action', 'scan');
+
+        if ($state['mode'] === 'checkout' && $state['too_early']) {
+            return $this->result(false, 'too_early', self::tooEarlyMessage($state));
+        }
 
         if ($state['mode'] === 'checkout' && $state['needs_confirm'] && ! $request->boolean('confirm')) {
             return $this->result(false, 'confirm', 'You checked in only a few minutes ago. Tick the box to confirm you are leaving.');

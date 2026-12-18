@@ -9,7 +9,9 @@
         $me = auth()->user();
         $proofTypes = \App\Models\Leave::PROOF_TYPES;
         $laterTypes = \App\Models\Leave::PROOF_LATER_TYPES; // sick: the MC can be added after sending
-        $requiredNow = array_values(array_diff($proofTypes, $laterTypes));
+        // "Emergency leave" button on the scan page (R23): Emergency Leave for today, the document may follow later.
+        $emergency = request()->boolean('emergency') && isset($typeChoices['emergency']);
+        $requiredNow = array_values(array_diff($proofTypes, $laterTypes, $emergency ? ['emergency'] : []));
     @endphp
 
     <div class="py-6">
@@ -24,9 +26,17 @@
                 </a>
             @endif
 
+            @if ($emergency)
+                <div class="rounded-xl bg-red-50 text-red-900 text-sm p-4" data-testid="emergency-banner">
+                    <p class="font-medium">Emergency Leave for today</p>
+                    <p>Give the reason and sign. It goes to the HOD, then to Management. As soon as Management approves, you can
+                        check out on the Attendance page. A document can be added later from My leave forms below.</p>
+                </div>
+            @endif
+
             {{-- The paper "Leave Form", online. HR / Super Admin approve it and sign below the applicant. --}}
-            <form method="POST" action="{{ route('leaves.store') }}" enctype="multipart/form-data" class="bg-white shadow rounded-2xl p-5 space-y-4 text-sm"
-                x-data="leavePreview(@js(old('type', array_key_first($typeChoices))), @js($requiredNow),@js(route('leaves.preview')), @js(config('attendance.leave.notice_days')))"
+            <form id="apply" method="POST" action="{{ route('leaves.store') }}" enctype="multipart/form-data" class="bg-white shadow rounded-2xl p-5 space-y-4 text-sm"
+                x-data="leavePreview(@js(old('type', $emergency ? 'emergency' : array_key_first($typeChoices))), @js($requiredNow),@js(route('leaves.preview')), @js(config('attendance.leave.notice_days')))"
                 @change="if (['start_date', 'end_date', 'key_holder_id', 'type'].includes($event.target.name)) check()">
                 @csrf
                 <div class="text-center">
@@ -75,12 +85,12 @@
                 <div class="grid grid-cols-2 gap-3">
                     <div>
                         <label for="start_date" class="font-medium">Leave from</label>
-                        <input id="start_date" type="date" name="start_date" value="{{ old('start_date') }}" class="{{ $field }}" required x-ref="start"
+                        <input id="start_date" type="date" name="start_date" value="{{ old('start_date', $emergency ? today()->toDateString() : null) }}" class="{{ $field }}" required x-ref="start"
                                @change="if (!$refs.end.value || $refs.end.value < $el.value) $refs.end.value = $el.value; $refs.end.min = $el.value">
                     </div>
                     <div>
                         <label for="end_date" class="font-medium">Leave to</label>
-                        <input id="end_date" type="date" name="end_date" value="{{ old('end_date') }}" min="{{ old('start_date') }}" class="{{ $field }}" required x-ref="end">
+                        <input id="end_date" type="date" name="end_date" value="{{ old('end_date', $emergency ? today()->toDateString() : null) }}" min="{{ old('start_date') }}" class="{{ $field }}" required x-ref="end">
                     </div>
                 </div>
                 <div class="-mt-2 space-y-1" aria-live="polite">

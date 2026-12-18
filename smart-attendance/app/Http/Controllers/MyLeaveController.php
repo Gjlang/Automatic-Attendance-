@@ -45,7 +45,9 @@ class MyLeaveController extends Controller
             // Drawn on the signature pad; checked again (a real PNG, small) when it is saved.
             'signature' => ['required', 'string', 'starts_with:data:image/png;base64', 'max:'.(int) (LeaveService::SIGNATURE_MAX_BYTES * 1.4)],
             // Proof for the types the paper form marks "(attached document)", except sick leave (MC may follow: addProofs).
-            'proofs' => [Rule::requiredIf(in_array($request->input('type'), array_diff(Leave::PROOF_TYPES, Leave::PROOF_LATER_TYPES), true)),
+            // Emergency Leave for today (leaving early, R23): the document may follow, like the MC.
+            'proofs' => [Rule::requiredIf(in_array($request->input('type'), array_diff(Leave::PROOF_TYPES, Leave::PROOF_LATER_TYPES), true)
+                && ! ($request->input('type') === 'emergency' && $request->input('start_date') === today()->toDateString())),
                 'array', 'max:'.Leave::MAX_PROOFS],
             'proofs.*' => $this->proofRules(),
         ], [
