@@ -22,12 +22,20 @@
             <div class="bg-white shadow rounded-xl p-4 text-sm text-gray-700 space-y-1">
                 <p>Change the white boxes, then <b>Save changes</b>: you are asked to confirm and to give a reason, and every change goes to the audit log.
                     Untick <b>Eligible</b> for someone who does not take annual leave: the leave form then refuses annual leave for them.</p>
+                <p><b>Month boxes</b> are the real leave records (past months and years too): type e.g. <b>15 - AL</b>, or <b>16, 19 &amp; 20 - MC</b>,
+                    several types separated by <b>;</b>. Saving creates approved leave, and removing a day cancels it (Leave records, balances,
+                    Excel and attendance follow). Codes: {{ implode(', ', array_keys(\App\Services\LeaveBoardService::typesByCode())) }}.
+                    Red <b>UL</b> under a box = unpaid days from attendance (no check-in / check-out): fix those with a correction.
+                    Pending requests are not in the boxes: decide them on Leave records.</p>
+                @if ($q === '')
+                    <p>Use <b>&uarr; &darr;</b> next to a name to move the row inside its company, then Save changes. Print and Excel use the same order.</p>
+                @endif
                 <p><b>B/F</b> = days carried forward from {{ $year - 1 }} (used first). <b>AL</b> = this year's entitlement. <b>ENT BTD</b> = earned to date.
                     <b>ALT</b> annual leave taken, <b>MCT</b> medical leave taken, <b>Pending</b> annual leave waiting for approval,
                     <b>BAL</b> = B/F + AL - ALT. <b>UNPAID</b> = {{ \App\Support\UnpaidLeave::LABEL }} days so far. Working days only.</p>
             </div>
 
-            <form method="POST" action="{{ route('admin.leave-board.save') }}" data-confirm="Save the changes to the leave roster for {{ $year }}?"
+            <form method="POST" action="{{ route('admin.leave-board.save') }}" data-roster data-confirm="Save the changes to the leave roster for {{ $year }}?"
                   data-reason-prompt="Reason for this change (goes to the audit log):">
                 @csrf
                 <input type="hidden" name="year" value="{{ $year }}">
@@ -54,13 +62,22 @@
                         <tbody>
                             @php($n = 0)
                             @forelse ($rows->groupBy(fn ($r) => $r['group'] ?: 'OTHERS') as $group => $groupRows)
-                                <tr class="bg-gray-50"><td class="border"></td><td class="border px-1 py-1 font-bold underline" colspan="22">{{ $group }}</td></tr>
+                                <tr class="bg-gray-50" data-roster-group><td class="border"></td><td class="border px-1 py-1 font-bold underline" colspan="22">{{ $group }}</td></tr>
                                 @foreach ($groupRows as $r)
                                     @php($id = $r['user']->id)
-                                    <tr class="align-top" data-testid="board-row-{{ $id }}">
-                                        <td class="border px-1 text-center">{{ ++$n }}</td>
+                                    <tr class="align-top" data-testid="board-row-{{ $id }}" data-roster-row>
+                                        <td class="border px-1 text-center" data-roster-no>{{ ++$n }}</td>
                                         <td class="border px-1 py-1 min-w-[12rem]">
-                                            <div class="font-semibold">{{ $r['user']->name }}</div>
+                                            <div class="flex items-start justify-between gap-1">
+                                                <span class="font-semibold">{{ $r['user']->label() }}</span>
+                                                @if ($q === '')
+                                                    <span class="whitespace-nowrap">
+                                                        <input type="hidden" name="rows[{{ $id }}][order]" value="{{ $loop->iteration }}" data-roster-order>
+                                                        <button type="button" data-move="up" class="px-1 border rounded" aria-label="Move {{ $r['user']->name }} up">&uarr;</button>
+                                                        <button type="button" data-move="down" class="px-1 border rounded" aria-label="Move {{ $r['user']->name }} down">&darr;</button>
+                                                    </span>
+                                                @endif
+                                            </div>
                                             <label class="block text-gray-500">Join date
                                                 <input type="date" name="rows[{{ $id }}][join_date]" value="{{ $r['user']->join_date?->toDateString() }}" class="{{ $field }}"></label>
                                             <select name="rows[{{ $id }}][company]" class="{{ $field }} mt-0.5 w-full" aria-label="Company of {{ $r['user']->name }}">
@@ -71,7 +88,12 @@
                                             </select>
                                         </td>
                                         @for ($m = 1; $m <= 12; $m++)
-                                            <td class="border px-1 whitespace-nowrap">@foreach ($r['cells'][$m] as $line)<div>{{ $line }}</div>@endforeach</td>
+                                            <td class="border px-1">
+                                                {{-- Only changed boxes are sent (app.js), so a big roster stays under the server's input limit. --}}
+                                                <textarea name="cells[{{ $id }}][{{ $m }}]" rows="2" data-orig="{{ $r['edit'][$m] }}" class="{{ $field }} w-24 resize-y"
+                                                    aria-label="{{ \App\Services\LeaveBoardService::MONTHS[$m - 1] }} leave of {{ $r['user']->name }}">{{ old("cells.$id.$m", $r['edit'][$m]) }}</textarea>
+                                                @if ($r['auto'][$m])<div class="text-red-700 font-semibold whitespace-nowrap" title="Unpaid days from attendance">{{ $r['auto'][$m] }}</div>@endif
+                                            </td>
                                         @endfor
                                         <td class="border px-1"><input type="number" min="0" max="365" name="rows[{{ $id }}][carried_forward_days]" value="{{ $r['carried'] }}" class="{{ $field }} w-14" aria-label="B/F of {{ $r['user']->name }}"></td>
                                         <td class="border px-1"><input type="number" min="0" max="365" name="rows[{{ $id }}][entitled_days]" value="{{ $r['entitled'] }}" class="{{ $field }} w-14" aria-label="AL of {{ $r['user']->name }}"></td>

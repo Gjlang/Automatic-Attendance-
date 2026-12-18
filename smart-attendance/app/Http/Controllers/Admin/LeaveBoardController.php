@@ -43,10 +43,23 @@ class LeaveBoardController extends Controller
             'rows.*.note' => ['nullable', 'string', 'max:200'],
             'rows.*.company' => ['nullable', 'string', 'max:100'],
             'rows.*.join_date' => ['nullable', 'date_format:Y-m-d'],
+            'rows.*.order' => ['nullable', 'integer', 'min:1', 'max:1000'],
+            // R23: the month cells, e.g. "15 - AL" (only changed cells are sent); they become real leave records.
+            'cells' => ['nullable', 'array', 'max:1000'],
+            'cells.*' => ['array'],
+            'cells.*.*' => ['nullable', 'string', 'max:300'],
         ]);
-        $n = $this->board->save((int) $data['year'], $data['rows'], $request->user(), $data['reason']);
+        [$year, $user, $reason] = [(int) $data['year'], $request->user(), $data['reason']];
+        // One transaction: a cell that cannot be saved (pending request, not a working day...) saves nothing.
+        [$moved, $n, $leaves] = \Illuminate\Support\Facades\DB::transaction(fn () => [
+            $this->board->reorder($year, $data['rows'], $user, $reason),
+            $this->board->save($year, $data['rows'], $user, $reason),
+            $this->board->saveCells($year, $data['cells'] ?? [], $user, $reason),
+        ]);
+        $done = array_filter([$n ? "{$n} employee(s) changed" : null, $leaves ? "{$leaves} leave record(s) created, changed or cancelled" : null,
+            $moved ? 'row order saved' : null]);
 
-        return back()->with('status', $n ? "Saved: {$n} employee(s) changed." : 'Nothing changed.');
+        return back()->with('status', $done ? 'Saved: '.implode(', ', $done).'.' : 'Nothing changed.');
     }
 
     /** The paper sheet: months across, one row per employee grouped by company. Read-only, so Management may see it too. */

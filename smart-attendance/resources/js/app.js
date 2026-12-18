@@ -102,3 +102,31 @@ const opened = window.location.hash && document.getElementById(window.location.h
 if (opened instanceof HTMLDetailsElement) opened.open = true;
 
 Alpine.start();
+
+// Leave roster (R23): move a row up / down inside its company group, then Save changes keeps the order.
+document.addEventListener('click', (e) => {
+    const btn = e.target.closest?.('[data-move]');
+    const row = btn?.closest('[data-roster-row]');
+    if (!row) return;
+    const other = btn.dataset.move === 'up' ? row.previousElementSibling : row.nextElementSibling;
+    if (!other || !other.matches('[data-roster-row]')) return; // stays inside its company
+    if (btn.dataset.move === 'up') other.before(row); else other.after(row);
+    const body = row.closest('tbody');
+    let no = 0;
+    let pos = 0;
+    body.querySelectorAll('tr').forEach((tr) => {
+        if (tr.matches('[data-roster-group]')) { pos = 0; return; }
+        if (!tr.matches('[data-roster-row]')) return;
+        tr.querySelector('[data-roster-no]').textContent = String(++no);
+        const order = tr.querySelector('[data-roster-order]');
+        if (order) order.value = String(++pos);
+    });
+    btn.focus();
+});
+// Send only the month boxes that changed (after the confirm / reason steps, so on the real submit only).
+document.addEventListener('submit', (e) => {
+    const form = e.target;
+    if (!form.matches('[data-roster]') || e.defaultPrevented) return;
+    form.querySelectorAll('textarea[data-orig]').forEach((t) => { t.disabled = t.value.trim() === t.dataset.orig.trim(); });
+});
+window.addEventListener('pageshow', () => document.querySelectorAll('form[data-roster] textarea[data-orig]').forEach((t) => { t.disabled = false; }));

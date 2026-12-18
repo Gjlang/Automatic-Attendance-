@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Support\WorkingDays;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -194,13 +195,21 @@ class LeaveBoardService
                 // Per month: one line per type, "16, 19 & 20 - AL", in order of the first day.
                 'cells' => array_map(fn ($types) => collect($types)->sortBy(fn ($days) => min($days))
                     ->map(fn ($days, $type) => self::dayList($days).' - '.self::code($type))->values()->all(), $months),
+                // R23 editable roster: the approved leave records of each month ("15 - AL; 16, 17 - MC"), and apart the
+                // unpaid days computed from attendance (not a leave record, fixed with a correction).
+                'edit' => array_map(fn ($types) => collect($types)->except('no_check_in')->sortBy(fn ($days) => min($days))
+                    ->map(fn ($days, $type) => self::dayList($days).' - '.self::code($type))->values()->implode('; '), $months),
+                'auto' => array_map(fn ($types) => isset($types['no_check_in']) ? self::dayList($types['no_check_in']).' - UL' : '', $months),
             ];
         });
 
         $order = array_flip(array_map([self::class, 'companyCode'], config('attendance.leave.companies')));
 
         return ['year' => $year, 'as_of' => $asOf, 'rules' => $rules,
-            'rows' => $result->sortBy([fn ($a, $b) => ($order[$a['group']] ?? 99) <=> ($order[$b['group']] ?? 99), fn ($a, $b) => strcasecmp($a['user']->name, $b['user']->name)])->values()];
+            // Company groups in the configured order; inside a group HR's own order (roster_order), then A-Z.
+            'rows' => $result->sortBy([fn ($a, $b) => ($order[$a['group']] ?? 99) <=> ($order[$b['group']] ?? 99),
+                fn ($a, $b) => ($a['user']->roster_order ?? PHP_INT_MAX) <=> ($b['user']->roster_order ?? PHP_INT_MAX),
+                fn ($a, $b) => strcasecmp($a['user']->name, $b['user']->name)])->values()];
     }
 
     /**
@@ -290,6 +299,225 @@ class LeaveBoardService
         }
 
         return $changed;
+    }
+
+    // ---------- R23: row order and editable month cells ----------
+
+    /**
+     * Rows moved up / down on the roster: rows[user_id][order] = position inside the company group. A group is
+     * reordered only when all its rows were sent (not while searching). One audit entry with the old / new order.
+     */
+    public function reorder(int $year, array $input, User $actor, string $reason): bool
+    {
+        $orders = collect($input)->filter(fn ($v) => isset($v['order']) && is_numeric($v['order']))->map(fn ($v) => (int) $v['order']);
+        if ($orders->isEmpty()) {
+            return false;
+        }
+        $old = $new = [];
+        foreach ($this->board($year, null, false)['rows']->groupBy(fn ($r) => $r['group'] ?: 'OTHERS') as $group => $rows) {
+            $ids = $rows->pluck('user.id')->values();
+            if ($ids->contains(fn ($id) => ! $orders->has($id))) {
+                continue;
+            }
+            $sorted = $ids->sortBy(fn ($id) => $orders[$id])->values(); // stable: equal numbers keep their order
+            if ($sorted->all() === $ids->all()) {
+                continue;
+            }
+            foreach ($sorted as $i => $id) {
+                User::whereKey($id)->update(['roster_order' => $i + 1]);
+            }
+            $names = $rows->keyBy('user.id')->map(fn ($r) => $r['user']->label());
+            $old[$group] = $ids->map(fn ($id) => $names[$id])->all();
+            $new[$group] = $sorted->map(fn ($id) => $names[$id])->all();
+        }
+        if ($new) {
+            ActivityLogger::audit('leave_roster.reordered', null, $old, $new, $reason);
+        }
+
+        return (bool) $new;
+    }
+
+    /** Codes HR may type in a cell: "AL" => annual, "MC" => sick, "UL" => unpaid, ... (first type wins a shared code). */
+    public static function typesByCode(): array
+    {
+        $map = [];
+        foreach (array_keys(LeaveType::labels()) as $type) {
+            $map[strtoupper(self::code($type))] ??= $type;
+        }
+
+        return $map;
+    }
+
+    /**
+     * "16, 19 & 20 - AL; 15 - MC" (";" or new lines between entries) => [16 => 'annual', 19 => 'annual', 20 => 'annual', 15 => 'sick'].
+     *
+     * @return array<int, string>
+     */
+    public static function parseCell(string $text, string $where): array
+    {
+        $types = self::typesByCode();
+        $out = [];
+        foreach (preg_split('/[;\r\n]+/', $text) as $part) {
+            $part = trim($part);
+            if ($part === '') {
+                continue;
+            }
+            $code = preg_match('/^([\d\s,&]+)-\s*([A-Za-z\/]+)$/', $part, $m) ? strtoupper(trim($m[2])) : null;
+            if (! $code || ! isset($types[$code])) {
+                throw ValidationException::withMessages(['cells' => "{$where}: \"{$part}\" is not understood. Write the days, a dash and the code, "
+                    .'e.g. "15 - AL" or "16, 19 & 20 - MC" (codes: '.implode(', ', array_keys($types)).').']);
+            }
+            foreach (preg_split('/[\s,&]+/', trim($m[1]), -1, PREG_SPLIT_NO_EMPTY) as $day) {
+                if (isset($out[(int) $day]) && $out[(int) $day] !== $types[$code]) {
+                    throw ValidationException::withMessages(['cells' => "{$where}: day {$day} has two leave types."]);
+                }
+                $out[(int) $day] = $types[$code];
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * Saves edited month cells as real leave records (R23), so the roster, Leave records, balances, Excel and
+     * attendance always agree. Per changed cell: a date added creates APPROVED leave (consecutive working days of
+     * one type = one record), a date removed or retyped cancels that leave or shortens / splits it. Pending requests
+     * are never touched (a date inside one is refused). Nobody edits their own row. No emails are sent. Each changed
+     * cell is audited with old / new text and the reason. Returns the number of leave records created / changed.
+     *
+     * @param  array<int, array<int, ?string>>  $cells  user_id => month (1-12) => text
+     */
+    public function saveCells(int $year, array $cells, User $actor, string $reason): int
+    {
+        $service = app(LeaveService::class);
+        $users = User::whereIn('id', array_keys($cells))->get()->keyBy('id');
+        $changes = 0;
+        foreach ($cells as $userId => $months) {
+            $user = $users->get($userId);
+            foreach ($user ? (array) $months : [] as $m => $text) {
+                $m = (int) $m;
+                if ($m < 1 || $m > 12) {
+                    continue;
+                }
+                $changes += $this->saveCell($user, $year, $m, (string) $text, $actor, $reason, $service);
+            }
+        }
+
+        return $changes;
+    }
+
+    private function saveCell(User $user, int $year, int $m, string $text, User $actor, string $reason, LeaveService $service): int
+    {
+        $start = Carbon::create($year, $m, 1)->startOfDay();
+        $end = $start->copy()->endOfMonth()->startOfDay();
+        $where = $user->label().', '.$start->format('M Y');
+        $want = self::parseCell($text, $where);
+        $approved = Leave::where(['user_id' => $user->id, 'status' => 'approved'])->whereDate('start_date', '<=', $end)
+            ->whereDate('end_date', '>=', $start)->orderBy('start_date')->get();
+        $work = new WorkingDays(collect([$user]), $approved->min('start_date')?->min($start) ?? $start, $approved->max('end_date')?->max($end) ?? $end);
+        $monthDays = $work->dates($user, $start, $end, $start);
+
+        $have = []; // date => leave
+        foreach ($approved as $l) {
+            foreach ($work->dates($user, $l->start_date->max($start), $l->end_date->min($end), $l->start_date) as $d) {
+                $have[$d] = $l;
+            }
+        }
+        $wanted = [];
+        foreach ($want as $day => $type) {
+            $date = $day >= 1 && $day <= $end->day ? $start->copy()->day($day)->toDateString() : null;
+            if (! $date || ! in_array($date, $monthDays, true)) {
+                throw ValidationException::withMessages(['cells' => "{$where}: day {$day} is not a working day (weekend, day off, public holiday or no such date)."]);
+            }
+            $wanted[$date] = $type;
+        }
+        ksort($wanted);
+        $before = array_map(fn ($l) => $l->type, $have);
+        ksort($before);
+        if ($before === $wanted) {
+            return 0;
+        }
+        $actor->refuseOwn($user->id, 'cells', 'change your own leave on the roster');
+
+        $new = array_diff_assoc($wanted, $before);
+        $pending = Leave::where(['user_id' => $user->id, 'status' => 'pending'])->get();
+        foreach (array_keys($new) as $date) {
+            if ($pending->contains(fn ($l) => $date >= $l->start_date->toDateString() && $date <= $l->end_date->toDateString())) {
+                throw ValidationException::withMessages(['cells' => "{$where}: ".Carbon::parse($date)->format('d M').' has a pending leave request. Approve or reject it first (Leave records).']);
+            }
+        }
+
+        $n = 0;
+        // Dates removed or retyped: cancel the leave, or keep its other days (shortened, or split in two).
+        $removed = collect($have)->filter(fn ($l, $date) => ($wanted[$date] ?? null) !== $l->type)->groupBy(fn ($l) => $l->id, true);
+        foreach ($removed as $dates) {
+            $l = $dates->first();
+            $all = $work->dates($user, $l->start_date, $l->end_date, $l->start_date);
+            $keep = array_values(array_diff($all, $dates->keys()->all()));
+            if (! $keep) {
+                $service->transition($l, 'cancel', $reason, $actor);
+            } else {
+                $this->shorten($l, $all, $keep, $actor, $reason, $service);
+            }
+            $n++;
+        }
+        // Dates added: one approved leave per run of consecutive working days of the same type.
+        $kept = collect($have)->filter(fn ($l, $date) => ($wanted[$date] ?? null) === $l->type)->keys()->all();
+        $runs = [];
+        foreach (array_diff_key($wanted, array_flip($kept)) as $date => $type) {
+            $i = array_search($date, $monthDays, true);
+            $last = $runs ? array_key_last($runs) : null;
+            if ($last !== null && $runs[$last]['type'] === $type && $runs[$last]['i'] === $i - 1) {
+                $runs[$last]['end'] = $date;
+                $runs[$last]['i'] = $i;
+                $runs[$last]['days']++;
+            } else {
+                $runs[] = ['type' => $type, 'start' => $date, 'end' => $date, 'i' => $i, 'days' => 1];
+            }
+        }
+        foreach ($runs as $r) {
+            $service->create(['user_id' => $user->id, 'type' => $r['type'], 'start_date' => $r['start'], 'end_date' => $r['end'],
+                'days' => $r['days'], 'status' => 'approved', 'decided_at' => now(), 'decision_reason' => $reason,
+                'company' => $user->company, 'note' => 'Recorded on the leave roster'], $actor);
+            $n++;
+        }
+
+        $line = fn (array $map) => collect($map)->groupBy(fn ($t) => $t, true)
+            ->map(fn ($d, $t) => self::dayList(array_map(fn ($x) => (int) substr($x, 8, 2), $d->keys()->all())).' - '.self::code($t))->values()->implode('; ');
+        ActivityLogger::audit('leave_roster.cell_updated', $user, ['month' => $start->format('Y-m'), 'leave' => $line($before)],
+            ['month' => $start->format('Y-m'), 'leave' => $line($wanted)], $reason);
+
+        return $n;
+    }
+
+    /** Keeps $keep of an approved leave's working days: the first run stays in this record, later runs become new records. */
+    private function shorten(Leave $l, array $all, array $keep, User $actor, string $reason, LeaveService $service): void
+    {
+        $runs = [];
+        foreach ($keep as $date) {
+            $i = array_search($date, $all, true);
+            $last = $runs ? array_key_last($runs) : null;
+            if ($last !== null && $runs[$last]['i'] === $i - 1) {
+                $runs[$last] = ['start' => $runs[$last]['start'], 'end' => $date, 'i' => $i, 'days' => $runs[$last]['days'] + 1];
+            } else {
+                $runs[] = ['start' => $date, 'end' => $date, 'i' => $i, 'days' => 1];
+            }
+        }
+        $old = ['start_date' => $l->start_date->toDateString(), 'end_date' => $l->end_date->toDateString(), 'days' => $l->days];
+        $first = array_shift($runs);
+        $l->update(['start_date' => $first['start'], 'end_date' => $first['end'], 'days' => $first['days']]);
+        ActivityLogger::audit('leave.updated', $l, $old, ['start_date' => $first['start'], 'end_date' => $first['end'], 'days' => $first['days']], $reason);
+        foreach ($runs as $r) {
+            $service->create(['user_id' => $l->user_id, 'type' => $l->type, 'start_date' => $r['start'], 'end_date' => $r['end'], 'days' => $r['days'],
+                'status' => 'approved', 'decided_at' => now(), 'decision_reason' => $reason, 'company' => $l->company, 'note' => $l->note,
+                'key_holder_id' => $l->key_holder_id], $actor);
+        }
+        // The days taken out go back to "absent" on the attendance sheet (same rule as a cancelled leave).
+        foreach (array_diff($all, $keep) as $date) {
+            $gone = $l->replicate()->forceFill(['start_date' => $date, 'end_date' => $date]);
+            $gone->id = $l->id;
+            $service->syncDays($gone, false);
+        }
     }
 
     // ---------- carry forward ("Start next year") ----------
