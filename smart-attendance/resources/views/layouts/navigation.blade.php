@@ -15,14 +15,9 @@
             ['Assets & Loans', 'admin.assets-loans', 'approve-loans', ['admin.assets-loans', 'admin.loan-requests.*', 'admin.loans.*']],
             ['Manage assets', 'admin.assets.index', 'manage-assets', ['admin.assets.*', 'admin.categories.*']],
         ],
-        'People' => [
-            ['Employees', 'admin.employees.index', 'manage-employees', 'admin.employees.*'],
-            ['Departments', 'admin.departments.index', 'manage-employees', 'admin.departments.*'],
-            ['Work schedules', 'admin.schedules.index', 'manage-employees', 'admin.schedules.*'],
-            ['Holidays', 'admin.holidays.index', 'manage-employees', 'admin.holidays.*'],
-        ],
         'Settings' => [
             ['Settings', 'admin.settings.edit', 'manage-settings', ['admin.settings.*', 'admin.leave-types.*', 'admin.leave-board.rules', 'admin.leave-reports.*', 'admin.sop-videos.*']],
+            ['People', 'admin.employees.index', 'manage-employees', ['admin.employees.*', 'admin.departments.*', 'admin.schedules.*', 'admin.holidays.*']],
             ['Privacy officer', 'admin.privacy.index', 'manage-settings', ['admin.privacy.*', 'admin.access-matrix']],
             ['GPS calibration', 'admin.gps-calibration', 'manage-settings', 'admin.gps-calibration*'],
             ['Liveness test lab', 'admin.liveness-lab', ['manage-settings', 'view-face-data'], 'admin.liveness-lab*'],

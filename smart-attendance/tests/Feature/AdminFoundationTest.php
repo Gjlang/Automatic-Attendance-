@@ -111,6 +111,15 @@ class AdminFoundationTest extends TestCase
             ->assertSee(route('sop.index'))->assertSee(route('privacy.show'))->assertDontSee(route('admin.settings.edit'));
     }
 
+    public function test_people_pages_sit_under_settings_with_tabs(): void
+    {
+        $hr = $this->user('HR Admin');
+        foreach (['/admin/employees', '/admin/departments', '/admin/schedules', '/admin/holidays'] as $url) {
+            $this->actingAs($hr)->get($url)->assertOk()->assertSee('aria-label="People pages"', false)
+                ->assertSee(route('admin.departments.index'))->assertSee(route('admin.holidays.index'));
+        }
+    }
+
     public function test_hr_cannot_edit_a_super_admin(): void
     {
         $hr = $this->user('HR Admin');

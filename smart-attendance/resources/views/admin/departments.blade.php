@@ -5,6 +5,7 @@
 
     <div class="py-6">
         <div class="max-w-3xl mx-auto sm:px-6 lg:px-8 space-y-4">
+            @include('admin._people-tabs')
             <x-flash :show-errors="false" />
 
             <form method="POST" action="{{ route('admin.departments.store') }}" class="bg-white shadow rounded-xl p-4 flex gap-2">

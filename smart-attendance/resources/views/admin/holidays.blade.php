@@ -13,6 +13,7 @@
 
     <div class="py-6">
         <div class="max-w-7xl mx-auto sm:px-6 lg:px-8 space-y-4">
+            @include('admin._people-tabs')
             <x-flash />
 
             <form method="POST" action="{{ route('admin.holidays.store') }}" class="bg-white shadow rounded-xl p-4 grid sm:grid-cols-4 gap-2">
