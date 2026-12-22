@@ -22,9 +22,14 @@ On top of R23 (commit 07dec3d, tag r23). NO database migration. App files, new C
    too. Payroll still counts them up to their archive date (a leaver's last month is still paid).
 6. **Leave records easier to read:** bigger text; each record starts with "Department - Employee ID - Name ›
    Leave type", then dates, working days, status and approver on the next line.
-7. **Leave roster UNPAID column** now also counts approved unpaid leave (Unpaid Leave, UL/MC, UL/EL), not only the
-   days without check-in / check-out. Pending requests are not counted.
-8. **SOP page: red RM10 fine warning** at the top (call the HOD first when not feeling well; leave form not
+7. **Leave roster UNPAID column** now also counts unpaid leave (Unpaid Leave, UL/MC, UL/EL) as soon as it is
+   applied for (pending or approved), not only the days without check-in / check-out.
+8. **Leave records list:** pending forms waiting for the HOD also show **Approve directly (skip HOD)** for Super
+   Admin (opens the form at the signature box).
+9. **New leave form design** (screen, print and the emailed PDF): one A4 page, clean layout without heavy boxes,
+   applicant / HOD / Management signatures side by side with a coloured status, balance as four figures.
+10. **My leave:** the key holder field now reads "Office key holder (keeps the office key while you are away)".
+11. **SOP page: red RM10 fine warning** at the top (call the HOD first when not feeling well; leave form not
    submitted; image / proof not sent).
 
 ## Database

@@ -133,7 +133,13 @@
                         @php($available = collect($actions)->filter(fn ($t) => in_array($leave->status, $t[0], true))->keys()->reject(fn ($a) => $own && $a !== 'cancel'))
                         @if ($leave->applicant_signature && $leave->status === 'pending' && ! $own)
                             {{-- Signed forms are approved on the form itself, with the approver's signature. --}}
-                            <a href="{{ route('leaves.form', $leave) }}" class="inline-block px-3 py-2 rounded-lg bg-indigo-600 text-white" data-testid="review-leave">Review &amp; sign</a>
+                            <div class="flex flex-wrap gap-2">
+                                <a href="{{ route('leaves.form', $leave) }}" class="inline-block px-3 py-2 rounded-lg bg-indigo-600 text-white" data-testid="review-leave">Review &amp; sign</a>
+                                {{-- Super Admin (Management): sign the final approval on the form without waiting for the HOD. --}}
+                                @if (app(\App\Services\LeaveApprovalService::class)->canApproveDirectly($leave, auth()->user()))
+                                    <a href="{{ route('leaves.form', $leave) }}#decide" class="inline-block px-3 py-2 rounded-lg bg-green-600 text-white" data-testid="approve-direct-link">Approve directly (skip HOD)</a>
+                                @endif
+                            </div>
                         @elseif ($available->isNotEmpty())
                             <form method="POST" class="flex flex-wrap gap-2" action="{{ route('admin.leaves.transition', [$leave, $available->first()]) }}">
                                 @csrf

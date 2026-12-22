@@ -417,6 +417,8 @@ class R15MailApprovalsTest extends TestCase
         // HR sees no direct button; "direct" from HR only signs the HOD step.
         $this->actingAs($this->hr)->get($form)->assertDontSee('data-testid="approve-direct"', false);
         $this->actingAs($this->super)->get($form)->assertSee('data-testid="approve-direct"', false);
+        $this->actingAs($this->super)->get(route('admin.leaves.index'))->assertSee('data-testid="approve-direct-link"', false);
+        $this->actingAs($this->hr)->get(route('admin.leaves.index'))->assertDontSee('data-testid="approve-direct-link"', false);
 
         $this->actingAs($this->super)->from($form)->post(route('admin.leaves.transition', [$leave, 'approve']), ['signature' => self::SIGNATURE, 'direct' => 1])
             ->assertSessionHas('status', 'Thank you: the leave is approved. The employee gets an email with the form.');

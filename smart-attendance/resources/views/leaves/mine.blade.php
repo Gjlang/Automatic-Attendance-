@@ -72,7 +72,7 @@
                     <div><span class="font-medium">Date applied</span><div class="mt-1 rounded-lg bg-gray-50 px-3 py-2">{{ today()->uiDate() }}</div></div>
                     <div><span class="font-medium">Position</span><div class="mt-1 rounded-lg bg-gray-50 px-3 py-2">{{ $me->position ?: '-' }}</div></div>
                     <div>
-                        <label for="key_holder_id" class="font-medium">Key holder (covers while you are away)</label>
+                        <label for="key_holder_id" class="font-medium">Office key holder (keeps the office key while you are away)</label>
                         <select id="key_holder_id" name="key_holder_id" class="{{ $field }}" x-ref="holder">
                             <option value="">None</option>
                             @foreach ($colleagues as $c)
