@@ -25,6 +25,9 @@ class Leave extends Model
     /** Counted as "No of Medical Leave Taken". */
     public const MEDICAL_TYPES = ['sick', 'medical_unpaid'];
 
+    /** Unpaid leave types (UL, UL/MC, UL/EL): counted in the roster's UNPAID column with the no-check-in days. */
+    public const UNPAID_TYPES = ['unpaid', 'medical_unpaid', 'emergency_unpaid'];
+
     /** Proof files per request (employee requests need at least one). */
     public const MAX_PROOFS = 3;
 

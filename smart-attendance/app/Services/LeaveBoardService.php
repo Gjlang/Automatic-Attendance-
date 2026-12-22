@@ -149,6 +149,7 @@ class LeaveBoardService
             $e = $this->entitlement($u, $year, $rows->get($u->id), false);
             $months = array_fill(1, 12, []);
             $alt = $mct = $pending = $altByExpiry = 0;
+            $ulLeave = [];
             $expires = $rules['carry_expires'];
             foreach ($leaves->get($u->id, collect()) as $l) {
                 $dates = $work->dates($u, $l->start_date->max($from), $l->end_date->min($to), $l->start_date);
@@ -165,6 +166,9 @@ class LeaveBoardService
                     $altByExpiry += $expires ? count(array_filter($dates, fn ($d) => $d <= $expires)) : 0;
                 }
                 $mct += in_array($l->type, Leave::MEDICAL_TYPES, true) ? count($dates) : 0;
+                if (in_array($l->type, Leave::UNPAID_TYPES, true)) {
+                    $ulLeave = array_merge($ulLeave, $dates);
+                }
             }
             // Carried days are used first; after the expiry date only the part used by then still counts.
             $carried = $expires && $asOf->toDateString() > $expires ? min($e['carried'], $altByExpiry) : $e['carried'];
@@ -190,8 +194,9 @@ class LeaveBoardService
                 'mct' => $mct,
                 'pending' => $pending,
                 'balance' => $e['eligible'] && $e['entitled'] !== null ? $carried + $e['entitled'] - $alt : null,
-                'unpaid' => count($unpaidDates),
-                'unpaid_dates' => $unpaidDates,
+                // UNPAID = no check-in / check-out days + approved unpaid leave (UL, UL/MC, UL/EL), each day once.
+                'unpaid' => count($ul = array_values(array_unique(array_merge($unpaidDates, $ulLeave)))),
+                'unpaid_dates' => collect($ul)->sort()->values()->all(),
                 // Per month: one line per type, "16, 19 & 20 - AL", in order of the first day.
                 'cells' => array_map(fn ($types) => collect($types)->sortBy(fn ($days) => min($days))
                     ->map(fn ($days, $type) => self::dayList($days).' - '.self::code($type))->values()->all(), $months),

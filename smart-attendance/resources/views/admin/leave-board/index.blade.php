@@ -46,7 +46,7 @@
                 <summary class="cursor-pointer font-medium">What the columns mean</summary>
                 <p class="mt-2"><b>B/F</b> = days carried forward from {{ $year - 1 }} (used first). <b>AL</b> = this year's entitlement. <b>ENT BTD</b> = earned to date.
                     <b>ALT</b> annual leave taken, <b>MCT</b> medical leave taken, <b>Pending</b> annual leave waiting for approval,
-                    <b>BAL</b> = B/F + AL - ALT. <b>UNPAID</b> = {{ \App\Support\UnpaidLeave::LABEL }} days so far. Working days only.</p>
+                    <b>BAL</b> = B/F + AL - ALT. <b>UNPAID</b> = {{ \App\Support\UnpaidLeave::LABEL }} days so far + approved unpaid leave (UL, UL/MC, UL/EL). Working days only.</p>
             </details>
 
             <form method="POST" action="{{ route('admin.leave-board.save') }}" data-roster data-confirm="Save the changes to the leave roster for {{ $year }}?"

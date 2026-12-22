@@ -22,7 +22,9 @@ On top of R23 (commit 07dec3d, tag r23). NO database migration. App files, new C
    too. Payroll still counts them up to their archive date (a leaver's last month is still paid).
 6. **Leave records easier to read:** bigger text; each record starts with "Department - Employee ID - Name ›
    Leave type", then dates, working days, status and approver on the next line.
-7. **SOP page: red RM10 fine warning** at the top (call the HOD first when not feeling well; leave form not
+7. **Leave roster UNPAID column** now also counts approved unpaid leave (Unpaid Leave, UL/MC, UL/EL), not only the
+   days without check-in / check-out. Pending requests are not counted.
+8. **SOP page: red RM10 fine warning** at the top (call the HOD first when not feeling well; leave form not
    submitted; image / proof not sent).
 
 ## Database
@@ -34,5 +36,5 @@ route:cache (routes/web.php changed: manifest), view:cache, queue:restart (leave
 config:clear (only so the new APP_NAME is read if the config was ever cached; harmless otherwise).
 
 ## Checks
-- Full test suite green (680 tests), incl. new tests for direct approval, the UL correction and archived staff.
+- Full test suite green (680 tests), incl. new tests for direct approval, the UL correction, archived staff and the UNPAID column.
 - Not checked on the live server, a phone, or with real emails.

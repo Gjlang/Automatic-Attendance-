@@ -254,6 +254,13 @@ class LeaveBoardAndReportsTest extends TestCase
         $unpaid = $this->board()->unpaid(Carbon::parse('2026-12-01'), Carbon::parse('2026-12-13'))[$bala->id];
         $this->assertSame(['2026-12-02', '2026-12-07', '2026-12-09', '2026-12-10', '2026-12-11'], $unpaid);
         $this->assertSame(5, $this->board()->board(2026)['rows']->firstWhere('user.id', $bala->id)['unpaid']);
+        // Approved unpaid leave (UL, UL/MC) counts in UNPAID too, also on future dates; a pending one does not.
+        $this->leave($bala, 'unpaid', '2026-12-23', '2026-12-24');
+        $this->leave($bala, 'medical_unpaid', '2026-12-28', '2026-12-28');
+        $this->leave($bala, 'unpaid', '2026-12-29', '2026-12-29', 'pending');
+        $row = $this->board()->board(2026)['rows']->firstWhere('user.id', $bala->id);
+        $this->assertSame(8, $row['unpaid']);
+        $this->assertSame(['2026-12-23', '2026-12-24', '2026-12-28'], array_slice($row['unpaid_dates'], -3));
         // Owners (excel_excluded_emails) never scan: no unpaid days for them on the board or in the weekly email.
         $this->assertSame(0, $this->board()->board(2026)['rows']->firstWhere('user.id', $this->super->id)['unpaid']);
 
