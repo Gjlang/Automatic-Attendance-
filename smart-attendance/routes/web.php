@@ -50,11 +50,11 @@ Route::get('/health', HealthController::class)->middleware('throttle:60,1')->nam
 // PWA manifest (a route, not a static file, so the name follows config('app.name')).
 Route::get('/manifest.webmanifest', fn () => response()->json([
     'name' => config('app.name'),
-    'short_name' => config('app.name'),
+    'short_name' => 'BASS', // under the home-screen icon: the full name is too long
     'start_url' => '/attendance',
     'scope' => '/',
     'display' => 'standalone',
-    'background_color' => '#f3f4f6',
+    'background_color' => '#ffffff',
     'theme_color' => '#4f46e5',
     'icons' => [
         ['src' => '/icons/icon-192.png', 'sizes' => '192x192', 'type' => 'image/png'],

@@ -102,6 +102,29 @@ class ReportTest extends TestCase
         $this->assertSame(1, $this->run_('absences', $f)['totals']['Unpaid (no check-in / check-out)']);
     }
 
+    public function test_hr_changing_a_no_check_out_day_to_present_removes_the_unpaid_leave(): void
+    {
+        $chen = User::factory()->create(['name' => 'Chen', 'department_id' => $this->sales->id])->assignRole('Employee');
+        $chen->forceFill(['created_at' => '2026-12-01 09:00:00'])->save(); // start date before the day
+        $this->day($chen, '2026-12-03', 'present', '08:50');
+        AttendanceDay::where('user_id', $chen->id)->update(['status' => 'missing_checkout']); // closed as stale by the system
+        $f = ['from' => '2026-12-03', 'to' => '2026-12-03', 'user_id' => $chen->id];
+        $board = fn () => app(\App\Services\LeaveBoardService::class)->unpaid(\Illuminate\Support\Carbon::parse('2026-12-03'), \Illuminate\Support\Carbon::parse('2026-12-03'))->get($chen->id);
+        $this->assertSame(['2026-12-03'], $board());
+
+        $hr = User::factory()->create()->assignRole('Super Admin');
+        $status = fn (string $s) => $this->actingAs($hr)->post('/admin/attendance/status', ['user_id' => $chen->id, 'work_date' => '2026-12-03', 'status' => $s, 'reason' => 'Was in all day'])->assertSessionHasNoErrors();
+
+        $status('present');
+        $this->assertSame([1, 0], [$this->run_('daily', $f)['totals']['Attended'], $this->run_('daily', $f)['totals']['Unpaid (no check-in / check-out)']]);
+        $this->assertNull($board()); // gone from the leave roster too
+        $this->actingAs($hr)->get('/admin/attendance?from=2026-12-03&to=2026-12-03')->assertSee('data-testid="edit-times"', false);
+
+        $status('missing_checkout'); // undone: unpaid again, and the day is never reopened for a check-out
+        $this->assertSame('missing_checkout', AttendanceDay::where('user_id', $chen->id)->value('status'));
+        $this->assertSame(['2026-12-03'], $board());
+    }
+
     private function run_(string $type, array $f = []): array
     {
         return app(ReportService::class)->run($type, $f + ['from' => '2026-11-30', 'to' => '2026-12-04']);

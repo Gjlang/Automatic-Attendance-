@@ -60,6 +60,7 @@ class LeaveFormController extends Controller
             'approvalWaiting' => $step ? \App\Models\LeaveApprovalToken::where(['leave_id' => $leave->id, 'step' => $step, 'state' => 'open'])->pluck('email')->all() : [],
             'canResend' => $user->can('manage-employees') && $leave->status === 'pending' && (int) $leave->user_id !== (int) $user->id,
             'canDelete' => $user->hasRole('Super Admin'),
+            'canApproveDirectly' => $canDecide && $approvals->canApproveDirectly($leave, $user),
             'canCancel' => $user->can('manage-employees') && in_array($leave->status, ['pending', 'approved'], true)
                 && ! ($leave->status === 'approved' && (int) $leave->user_id === (int) $user->id),
         ]);

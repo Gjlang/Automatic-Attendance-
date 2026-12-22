@@ -268,8 +268,7 @@ class DashboardService
     {
         $users = User::permission('use-attendance')
             ->where('status', 'active')
-            // Archived employees stay in ranges that start on or before their archive date (old months), up to that date.
-            ->where(fn ($q) => $q->whereNull('archived_at')->orWhereDate('archived_at', '>=', $from))
+            ->whereNull('archived_at') // archived (deleted by Super Admin): gone from the table and its Excel, old months too
             ->with(['department', 'workSchedule'])
             ->when($f['q'] ?? null, fn ($q, $term) => $q->where(fn ($w) => $w
                 ->where('name', 'like', "%{$term}%")->orWhere('employee_id', 'like', "%{$term}%")))
@@ -304,9 +303,6 @@ class DashboardService
         foreach (CarbonPeriod::create($from, $to) as $date) {
             $key = $date->toDateString();
             foreach ($users as $user) {
-                if ($user->archived_at && $key > $user->archived_at->toDateString()) {
-                    continue;
-                }
                 $day = $days->get($user->id.'|'.$key);
                 $schedule = $this->scheduleOn($user, $date, $history->get($user->id), $default);
                 $rows->push($this->row($user, $date, $day, $schedule,

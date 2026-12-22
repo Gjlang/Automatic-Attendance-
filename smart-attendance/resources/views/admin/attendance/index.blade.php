@@ -250,6 +250,9 @@
                                     @elseif ($row['day_id'] && $canPhotos)
                                         <a href="{{ route('admin.days.photos', $row['day_id']) }}" class="inline-block text-xs font-semibold text-indigo-700 hover:underline">Check photo</a>
                                     @endif
+                                    @if ($canChange && $row['day_id'])
+                                        <a href="{{ route('admin.days.show', $row['day_id']) }}" class="block text-xs text-gray-600 hover:text-gray-900 hover:underline" data-testid="edit-times">Edit check-in / out time</a>
+                                    @endif
                                     @if ($canChange)
                                         <div x-data="{ open: false }">
                                             <button type="button" @click="open = !open" :aria-expanded="open" class="text-xs text-gray-600 hover:text-gray-900 hover:underline">Change status</button>

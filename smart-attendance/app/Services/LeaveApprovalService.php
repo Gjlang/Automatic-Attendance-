@@ -182,7 +182,7 @@ class LeaveApprovalService
      * that step's addresses and for HR (manage-employees). Returns null when the leave is not in the email flow
      * (HR-recorded or older requests): HR then decides directly as before.
      */
-    public function decideInApp(Leave $leave, User $actor, string $decision, ?string $signature, ?string $comment): ?string
+    public function decideInApp(Leave $leave, User $actor, string $decision, ?string $signature, ?string $comment, bool $direct = false): ?string
     {
         $step = $leave->status === 'pending' ? $this->currentStep($leave) : null;
         if (! $step) {
@@ -190,6 +190,11 @@ class LeaveApprovalService
         }
         $email = Str::lower((string) $actor->email);
         abort_unless($this->canSignInApp($leave, $actor, $step), 403);
+        // Super Admin (Management) may skip the HOD step and give the final approval straight away.
+        if ($direct && $step === 'hod' && $decision === 'approve') {
+            abort_unless($this->canApproveDirectly($leave, $actor), 403);
+            $step = 'management';
+        }
         $actor->refuseOwn($leave->user_id, 'reason', 'approve or reject leave');
         if ($step === 'management' && $email === Str::lower((string) $leave->hod_email)) {
             throw ValidationException::withMessages(['reason' => 'You signed the HOD step. Another person must give the Management approval.']);
@@ -203,6 +208,12 @@ class LeaveApprovalService
         }
 
         return $this->record($leave, $step, $email, $actor, $decision, $signature, $comment, null);
+    }
+
+    /** Super Admin may approve a request still waiting for the HOD directly (final approval, HOD step skipped). */
+    public function canApproveDirectly(Leave $leave, User $user): bool
+    {
+        return $user->hasRole('Super Admin') && $this->currentStep($leave) === 'hod';
     }
 
     /** Who may sign the waiting step in the app: that step's addresses, or HR. */
@@ -241,12 +252,14 @@ class LeaveApprovalService
             throw ValidationException::withMessages([$t ? 'decision' : 'reason' => ($t ? $this->problem($t->fresh('leave')) : null) ?? 'Someone else decided first.']);
         }
         $t?->update(['state' => 'used', 'used_at' => now()]);
-        LeaveApprovalToken::where(['leave_id' => $leave->id, 'step' => $step, 'state' => 'open'])->update(['state' => 'closed', 'updated_at' => now()]);
+        // A final decision closes every open link (also the HOD's, when Management approved directly).
+        LeaveApprovalToken::where(['leave_id' => $leave->id, 'state' => 'open'])->when(! $final, fn ($q) => $q->where('step', $step))->update(['state' => 'closed', 'updated_at' => now()]);
         $leave->refresh();
 
         $synced = $final && $approved ? $this->leaves->syncDays($leave, true) : 0;
         ActivityLogger::audit('leave.'.$step.'_'.($approved ? 'approved' : 'rejected'), $leave, ['status' => 'pending'],
             ['status' => $leave->status, 'step' => $step, 'by_email' => $email, 'by_name' => $leave->{$p.'_name'}, 'via' => $t ? 'email' : 'app']
+            + ($step === 'management' && ! $leave->hod_decided_at ? ['hod_skipped' => true] : [])
             + ($synced ? ['attendance_days_updated' => $synced] : []), $comment);
 
         if (! $final) {

@@ -100,6 +100,9 @@
                             <img src="{{ route('leaves.signature', [$leave, $box['sig']]) }}" alt="Signature of {{ $box['name'] }}" class="max-h-16">
                         @endif
                     </div>
+                    @if (! empty($box['skipped']))
+                        <div class="text-xs">Not needed: Management approved directly</div>
+                    @endif
                     @if ($box['decision'])
                         <div class="text-xs">{{ $box['name'] }}@if ($box['note']) · {{ $box['note'] }}@endif</div>
                     @endif
@@ -150,6 +153,10 @@
                     <x-signature-pad name="signature" label="Approver signature" />
                     <div class="flex flex-wrap gap-2">
                         <button class="px-4 py-2 rounded-lg bg-green-600 text-white">Approve and sign</button>
+                        @if ($canApproveDirectly)
+                            <button name="direct" value="1" data-confirm="Give the final approval now, without the HOD? The HOD's link stops working." data-testid="approve-direct"
+                                class="px-4 py-2 rounded-lg bg-indigo-600 text-white">Approve directly (skip HOD), sign</button>
+                        @endif
                         <button formaction="{{ route('admin.leaves.transition', [$leave, 'reject']) }}" data-confirm="Reject this leave?"
                             class="px-4 py-2 rounded-lg bg-red-600 text-white">Not approved, sign</button>
                     </div>

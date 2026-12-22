@@ -89,13 +89,17 @@
 
             <div class="bg-white shadow rounded-xl divide-y">
                 @forelse ($leaves as $leave)
-                    <div class="p-4 space-y-2 text-sm">
+                    <div class="p-5 space-y-2 text-base">
                         <div class="flex flex-wrap items-center gap-3">
                             @if ($canDelete)
-                                <input type="checkbox" name="ids[]" value="{{ $leave->id }}" form="bulk-delete" class="rounded" aria-label="Tick to delete this leave">
+                                <input type="checkbox" name="ids[]" value="{{ $leave->id }}" form="bulk-delete" class="rounded w-5 h-5" aria-label="Tick to delete this leave">
                             @endif
-                            <span class="font-medium">{{ $leave->user->name }}</span>
-                            <span class="text-gray-500">{{ $typeLabels[$leave->type] ?? ucfirst($leave->type) }}</span>
+                            <span class="text-lg font-semibold text-gray-900">{{ $leave->user->department?->name ?? 'No department' }} - {{ $leave->user->label() }}
+                                <span class="text-gray-400">&rsaquo;</span> <span class="text-indigo-700">{{ $typeLabels[$leave->type] ?? ucfirst($leave->type) }}</span></span>
+                            <a href="{{ route('leaves.form', $leave) }}" class="ms-auto text-indigo-700 underline">Form</a>
+                            <a href="{{ route('leaves.form.pdf', [$leave, 'download' => 1]) }}" class="text-indigo-700 underline">PDF</a>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-3 text-gray-700">
                             <span>{{ $leave->start_date->uiDate() }} &ndash; {{ $leave->end_date->uiDate() }}</span>
                             @if ($leave->days !== null) <span class="text-gray-500">{{ $leave->days }} working day(s)</span> @endif
                             <x-status-badge :status="$leave->status" />
@@ -105,8 +109,6 @@
                             @if ($leave->approver)
                                 <span class="text-gray-500">by {{ $leave->approver->name }}@if ($leave->decided_at) on {{ $leave->decided_at->uiDateTime() }}@endif</span>
                             @endif
-                            <a href="{{ route('leaves.form', $leave) }}" class="ms-auto text-indigo-700 underline">Form</a>
-                            <a href="{{ route('leaves.form.pdf', [$leave, 'download' => 1]) }}" class="text-indigo-700 underline">PDF</a>
                         </div>
                         @if ($leave->note)
                             <div class="text-gray-600"><span class="text-gray-500">Reason:</span> {{ $leave->note }}</div>

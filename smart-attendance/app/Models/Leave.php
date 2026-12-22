@@ -72,7 +72,7 @@ class Leave extends Model
     public function approvalBoxes(): array
     {
         $decided = in_array($this->status, ['approved', 'rejected'], true);
-        $byEmail = $this->hod_decided_at !== null;
+        $byEmail = $this->hod_decided_at !== null || $this->mgmt_decided_at !== null; // mgmt only: Super Admin skipped the HOD
         $boxes = [[
             'title' => "HOD's Approval", 'testid' => 'hod-box',
             'decision' => $this->hod_decision ?? (! $byEmail && $decided ? $this->status : null),
@@ -80,6 +80,7 @@ class Leave extends Model
             'name' => $byEmail ? $this->hod_name : ($decided ? $this->approver?->name : null),
             'note' => $byEmail ? $this->hod_comment : ($decided ? $this->decision_reason : null),
             'date' => $byEmail ? $this->hod_decided_at : $this->decided_at,
+            'skipped' => $this->hod_decided_at === null && $this->mgmt_decided_at !== null,
         ]];
         if ($byEmail) {
             $m = $this->mgmt_decision ?? ($this->hod_decision === 'approved' && $decided ? $this->status : null);

@@ -108,7 +108,7 @@ class LeaveController extends Controller
         ]);
         $month = ! empty($f['month']) ? \Illuminate\Support\Carbon::createFromFormat('!Y-m', $f['month']) : null;
 
-        return Leave::with(['user', 'approver'])
+        return Leave::with(['user.department', 'approver'])
             ->when($f['status'] ?? null, fn ($q, $s) => $q->where('status', $s))
             ->when($f['type'] ?? null, fn ($q, $t) => $q->where('type', $t))
             ->when($f['user_id'] ?? null, fn ($q, $id) => $q->where('user_id', $id))
@@ -154,7 +154,7 @@ class LeaveController extends Controller
             'signature' => ['nullable', 'string', 'starts_with:data:image/png;base64', 'max:'.(int) (LeaveService::SIGNATURE_MAX_BYTES * 1.4)],
         ], ['reason.required' => 'Please give a reason to '.$action.' this leave.']);
         if ($inFlow) {
-            return back()->with('status', $approvals->decideInApp($leave, $request->user(), $action, $request->input('signature'), $request->input('reason')));
+            return back()->with('status', $approvals->decideInApp($leave, $request->user(), $action, $request->input('signature'), $request->input('reason'), $request->boolean('direct')));
         }
         $service->transition($leave, $action, $request->input('reason'), $request->user(), $request->input('signature'));
         $told = $action === 'cancel' || $leave->user?->isActive();

@@ -1,6 +1,6 @@
 // Service worker: caches the static app shell (hashed build assets, icons, manifest) and the face models.
 // Pages and every attendance request always go to the network, so a scan is never answered from cache.
-const CACHE = 'app-shell-v2';
+const CACHE = 'app-shell-v3';
 // Face models live in a versioned folder (/models/face/v1/, set in resources/js/face-camera.js): a model change uses a
 // new folder, so new URLs, so a cached old model can never be served. Bump this name with the folder to drop the old files.
 const MODELS = 'face-models-v1';

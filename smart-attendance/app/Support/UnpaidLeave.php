@@ -41,10 +41,13 @@ class UnpaidLeave
         return $schedule ? now()->gte($schedule->shiftOn($date)['end']) : $date->lt(today());
     }
 
-    /** Checked in but never checked out (a normal, late or stale "missing check-out" day): unpaid once the day is over. */
+    /**
+     * Checked in but never checked out (a normal, late or stale "missing check-out" day): unpaid once the day is over.
+     * Not when HR confirmed the day as present / late by hand (Change status stores status "confirmed").
+     */
     public static function noCheckOut(?AttendanceDay $day, ?string $status): bool
     {
-        return $day !== null && $day->check_in_record_id && ! $day->check_out_record_id
+        return $day !== null && $day->check_in_record_id && ! $day->check_out_record_id && $day->status !== 'confirmed'
             && in_array($status, ['present', 'late', 'missing_checkout'], true);
     }
 

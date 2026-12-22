@@ -96,11 +96,11 @@ class LeaveBoardService
 
     // ---------- people and entitlements ----------
 
-    /** Employees on the board for a year: active, may use attendance, not archived before the year started. */
+    /** Employees on the board for a year: active, may use attendance, not archived (archived = deleted, gone from the roster). */
     public function people(int $year): Collection
     {
         return User::permission('use-attendance')->where('status', 'active')
-            ->where(fn ($q) => $q->whereNull('archived_at')->orWhereDate('archived_at', '>=', "{$year}-01-01"))
+            ->whereNull('archived_at')
             ->with(['department', 'workSchedule'])->get();
     }
 

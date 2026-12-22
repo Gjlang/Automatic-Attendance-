@@ -284,7 +284,7 @@ class ExcelExportAndArchiveTest extends TestCase
         $this->assertNull($this->annie->fresh()->archived_at);
     }
 
-    public function test_archived_user_cannot_log_in_and_old_months_keep_them_until_the_archive_date(): void
+    public function test_archived_user_cannot_log_in_and_is_gone_from_attendance_excel_and_leave_roster(): void
     {
         $bala = $this->person('Bala');
         $this->checkIn($bala, '2026-12-01');
@@ -296,17 +296,10 @@ class ExcelExportAndArchiveTest extends TestCase
         $this->assertGuest();
         $this->actingAs($bala)->get('/dashboard')->assertRedirect('/login'); // an open session is ended too
 
-        // December Excel: Bala is still there with the check-in; red up to the 4th only.
+        // Archived = deleted: not in the December Excel (even with a check-in), January, the attendance page or the leave roster.
         [$sheet] = $this->sheet($this->annie);
-        $b = $this->find($sheet, 'Bala');
-        $this->assertGreaterThan(0, $b);
-        $this->assertSame('08:55', $sheet->getCell($this->dayCol(1).$b)->getValue());
-        $this->assertTrue($this->isRed($sheet, $this->dayCol(2).$b));
-        $this->assertTrue($this->isRed($sheet, $this->dayCol(4).$b));
-        $this->assertFalse($this->isRed($sheet, $this->dayCol(7).$b));   // after the archive date
-        $this->assertFalse($this->isRed($sheet, $this->dayCol(8).$b));
-
-        // January (after the archive): not listed. Today's attendance page: not listed.
+        $this->assertSame(0, $this->find($sheet, 'Bala'));
+        $this->assertFalse(app(\App\Services\LeaveBoardService::class)->people(2026)->contains('id', $bala->id));
         [$jan] = $this->sheet($this->annie, '2027-01');
         $this->assertSame(0, $this->find($jan, 'Bala'));
         $this->actingAs($this->annie)->get('/admin/attendance')->assertDontSee('E-Bala');

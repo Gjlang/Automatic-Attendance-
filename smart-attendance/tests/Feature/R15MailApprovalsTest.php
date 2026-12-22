@@ -408,6 +408,33 @@ class R15MailApprovalsTest extends TestCase
         $this->get($this->link('annie@bluedale.com.my', 'management'))->assertSee('Already decided: approved by Lyndon');
     }
 
+    public function test_super_admin_approves_directly_without_the_hod(): void
+    {
+        Mail::fake();
+        $leave = $this->ask($this->employee('Sharifah'));
+        $form = route('leaves.form', $leave);
+
+        // HR sees no direct button; "direct" from HR only signs the HOD step.
+        $this->actingAs($this->hr)->get($form)->assertDontSee('data-testid="approve-direct"', false);
+        $this->actingAs($this->super)->get($form)->assertSee('data-testid="approve-direct"', false);
+
+        $this->actingAs($this->super)->from($form)->post(route('admin.leaves.transition', [$leave, 'approve']), ['signature' => self::SIGNATURE, 'direct' => 1])
+            ->assertSessionHas('status', 'Thank you: the leave is approved. The employee gets an email with the form.');
+        $leave->refresh();
+        $this->assertSame(['approved', null, 'approved', 'Annie'], [$leave->status, $leave->hod_decision, $leave->mgmt_decision, $leave->mgmt_name]);
+        $this->assertSame(0, LeaveApprovalToken::where(['leave_id' => $leave->id, 'state' => 'open'])->count());
+        $this->assertTrue(AuditLog::where('action', 'leave.management_approved')->sole()->new_values['hod_skipped']);
+        $this->get($form)->assertSee('Not needed: Management approved directly')->assertDontSee('data-testid="approve-direct"', false);
+    }
+
+    public function test_direct_approval_is_refused_for_hr(): void
+    {
+        Mail::fake();
+        $leave = $this->ask($this->employee('Sharifah'));
+        $this->actingAs($this->hr)->post(route('admin.leaves.transition', [$leave, 'approve']), ['signature' => self::SIGNATURE, 'direct' => 1])->assertForbidden();
+        $this->assertSame('pending', $leave->fresh()->status);
+    }
+
     public function test_every_approval_email_carries_the_form_pdf_with_the_attachments(): void
     {
         Mail::fake();

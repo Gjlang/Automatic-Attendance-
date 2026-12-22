@@ -283,7 +283,17 @@ class CorrectionService
         $day = DB::transaction(function () use ($user, $date, $status, $reason) {
             $day = $this->dayOf($user, $date) ?? new AttendanceDay(['user_id' => $user->id, 'work_date' => $date->toDateString(), 'status' => 'no_scan']);
             $old = $this->snapshot($day);
-            $day->fill(['day_status' => $status])->save();
+            $day->fill(['day_status' => $status]);
+            // Present / late by hand on a day with a check-in but no check-out: HR confirms it, so it is no longer unpaid leave.
+            // Past days only, so today's real check-out still works; undoing it marks the day missing_checkout (never reopens it).
+            if ($day->check_in_record_id && ! $day->check_out_record_id && $date->lt(today())) {
+                if (in_array($status, ['present', 'late'], true)) {
+                    $day->status = 'confirmed';
+                } elseif ($day->status === 'confirmed') {
+                    $day->status = 'missing_checkout';
+                }
+            }
+            $day->save();
             ActivityLogger::audit('attendance.status_changed', $day, $old, $this->snapshot($day), $reason);
 
             return $day;

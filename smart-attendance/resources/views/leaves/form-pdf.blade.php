@@ -73,6 +73,7 @@
                     <span class="{{ $box['decision'] === 'rejected' ? 'on' : ($box['decision'] ? 'off' : '') }}">NOT APPROVED</span></b>
                     @if ($loop->first)<span class="muted">(REFER TO KEY HOLDER)</span>@endif
                     <div class="sig">@if ($s = $img($box['sig']))<img src="{{ $s }}" height="48">@endif</div>
+                    @if (! empty($box['skipped']))<div class="muted">Not needed: Management approved directly</div>@endif
                     @if ($box['decision'])<div class="muted">{{ $box['name'] }}@if ($box['note']) - {{ $box['note'] }}@endif</div>@endif
                     <div>Date: {{ $box['decision'] ? $box['date']?->uiDate() : '' }}</div>
                 </div>
