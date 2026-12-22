@@ -47,13 +47,17 @@ class AttendanceDailyExport extends ReportExport implements WithEvents
             ]);
         }
         $sheet->getStyle("A{$head}:{$lastCol}{$last}")->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_THIN)->getColor()->setRGB('9CA3AF');
-        foreach (['A' => 5, 'B' => 28, 'C' => 14, 'D' => 14, 'E' => 14, 'F' => 18] as $c => $w) {
+        foreach (['A' => 5, 'B' => 30, 'C' => 10, 'D' => 10, 'E' => 12, 'F' => 24] as $c => $w) {
             $sheet->getColumnDimension($c)->setWidth($w);
         }
+        // Printed: everything visible on one page width (long names / statuses wrap instead of running off the page).
+        $sheet->getStyle("A{$head}:{$lastCol}{$last}")->getAlignment()->setWrapText(true)->setVertical(\PhpOffice\PhpSpreadsheet\Style\Alignment::VERTICAL_TOP);
         $totals = count($r['totals']);
         AttendanceMonthExport::readableLabels($sheet, $head - 1, $last + 1, $last + $totals, 'D');
         $sheet->getStyle('A'.($last + 1).':D'.($last + $totals))->getFont()->setBold(true);
         $sheet->freezePane('A'.($head + 1));
-        $sheet->getPageSetup()->setFitToWidth(1)->setFitToHeight(0);
+        $sheet->getPageSetup()->setOrientation(\PhpOffice\PhpSpreadsheet\Worksheet\PageSetup::ORIENTATION_PORTRAIT)
+            ->setPaperSize(\PhpOffice\PhpSpreadsheet\Worksheet\PageSetup::PAPERSIZE_A4)->setFitToWidth(1)->setFitToHeight(0);
+        $sheet->getPageSetup()->setRowsToRepeatAtTopByStartAndEnd($head, $head); // header row on every printed page
     }
 }

@@ -12,8 +12,9 @@
 </head>
 {{-- The paper "Leave Form" (Updated: Jan-2021), filled in and signed. Only the applicant and HR / Super Admin can open it. --}}
 @php
-    $tick = fn (bool $on) => '<span class="inline-flex items-center justify-center w-4 h-4 rounded shrink-0 text-[10px] font-bold '.($on ? 'bg-indigo-600 text-white' : 'ring-1 ring-gray-300').'">'.($on ? '✓' : '&nbsp;').'</span>';
-    $line = 'border-b border-gray-200 min-h-[1.5rem] px-1';
+    $tick = fn (bool $on) => '<span class="inline-flex items-center justify-center w-5 h-5 border-2 border-gray-800 text-xs font-bold shrink-0">'.($on ? '✓' : '&nbsp;').'</span>';
+    $line = 'border-b border-gray-500 min-h-[1.5rem] px-1';
+    $logos = ['integrated', 'media', 'publishing']; // public/images/companies, same order as config attendance.leave.companies
     $proofTypes = \App\Models\Leave::PROOF_TYPES;
     $decided = in_array($leave->status, ['approved', 'rejected'], true);
     $boxes = $leave->approvalBoxes(); // HOD's Approval (+ Management's Approval after an email HOD step)
@@ -32,48 +33,45 @@
     </div>
 
     <main class="sheet max-w-3xl mx-auto my-4 bg-white shadow rounded-xl p-8 print:p-0 text-sm print:text-[12px] space-y-5 print:space-y-3" data-testid="leave-form">
-        <header class="flex items-end justify-between border-b-2 border-indigo-600 pb-3">
-            <div>
-                <h1 class="text-xl font-bold uppercase tracking-wide">{{ config('attendance.leave.group_name') }}</h1>
-                <div class="text-indigo-700 font-semibold tracking-[0.2em]">LEAVE FORM</div>
-            </div>
-            <div class="text-right text-xs text-gray-500">Updated: Jan-2021<br>Applied {{ $leave->created_at?->uiDate() }}</div>
-        </header>
+        <div class="text-right text-xs text-gray-500">Updated: Jan-2021</div>
+        <h1 class="text-center text-xl font-bold uppercase tracking-wide">{{ config('attendance.leave.group_name') }}</h1>
 
-        <section class="grid grid-cols-2 gap-6">
-            <div>
-                <div class="text-[11px] uppercase tracking-wider text-gray-500 mb-1">Company</div>
-                <div class="space-y-1">
-                    @foreach (config('attendance.leave.companies') as $c)
-                        <div class="flex items-center gap-2 {{ $leave->company === $c ? 'font-semibold' : 'text-gray-500' }}">{!! $tick($leave->company === $c) !!} {{ $c }}</div>
-                    @endforeach
-                </div>
+        <div class="grid grid-cols-2 gap-6">
+            <div class="space-y-2">
+                @foreach (config('attendance.leave.companies') as $i => $c)
+                    <div class="flex items-center gap-3">{!! $tick($leave->company === $c) !!}
+                        @if ($logo = $logos[$i] ?? null)<img src="{{ asset('images/companies/'.$logo.'.png') }}" alt="" class="h-7 w-8 object-contain">@endif
+                        <span>{{ $c }}</span></div>
+                @endforeach
+                <div class="flex items-center gap-3 pt-2">{!! $tick($leave->key_holder_id !== null) !!} Key Holder</div>
+                <div class="{{ $line }}">{{ $leave->keyHolder?->label() }}</div>
             </div>
-            <div>
-                <div class="text-[11px] uppercase tracking-wider text-gray-500 mb-1">Type of leave</div>
-                <div class="grid grid-cols-2 gap-x-3 gap-y-1">
-                    @foreach ($typeLabels as $key => $label)
-                        @continue($key === 'other' && $leave->type !== 'other')
-                        <div class="flex items-start gap-2 {{ $leave->type === $key ? 'font-semibold' : 'text-gray-500' }}">{!! $tick($leave->type === $key) !!}
-                            <span>{{ $label }}@if (in_array($key, $proofTypes, true))<span class="block text-[10px] font-normal text-gray-400">(attached document)</span>@endif</span>
-                        </div>
-                    @endforeach
-                </div>
+            <div class="space-y-2">
+                @foreach ($typeLabels as $key => $label)
+                    @continue($key === 'other' && $leave->type !== 'other')
+                    <div class="flex items-start gap-3">{!! $tick($leave->type === $key) !!}
+                        <span>{{ $label }} @if (in_array($key, $proofTypes, true))<span class="block text-[10px] text-gray-500">(attached document)</span>@endif</span>
+                    </div>
+                @endforeach
             </div>
-        </section>
+        </div>
 
-        <section class="grid grid-cols-[auto_1fr_auto_1fr] gap-x-3 gap-y-3 items-end">
-            <span class="text-gray-500">Applicant</span><span class="{{ $line }} font-medium">{{ $leave->user->label() }}</span>
-            <span class="text-gray-500">Position</span><span class="{{ $line }}">{{ $leave->user->position }}</span>
-            <span class="text-gray-500">Date(s) of leave</span>
-            <span class="{{ $line }} font-medium">{{ $leave->start_date->uiDate() }}@if (! $leave->start_date->isSameDay($leave->end_date)) &ndash; {{ $leave->end_date->uiDate() }}@endif</span>
-            <span class="text-gray-500">No of days applied</span><span class="{{ $line }}">{{ $leave->days }} working day(s)</span>
-            <span class="text-gray-500">Office key holder</span><span class="{{ $line }}">{{ $leave->keyHolder?->label() ?? '–' }}</span>
-            <span class="text-gray-500">Date applied</span><span class="{{ $line }}">{{ $leave->created_at?->uiDate() }}</span>
-            <span class="text-gray-500">Reason</span><span class="{{ $line }} col-span-3">{{ $leave->note }}</span>
-        </section>
+        <div class="border border-gray-500 bg-gray-200 text-center font-semibold py-1 tracking-wide">LEAVE FORM</div>
 
-        <ul class="list-disc ms-5 text-xs text-gray-600 space-y-0.5">
+        <div class="grid grid-cols-[auto_1fr_auto_1fr] gap-x-3 gap-y-4 items-end">
+            <span class="font-medium">Applicant:</span><span class="{{ $line }}">{{ $leave->user->label() }}</span>
+            <span class="font-medium">Date Applied:</span><span class="{{ $line }}">{{ $leave->created_at?->uiDate() }}</span>
+            <span class="font-medium">Position:</span><span class="{{ $line }}">{{ $leave->user->position }}</span>
+            <span class="font-medium">Date(s) of Leave:</span>
+            <span class="{{ $line }}">{{ $leave->start_date->uiDate() }}@if (! $leave->start_date->isSameDay($leave->end_date)) &ndash; {{ $leave->end_date->uiDate() }}@endif</span>
+            <span class="font-medium">No of days applied:</span><span class="{{ $line }}">{{ $leave->days }} working day(s)</span>
+            <span></span><span></span>
+        </div>
+        <div class="grid grid-cols-[auto_1fr] gap-3 items-end">
+            <span class="font-medium">Reason:</span><span class="{{ $line }}">{{ $leave->note }}</span>
+        </div>
+
+        <ul class="list-disc ms-6 text-xs space-y-1">
             <li>Dates qualified are based on {{ config('attendance.leave.notice_days') }} days notice from the date application being submitted to Admin &amp; HR Department.
                 @if ($leave->shortNotice())
                     <strong class="text-red-700" data-testid="short-notice">Short notice: {{ max($leave->noticeDays(), 0) }} day(s).</strong>
@@ -82,53 +80,58 @@
             <li>To send email to the entire office colleague 1 day before going on leave.</li>
         </ul>
 
-        <section class="grid grid-cols-4 gap-3 text-center">
-            @foreach ([['Annual leave entitlement', $balance['entitlement']], ['Annual leave taken', $balance['taken']],
-                       ['Annual leave balance', $balance['balance']], ['Medical leave taken', $balance['medical']]] as [$label, $value])
-                <div class="rounded-lg bg-gray-50 ring-1 ring-gray-200 py-2">
-                    <div class="text-lg font-bold">{{ $value ?? '–' }}</div>
-                    <div class="text-[11px] text-gray-500">{{ $label }}</div>
+        <div class="grid grid-cols-[3fr_2fr] gap-6 items-start">
+            <div class="space-y-4">
+                <div>
+                    <div class="h-16 border-b border-gray-500 flex items-end">
+                        @if ($leave->applicant_signature)
+                            <img src="{{ route('leaves.signature', [$leave, 'applicant']) }}" alt="Signature of {{ $leave->user->name }}" class="max-h-16">
+                        @endif
+                    </div>
+                    <div class="text-xs mt-1">(Signature of Applicant)</div>
                 </div>
-            @endforeach
-        </section>
-        <div class="text-[10px] text-gray-400 -mt-3">Approved leave in {{ $balance['year'] }}.</div>
-
-        @php($pill = fn (?string $d) => match ($d) { 'approved' => ['APPROVED', 'bg-green-100 text-green-800'], 'rejected' => ['NOT APPROVED', 'bg-red-100 text-red-800'], default => ['PENDING', 'bg-gray-100 text-gray-500'] })
-        <section class="grid gap-3 {{ count($boxes) > 1 ? 'grid-cols-3' : 'grid-cols-2' }}">
-            <div class="rounded-lg ring-1 ring-gray-200 p-3 flex flex-col">
-                <div class="text-[11px] uppercase tracking-wider text-gray-500">Applicant</div>
-                <div class="h-16 flex items-end">
-                    @if ($leave->applicant_signature)
-                        <img src="{{ route('leaves.signature', [$leave, 'applicant']) }}" alt="Signature of {{ $leave->user->name }}" class="max-h-16">
-                    @endif
+                {{-- One box for both approvals, as on the paper form: HOD on the left, Management on the right. --}}
+                @php($final = $decided ? $leave->status : null)
+                <div class="border-2 border-gray-800 p-3 space-y-2">
+                    <div class="font-semibold">HOD's / Management's Approval</div>
+                    <div class="font-semibold text-xs">
+                        <span class="{{ $final === 'approved' ? 'underline decoration-2' : ($final ? 'line-through text-gray-400' : '') }}">APPROVED</span> /
+                        <span class="{{ $final === 'rejected' ? 'underline decoration-2' : ($final ? 'line-through text-gray-400' : '') }}">NOT APPROVED</span>
+                        <span class="font-normal">(REFER TO KEY HOLDER)</span>
+                    </div>
+                    <div class="grid grid-cols-2 gap-4">
+                        @foreach ([$boxes[0], $boxes[1] ?? null] as $k => $box)
+                            <div class="space-y-1" @if ($box) data-testid="{{ $box['testid'] }}" @endif>
+                                <div class="text-[11px] text-gray-500">{{ $k === 0 ? 'HOD' : 'Management' }}</div>
+                                <div class="h-14 border-b border-dotted border-gray-600 flex items-end">
+                                    @if ($box && $box['sig'])
+                                        <img src="{{ route('leaves.signature', [$leave, $box['sig']]) }}" alt="Signature of {{ $box['name'] }}" class="max-h-14">
+                                    @endif
+                                </div>
+                                <div class="text-xs min-h-[1rem]">
+                                    @if ($box && ! empty($box['skipped']))
+                                        Not needed: Management approved directly
+                                    @elseif ($box && $box['decision'])
+                                        {{ $box['name'] }}{{ $box['decision'] === 'rejected' ? ' (not approved)' : '' }}@if ($box['note']) · {{ $box['note'] }}@endif
+                                    @endif
+                                </div>
+                                <div class="text-xs">Date: <span class="inline-block min-w-[6rem] border-b border-dotted border-gray-600">{{ $box && $box['decision'] ? $box['date']?->uiDate() : '' }}</span></div>
+                            </div>
+                        @endforeach
+                    </div>
                 </div>
-                <div class="border-t border-gray-300 pt-1 text-xs">{{ $leave->user->name }} · {{ $leave->created_at?->uiDate() }}</div>
             </div>
-            @foreach ($boxes as $box)
-                @php([$word, $cls] = $pill($box['decision'] ?: null))
-                <div class="rounded-lg ring-1 ring-gray-200 p-3 flex flex-col" data-testid="{{ $box['testid'] }}">
-                    <div class="flex items-center justify-between gap-2">
-                        <span class="text-[11px] uppercase tracking-wider text-gray-500">{{ $box['title'] }}</span>
-                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold {{ $cls }}">{{ ! empty($box['skipped']) ? 'NOT NEEDED' : $word }}</span>
+            <div class="space-y-4 pt-2">
+                @foreach ([['Annual Leave Entitlement', $balance['entitlement']], ['Annual Leave Taken', $balance['taken']],
+                           ['Annual Leave Balance', $balance['balance']], ['No of Medical Leave Taken', $balance['medical']]] as [$label, $value])
+                    <div class="flex items-center gap-3">
+                        <span class="inline-flex items-center justify-center w-14 h-8 border-2 border-gray-800 font-semibold">{{ $value ?? '' }}</span>
+                        <span>{{ $label }}</span>
                     </div>
-                    @if ($loop->first)<div class="text-[10px] text-gray-400">(Refer to key holder)</div>@endif
-                    <div class="h-16 flex items-end">
-                        @if ($box['sig'])
-                            <img src="{{ route('leaves.signature', [$leave, $box['sig']]) }}" alt="Signature of {{ $box['name'] }}" class="max-h-16">
-                        @endif
-                    </div>
-                    <div class="border-t border-gray-300 pt-1 text-xs">
-                        @if (! empty($box['skipped']))
-                            Not needed: Management approved directly
-                        @elseif ($box['decision'])
-                            {{ $box['name'] }} · {{ $box['date']?->uiDate() }}@if ($box['note'])<span class="block text-gray-500">{{ $box['note'] }}</span>@endif
-                        @else
-                            <span class="text-gray-400">Name · Date</span>
-                        @endif
-                    </div>
-                </div>
-            @endforeach
-        </section>
+                @endforeach
+                <div class="text-[10px] text-gray-500">Approved leave in {{ $balance['year'] }}.</div>
+            </div>
+        </div>
 
         @if ($leave->attachments)
             <div class="print:hidden text-xs flex flex-wrap gap-2">

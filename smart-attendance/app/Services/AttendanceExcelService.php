@@ -87,7 +87,7 @@ class AttendanceExcelService
         $rows = DashboardService::arrivalOrder($this->dashboard->rows($date, $date, $filters)->filter(fn ($r) => $ids->has($r['user_id'])));
         $absent = fn ($r) => $r['status'] === 'absent' && ! $date->isWeekend() && $date->toDateString() >= (string) $r['since'];
         $status = fn ($r) => match (true) {
-            $absent($r) => UnpaidLeave::LABEL,
+            $absent($r) => 'UL (no check-in / out)', // short, so the printed Daily sheet stays narrow
             $r['status'] === 'not_checked_in' && $date->gte(today()) => 'Not yet',
             in_array($r['status'], ['absent', 'not_checked_in'], true) => 'No check-in (not counted)', // before "Counts from
             $r['status'] === 'off' && $date->isWeekend() => 'Weekend',
@@ -101,7 +101,7 @@ class AttendanceExcelService
             'printed' => $printed,
             'generated_at' => now()->toDateTimeString(),
             'filters' => ['Date' => $date->format('d M Y').' (arrival order: earliest check-in first)'] + $described,
-            'columns' => ['No.', 'Employee ID - Name', 'First check-in', 'Check-out', 'Late', 'Status'],
+            'columns' => ['No.', 'Employee ID - Name', 'Check-in', 'Check-out', 'Late', 'Status'],
             'rows' => $rows->values()->map(fn ($r, $i) => [
                 $i + 1, User::labelOf($r['employee_id'] ?? null, $r['name']), $r['check_in'] ?? '', $r['check_out'] ?? '',
                 $r['check_in'] === null ? '' : ($r['late_minutes'] !== null ? 'yes, '.$r['late_minutes'].' min' : 'no'),

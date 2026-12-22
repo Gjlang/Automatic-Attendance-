@@ -193,14 +193,14 @@ class ExcelExportAndArchiveTest extends TestCase
         $this->assertTrue($daily->getStyle('A2')->getFont()->getBold());
         $this->assertStringContainsString('Mon 30 Nov 2026', (string) $daily->getCell('A1')->getValue());
         $head = $this->find($daily, 'Employee ID - Name');
-        $this->assertSame(['No.', 'Employee ID - Name', 'First check-in', 'Check-out', 'Late', 'Status'],
+        $this->assertSame(['No.', 'Employee ID - Name', 'Check-in', 'Check-out', 'Late', 'Status'],
             $daily->rangeToArray("A$head:F$head")[0]);
         $rows = collect($daily->rangeToArray('A'.($head + 1).':F'.($head + 6)));
         // Earliest first, minute ties by name, then no check-in (not checked in / absent before leave).
         $this->assertSame(['E-Zara Early - Zara Early', 'E-Tie A - Tie A', 'E-Tie B - Tie B', 'E-Adam Late - Adam Late', 'E-Nobody - Nobody', 'E-Leave Person - Leave Person'], $rows->pluck(1)->all());
         $this->assertSame([1, 2, 3, 4, 5, 6], $rows->pluck(0)->map(fn ($v) => (int) $v)->all());
         $this->assertSame(['no', 'no', 'no', 'yes, 42 min', '', ''], $rows->pluck(4)->map(fn ($v) => (string) $v)->all());
-        $this->assertSame(['Present', 'Present', 'Present', 'Late', 'Unpaid leave (no check-in / check-out)', 'On leave'], $rows->pluck(5)->all());
+        $this->assertSame(['Present', 'Present', 'Present', 'Late', 'UL (no check-in / out)', 'On leave'], $rows->pluck(5)->all());
         $this->assertSame(0, $this->find($daily, 'Annie'));
         $this->assertSame(0, $this->find($daily, 'Lyndon'));
         // Red: only the Status cell of the absent row.
