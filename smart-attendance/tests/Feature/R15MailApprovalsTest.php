@@ -323,6 +323,22 @@ class R15MailApprovalsTest extends TestCase
         $this->assertSame(['approved', 'Gilang'], [$leave2->fresh()->status, $leave2->fresh()->mgmt_name]);
     }
 
+    public function test_r28_management_who_signed_as_hod_before_r27_can_also_sign_management(): void
+    {
+        Mail::fake();
+        $leave = $this->ask($this->employee('Syaz'));
+        // The state of a form from before R27: Annie signed the HOD step, the form waits for Management.
+        $leave->update(['hod_decision' => 'approved', 'hod_email' => 'annie@bluedale.com.my', 'hod_name' => 'Annie', 'hod_decided_at' => now()]);
+        LeaveApprovalToken::where('leave_id', $leave->id)->update(['state' => 'closed']);
+        app(LeaveApprovalService::class)->send($leave, 'management');
+        $this->assertContains('annie@bluedale.com.my', $this->sent('management')); // her email gets a Management link too
+
+        $this->actingAs($this->super)->get(route('leaves.form', $leave))->assertSee('Management approval (final step)');
+        $this->actingAs($this->super)->post(route('admin.leaves.transition', [$leave, 'approve']), ['signature' => self::SIGNATURE])->assertSessionHasNoErrors();
+        $leave->refresh();
+        $this->assertSame(['approved', 'approved', 'Annie'], [$leave->status, $leave->mgmt_decision, $leave->mgmt_name]);
+    }
+
     public function test_cancel_or_delete_while_waiting_closes_every_link_with_no_reminder_or_next_email(): void
     {
         Mail::fake();

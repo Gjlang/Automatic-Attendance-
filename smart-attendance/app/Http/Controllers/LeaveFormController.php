@@ -45,9 +45,9 @@ class LeaveFormController extends Controller
 
         $approvals = app(\App\Services\LeaveApprovalService::class);
         $step = $approvals->currentStep($leave);
-        // In the email flow the buttons sign the waiting step; the HOD who signed cannot sign Management too.
+        // In the email flow the buttons sign the waiting step; the HOD who signed cannot sign Management too (R28: unless they are Management).
         $canDecide = $leave->status === 'pending' && (int) $leave->user_id !== (int) $user->id
-            && ($step ? $approvals->canSignInApp($leave, $user, $step) && ! ($step === 'management' && strcasecmp((string) $user->email, (string) $leave->hod_email) === 0)
+            && ($step ? $approvals->canSignInApp($leave, $user, $step) && ! ($step === 'management' && strcasecmp((string) $user->email, (string) $leave->hod_email) === 0 && ! $approvals->isManagement($user->email))
                 : $user->can('manage-employees'));
 
         return view('leaves.form', [

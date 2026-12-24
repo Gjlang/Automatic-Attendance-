@@ -37,10 +37,13 @@ class LeaveApprovalService
 
     public function __construct(private LeaveService $leaves) {}
 
-    /** The step's addresses, without the applicant (and without the HOD who approved, at the management step). */
+    /**
+     * The step's addresses, without the applicant (and without the HOD who approved, at the management step, unless
+     * that HOD is Management: R28, a form they signed as HOD before R27 may get their Management signature too).
+     */
     public function approvers(Leave $leave, string $step): array
     {
-        $skip = array_filter([Str::lower((string) $leave->user?->email), $step === 'management' ? Str::lower((string) $leave->hod_email) : null]);
+        $skip = array_filter([Str::lower((string) $leave->user?->email), $step === 'management' && ! $this->isManagement($leave->hod_email) ? Str::lower((string) $leave->hod_email) : null]);
 
         return array_values(array_filter(array_diff(LoanService::emailList(Setting::get(self::STEPS[$step]['setting'])), $skip),
             fn ($e) => filter_var($e, FILTER_VALIDATE_EMAIL)));
@@ -206,7 +209,7 @@ class LeaveApprovalService
             $step = 'management';
         }
         $actor->refuseOwn($leave->user_id, 'reason', 'approve or reject leave');
-        if ($step === 'management' && $email === Str::lower((string) $leave->hod_email)) {
+        if ($step === 'management' && $email === Str::lower((string) $leave->hod_email) && ! $this->isManagement($email)) {
             throw ValidationException::withMessages(['reason' => 'You signed the HOD step. Another person must give the Management approval.']);
         }
         $comment = trim((string) $comment) ?: null;
