@@ -68,7 +68,7 @@ class R15MailApprovalsTest extends TestCase
     private function ask(User $u, string $type = 'annual'): Leave
     {
         $this->actingAs($u)->post('/my-leave', ['type' => $type, 'start_date' => '2026-12-14', 'end_date' => '2026-12-18', 'note' => 'Family trip',
-            'company' => 'Bluedale Media (M) Sdn Bhd', 'signature' => self::SIGNATURE])->assertSessionHasNoErrors();
+            'company' => 'Bluedale Media (M) Sdn. Bhd.', 'signature' => self::SIGNATURE])->assertSessionHasNoErrors();
         auth()->logout();
 
         return Leave::latest('id')->firstOrFail();
@@ -116,8 +116,8 @@ class R15MailApprovalsTest extends TestCase
         $this->get($this->link('media3@bluedale.com.my'))->assertOk()->assertSee('Already decided: approved by chang@bluedale.com.my');
         $this->post($this->link('media3@bluedale.com.my'), ['decision' => 'reject', 'comment' => 'No'])->assertSessionHasErrors('decision');
 
-        // Step 2 to management (the gmail, Annie, Lyndon), with the HOD's name, time and signature.
-        $this->assertSame(['gilangeko70@gmail.com', 'annie@bluedale.com.my', 'lyndon@bluedale.com.my'], $this->sent('management'));
+        // Step 2 to management (the gmail, Annie, Lyndon), with the HOD's name, time and signature (R27: they also had a link at the HOD step).
+        $this->assertSame([...['gilangeko70@gmail.com', 'annie@bluedale.com.my', 'lyndon@bluedale.com.my'], ...['gilangeko70@gmail.com', 'annie@bluedale.com.my', 'lyndon@bluedale.com.my']], $this->sent('management'));
         $mgmtMail = new LeaveApprovalMail($leave->id, 'management', 'https://x.test/review');
         $this->assertSame('MANAGEMENT APPROVAL - Bala', $mgmtMail->envelope()->subject);
         $html = $mgmtMail->render();
@@ -161,7 +161,7 @@ class R15MailApprovalsTest extends TestCase
         $this->post($url, ['decision' => 'reject', 'comment' => 'Busy week'])->assertSessionHas('leave_approval_done');
         $leave->refresh();
         $this->assertSame(['rejected', 'Busy week', 'rejected'], [$leave->status, $leave->decision_reason, $leave->hod_decision]);
-        $this->assertSame([], $this->sent('management')); // a HOD rejection ends it
+        $this->assertSame(0, LeaveApprovalToken::where(['leave_id' => $leave->id, 'step' => 'management'])->count()); // a HOD rejection ends it
         Notification::assertSentTo($bala, LeaveUpdate::class, fn ($n) => $n->kind === 'decided');
         // Used: the redirect shows the thank-you once; later visits say it was used, and a second press changes nothing.
         $this->get($url)->assertSee('Rejected. The employee gets an email with your reason.');
@@ -196,9 +196,11 @@ class R15MailApprovalsTest extends TestCase
         $this->ask($lyndon, 'unpaid'); // owners have no annual leave entitlement
         $lyndonLeave = Leave::where('user_id', $lyndon->id)->sole();
         $hodLink = Mail::queued(LeaveApprovalMail::class, fn ($m) => $m->leaveId === $lyndonLeave->id && $m->hasTo('media3@bluedale.com.my'))->last()->url;
-        $this->post($hodLink, ['decision' => 'approve', 'sign' => self::SIGNATURE])->assertSessionHas('leave_approval_done');
         $this->assertSame(['annie@bluedale.com.my'], Mail::queued(LeaveApprovalMail::class, fn ($m) => $m->leaveId === $lyndonLeave->id && $m->step === 'management')
-            ->map(fn ($m) => $m->to[0]['address'])->values()->all());
+            ->map(fn ($m) => $m->to[0]['address'])->values()->all()); // never Lyndon himself; media3 already has its HOD link
+        // R27: media3 is also on the Management list, so its approval is final.
+        $this->post($hodLink, ['decision' => 'approve', 'sign' => self::SIGNATURE])->assertSessionHas('leave_approval_done');
+        $this->assertSame(['approved', 'approved'], [$lyndonLeave->fresh()->status, $lyndonLeave->fresh()->mgmt_decision]);
 
         // HR cannot resend for their own leave either.
         $this->actingAs($this->hr)->post(route('admin.leaves.resend-approval', $leave), [])->assertSessionHasErrors('reason');
@@ -294,24 +296,31 @@ class R15MailApprovalsTest extends TestCase
         $this->assertSame(['failed', 'Connection to smtp timed out'], [$row->fresh()->status, $row->fresh()->error]);
     }
 
-    public function test_management_gets_an_info_copy_at_the_hod_step_without_a_link(): void
+    public function test_r27_management_signs_at_the_hod_step_and_their_approval_is_final(): void
     {
         Mail::fake();
         $leave = $this->ask($this->employee('Bala'));
 
-        $info = Mail::queued(LeaveApprovalMail::class, fn ($m) => $m->info);
-        $this->assertSame(['gilangeko70@gmail.com', 'annie@bluedale.com.my', 'lyndon@bluedale.com.my'], $info->map(fn ($m) => $m->to[0]['address'])->values()->all());
-        $this->assertSame(['hod'], $info->pluck('step')->unique()->values()->all());
-        $html = $info->first()->render();
-        $this->assertStringContainsString('For your information only', $html);
-        $this->assertStringNotContainsString('Review and sign', $html);
-        $this->assertStringEndsWith(' (for your information)', $info->first()->envelope()->subject);
-        $this->assertStringStartsWith('HOD APPROVAL - ', $info->first()->envelope()->subject);
-        $this->assertSame(0, LeaveApprovalToken::where('leave_id', $leave->id)->where('email', 'annie@bluedale.com.my')->count()); // cannot sign at HOD
+        // Management gets its own sign link at the HOD step (no info-only copy any more).
+        $this->assertSame(['gilangeko70@gmail.com', 'annie@bluedale.com.my', 'lyndon@bluedale.com.my'], $this->sent('management'));
+        $this->assertSame(0, Mail::queued(LeaveApprovalMail::class, fn ($m) => $m->info)->count());
+        $this->assertStringNotContainsString('HOD approved:', Mail::queued(LeaveApprovalMail::class, fn ($m) => $m->step === 'management')->first()->render());
+        $this->get($this->link('annie@bluedale.com.my', 'management'))->assertOk()->assertSee('Leave approval (Management)');
 
-        Carbon::setTestNow('2026-12-10 16:00:00'); // reminders go to the HODs only, no second info copy
-        app(LeaveApprovalService::class)->remind();
-        $this->assertCount(3, Mail::queued(LeaveApprovalMail::class, fn ($m) => $m->info));
+        // Annie approves: final, the HOD is not needed, every other link closes.
+        $this->post($this->link('annie@bluedale.com.my', 'management'), ['decision' => 'approve', 'sign' => self::SIGNATURE])->assertSessionHas('leave_approval_done');
+        $leave->refresh();
+        $this->assertSame(['approved', null, 'approved', 'annie@bluedale.com.my'], [$leave->status, $leave->hod_decision, $leave->mgmt_decision, $leave->mgmt_email]);
+        $this->assertSame(0, LeaveApprovalToken::where(['leave_id' => $leave->id, 'state' => 'open'])->count());
+        $this->assertTrue(AuditLog::where('action', 'leave.management_approved')->sole()->new_values['hod_skipped']);
+        $this->get($this->link('lyndon@bluedale.com.my', 'management'))->assertSee('Already decided');
+
+        // In the app too: Gilang (Management) approves a leave still waiting for the HOD: final.
+        $gilang = User::factory()->create(['name' => 'Gilang', 'email' => 'gilangeko70@gmail.com'])->assignRole('Employee');
+        $leave2 = $this->ask($this->employee('Chen'));
+        $this->actingAs($gilang)->get(route('leaves.form', $leave2))->assertSee('Management approval (final step)');
+        $this->actingAs($gilang)->post(route('admin.leaves.transition', [$leave2, 'approve']), ['signature' => self::SIGNATURE])->assertSessionHasNoErrors();
+        $this->assertSame(['approved', 'Gilang'], [$leave2->fresh()->status, $leave2->fresh()->mgmt_name]);
     }
 
     public function test_cancel_or_delete_while_waiting_closes_every_link_with_no_reminder_or_next_email(): void
@@ -331,7 +340,7 @@ class R15MailApprovalsTest extends TestCase
             $this->post($url, $sign)->assertSessionHasErrors('decision');
         }
         $this->assertNull($leave->fresh()->hod_decided_at);
-        $this->assertSame([], $this->sent('management')); // the HOD never signed, so no MANAGEMENT APPROVAL
+        $this->assertSame(0, LeaveApprovalToken::where(['leave_id' => $leave->id, 'step' => 'management'])->count()); // the HOD never signed
 
         // b) The employee withdraws while waiting for Management.
         $leave2 = $this->ask($this->employee('Chen'));
@@ -354,24 +363,6 @@ class R15MailApprovalsTest extends TestCase
         $this->assertSame($before, Mail::queued(LeaveApprovalMail::class)->count());
     }
 
-    public function test_info_copy_never_carries_a_link_or_token(): void
-    {
-        Mail::fake();
-        $leave = $this->ask($this->employee('Bala'));
-        $info = Mail::queued(LeaveApprovalMail::class, fn ($m) => $m->info);
-        $this->assertCount(3, $info);
-        foreach ($info as $m) {
-            $this->assertSame('', $m->url);
-            $html = $m->render();
-            $this->assertStringNotContainsString('leave-approval/', $html);
-            $this->assertStringNotContainsString('signature=', $html);
-            $this->assertStringNotContainsString('Review and sign', $html);
-        }
-        // Tokens exist only for the two HODs: the info addresses have nothing to sign with.
-        $this->assertEqualsCanonicalizing(['media3@bluedale.com.my', 'chang@bluedale.com.my'],
-            LeaveApprovalToken::where('leave_id', $leave->id)->pluck('email')->all());
-    }
-
     public function test_approve_in_the_app_signs_hod_then_management_like_the_email(): void
     {
         Mail::fake();
@@ -386,7 +377,7 @@ class R15MailApprovalsTest extends TestCase
         $leave->refresh();
         $this->assertSame(['pending', 'approved', 'Chang', 'chang@bluedale.com.my'], [$leave->status, $leave->hod_decision, $leave->hod_name, $leave->hod_email]);
         Storage::disk('local')->assertExists($leave->hod_signature);
-        $this->assertSame(['gilangeko70@gmail.com', 'annie@bluedale.com.my', 'lyndon@bluedale.com.my'], $this->sent('management'));
+        $this->assertSame([...['gilangeko70@gmail.com', 'annie@bluedale.com.my', 'lyndon@bluedale.com.my'], ...['gilangeko70@gmail.com', 'annie@bluedale.com.my', 'lyndon@bluedale.com.my']], $this->sent('management'));
         $this->assertSame('app', AuditLog::where('action', 'leave.hod_approved')->sole()->new_values['via']);
 
         // Chang cannot sign Management too; the HOD's email links are closed.
@@ -458,9 +449,9 @@ class R15MailApprovalsTest extends TestCase
         $pages = fn (string $pdf) => preg_match_all('#/Type\s*/Page(?![s\w])#', $pdf);
 
         $hod = Mail::queued(LeaveApprovalMail::class, fn ($m) => ! $m->info)->first();
-        $info = Mail::queued(LeaveApprovalMail::class, fn ($m) => $m->info)->first();
+        $mgmt = Mail::queued(LeaveApprovalMail::class, fn ($m) => $m->step === 'management')->first();
         $this->assertSame(2, $pages($pdfOf($hod)));  // the letter + the MC photo
-        $this->assertSame(2, $pages($pdfOf($info))); // the information copy too
+        $this->assertSame(2, $pages($pdfOf($mgmt))); // Management's link at the HOD step too
         $this->assertStringContainsString('in the attached PDF after the letter', $hod->render());
 
         $this->post($this->link('chang@bluedale.com.my'), ['decision' => 'approve', 'sign' => self::SIGNATURE, 'comment' => 'OK']);

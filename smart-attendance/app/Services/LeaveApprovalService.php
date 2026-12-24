@@ -85,11 +85,21 @@ class LeaveApprovalService
             $url = url(URL::temporarySignedRoute('leave-approval.show', $token->expires_at, ['token' => $raw], absolute: false));
             MailDelivery::queue('leave_'.$step, $leave->id, $email, new LeaveApprovalMail($leave->id, $step, $url, $reminder));
         }
-        // Management sees the request at the HOD step too, for information only (no link): only the HODs sign it.
+        // R27: Management gets its own link at the HOD step too: a Management approval is final (HOD not needed).
         if ($step === 'hod' && ! $reminder && $only === null) {
-            foreach (array_diff($this->approvers($leave, 'management'), $emails) as $email) {
-                MailDelivery::queue('leave_hod_info', $leave->id, $email, new LeaveApprovalMail($leave->id, 'hod', '', info: true));
+            $mgmt = array_values(array_diff($this->approvers($leave, 'management'), $emails));
+            foreach ($mgmt as $email) {
+                LeaveApprovalToken::where(['leave_id' => $leave->id, 'step' => 'hod', 'email' => $email, 'state' => 'open'])
+                    ->update(['state' => 'replaced', 'updated_at' => now()]);
+                $raw = Str::random(48);
+                $token = LeaveApprovalToken::create([
+                    'leave_id' => $leave->id, 'step' => 'hod', 'email' => $email, 'token_hash' => LeaveApprovalToken::hash($raw),
+                    'state' => 'open', 'expires_at' => now()->addDays(self::LINK_DAYS),
+                ]);
+                $url = url(URL::temporarySignedRoute('leave-approval.show', $token->expires_at, ['token' => $raw], absolute: false));
+                MailDelivery::queue('leave_management', $leave->id, $email, new LeaveApprovalMail($leave->id, 'management', $url));
             }
+            $emails = array_merge($emails, $mgmt);
         }
 
         return count($emails);
@@ -216,17 +226,28 @@ class LeaveApprovalService
         return $user->hasRole('Super Admin') && $this->currentStep($leave) === 'hod';
     }
 
-    /** Who may sign the waiting step in the app: that step's addresses, or HR. */
+    /** Who may sign the waiting step in the app: that step's addresses, Management (any step), or HR. */
     public function canSignInApp(Leave $leave, User $user, ?string $step = null): bool
     {
         $step ??= $leave->status === 'pending' ? $this->currentStep($leave) : null;
+        $email = Str::lower((string) $user->email);
 
-        return $step !== null && ($user->can('manage-employees') || in_array(Str::lower((string) $user->email), $this->approvers($leave, $step), true));
+        return $step !== null && ($user->can('manage-employees') || in_array($email, $this->approvers($leave, $step), true)
+            || in_array($email, $this->approvers($leave, 'management'), true));
+    }
+
+    /** R27: an approval by a Management address (Settings leave_management_emails) is the final one. */
+    public function isManagement(?string $email): bool
+    {
+        return in_array(Str::lower((string) $email), LoanService::emailList(Setting::get(self::STEPS['management']['setting'])), true);
     }
 
     /** Records one step's decision (from the email link $t, or in the app when $t is null). */
     private function record(Leave $leave, string $step, string $email, ?User $user, string $decision, ?string $signature, ?string $comment, ?LeaveApprovalToken $t): string
     {
+        if ($step === 'hod' && $decision === 'approve' && $this->isManagement($email)) {
+            $step = 'management'; // R27: Management approved at the HOD step: final, nobody else needs to sign
+        }
         $p = self::STEPS[$step]['prefix'];
         $approved = $decision === 'approve';
         $final = ! $approved || $step === 'management';

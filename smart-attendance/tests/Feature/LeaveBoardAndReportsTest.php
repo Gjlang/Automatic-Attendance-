@@ -103,7 +103,7 @@ class LeaveBoardAndReportsTest extends TestCase
 
     public function test_board_counts_working_days_only_and_shows_taken_pending_balance(): void
     {
-        $bala = $this->employee('Bala', ['company' => 'Bluedale Media (M) Sdn Bhd']);
+        $bala = $this->employee('Bala', ['company' => 'Bluedale Media (M) Sdn. Bhd.']);
         LeaveEntitlement::create(['user_id' => $bala->id, 'year' => 2026, 'eligible' => true, 'entitled_days' => 14, 'carried_forward_days' => 2]);
         Holiday::create(['date' => '2026-12-02', 'name' => 'Company day']);
         $this->leave($bala, 'annual', '2026-12-01', '2026-12-03');   // Tue-Thu, Wed is a holiday: 2 days
@@ -142,7 +142,7 @@ class LeaveBoardAndReportsTest extends TestCase
         $this->assertSame(1, AuditLog::where('action', 'leave_entitlement.updated')->count());
 
         $this->actingAs($bala)->post('/my-leave', ['type' => 'annual', 'start_date' => '2026-12-21', 'end_date' => '2026-12-22', 'note' => 'Trip',
-            'company' => 'Bluedale Media (M) Sdn Bhd', 'signature' => LeaveAndShiftsTest::SIGNATURE])->assertSessionHasErrors('type');
+            'company' => 'Bluedale Media (M) Sdn. Bhd.', 'signature' => LeaveAndShiftsTest::SIGNATURE])->assertSessionHasErrors('type');
         $this->assertSame(0, Leave::count());
         $this->actingAs($bala)->get(route('admin.leave-board.index'))->assertForbidden();
     }
@@ -199,8 +199,8 @@ class LeaveBoardAndReportsTest extends TestCase
 
     public function test_whole_year_page_print_and_excel_have_the_paper_layout_and_are_formula_safe(): void
     {
-        $bala = $this->employee('=HYPERLINK("x")', ['company' => 'Bluedale Integrated (M) Sdn Bhd', 'join_date' => '2024-05-02']);
-        $this->employee('Owner Two', ['email' => 'lyndon@bluedale.com.my', 'company' => 'Bluedale Media (M) Sdn Bhd']);
+        $bala = $this->employee('=HYPERLINK("x")', ['company' => 'Bluedale Integrated (M) Sdn. Bhd.', 'join_date' => '2024-05-02']);
+        $this->employee('Owner Two', ['email' => 'lyndon@bluedale.com.my', 'company' => 'Bluedale Media (M) Sdn. Bhd.']);
         $this->leave($bala, 'annual', '2026-06-16', '2026-06-16');
         $this->leave($bala, 'annual', '2026-06-19', '2026-06-19');
 

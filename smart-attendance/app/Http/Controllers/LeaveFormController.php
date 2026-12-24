@@ -57,6 +57,7 @@ class LeaveFormController extends Controller
             'canDecide' => $canDecide,
             // Email approval (R15): which step waits, and whether HR may resend it (not for their own leave).
             'approvalStep' => $step,
+            'isManagement' => $approvals->isManagement($user->email), // R27: their approval is the final one
             'approvalWaiting' => $step ? \App\Models\LeaveApprovalToken::where(['leave_id' => $leave->id, 'step' => $step, 'state' => 'open'])->pluck('email')->all() : [],
             'canResend' => $user->can('manage-employees') && $leave->status === 'pending' && (int) $leave->user_id !== (int) $user->id,
             'canDelete' => $user->hasRole('Super Admin'),

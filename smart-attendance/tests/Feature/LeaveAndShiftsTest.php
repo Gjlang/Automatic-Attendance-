@@ -52,7 +52,7 @@ class LeaveAndShiftsTest extends TestCase
     {
         return $this->actingAs($user)->post('/my-leave', $data + [
             'type' => 'annual', 'start_date' => '2026-12-10', 'end_date' => '2026-12-11', 'note' => 'Family trip',
-            'company' => 'Bluedale Integrated (M) Sdn Bhd', 'signature' => self::SIGNATURE,
+            'company' => 'Bluedale Integrated (M) Sdn. Bhd.', 'signature' => self::SIGNATURE,
             'proofs' => [\Illuminate\Http\UploadedFile::fake()->image('proof.jpg')], // proof is required since R11
         ]);
     }

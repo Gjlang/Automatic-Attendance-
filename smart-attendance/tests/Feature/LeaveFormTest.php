@@ -56,7 +56,7 @@ class LeaveFormTest extends TestCase
     {
         return $this->actingAs($u)->post('/my-leave', $data + [
             'type' => 'annual', 'start_date' => '2026-12-14', 'end_date' => '2026-12-18', 'note' => 'Holiday',
-            'company' => 'Bluedale Media (M) Sdn Bhd', 'signature' => self::SIGNATURE,
+            'company' => 'Bluedale Media (M) Sdn. Bhd.', 'signature' => self::SIGNATURE,
         ]);
     }
 
@@ -64,13 +64,13 @@ class LeaveFormTest extends TestCase
     {
         Holiday::create(['date' => '2026-12-16', 'name' => 'Company day']);
         $bala = $this->employee();
-        $chen = $this->employee('Chen');
+        $chen = $this->employee('Chang');
 
         // Annual leave needs no document; the key holder is a colleague.
         $this->ask($bala, ['key_holder_id' => $chen->id])->assertSessionHasNoErrors()->assertRedirect('/my-leave');
         $leave = Leave::sole();
         $this->assertSame(4, $leave->days); // Mon-Fri minus the Wednesday holiday
-        $this->assertSame('Bluedale Media (M) Sdn Bhd', $leave->company);
+        $this->assertSame('Bluedale Media (M) Sdn. Bhd.', $leave->company);
         $this->assertSame($chen->id, $leave->key_holder_id);
         Storage::disk('local')->assertExists($leave->applicant_signature);
         $this->assertNull($leave->attachments);
@@ -87,6 +87,7 @@ class LeaveFormTest extends TestCase
         $this->ask($bala, ['signature' => 'https://example.test/x.png'])->assertSessionHasErrors('signature');
         $this->ask($bala, ['signature' => 'data:image/png;base64,'.base64_encode('not a png')])->assertSessionHasErrors('signature');
         $this->ask($bala, ['key_holder_id' => $bala->id])->assertSessionHasErrors('key_holder_id');
+        $this->ask($bala, ['key_holder_id' => $this->employee('Not A Holder')->id])->assertSessionHasErrors('key_holder_id');
         // Medical / emergency types need the "(attached document)".
         $this->ask($bala, ['type' => 'medical_unpaid'])->assertSessionHasErrors('proofs');
         $this->ask($bala, ['type' => 'emergency_unpaid', 'proofs' => [UploadedFile::fake()->image('letter.jpg')]])->assertSessionHasNoErrors();
@@ -115,7 +116,7 @@ class LeaveFormTest extends TestCase
         $leave = Leave::sole();
 
         $this->actingAs($bala)->get(route('leaves.form', $leave))->assertOk()
-            ->assertSee('LEAVE FORM')->assertSee('Designer')->assertSee('Bluedale Media (M) Sdn Bhd')
+            ->assertSee('LEAVE FORM')->assertSee('Designer')->assertSee('Bluedale Media (M) Sdn. Bhd.')
             ->assertSee('data-testid="short-notice"', false) // annual leave with 5 days' notice
             ->assertDontSee('data-testid="leave-decision"', false);
         $this->actingAs($bala)->get(route('leaves.signature', [$leave, 'applicant']))->assertOk()->assertHeader('Content-Type', 'image/png');
@@ -141,6 +142,21 @@ class LeaveFormTest extends TestCase
         $this->assertSame(3, $leave->days); // Thu, Fri, Mon
         $this->actingAs($this->hr)->post(route('admin.leaves.transition', [$leave, 'approve']))->assertSessionHasNoErrors();
         $this->assertSame('approved', $leave->fresh()->status);
+    }
+
+    public function test_r27_decided_leave_older_than_a_month_moves_to_past_forms_per_employee(): void
+    {
+        $bala = $this->employee('Bala');
+        $service = app(LeaveService::class);
+        $old = $service->create(['user_id' => $bala->id, 'type' => 'annual', 'start_date' => '2026-10-05', 'end_date' => '2026-10-06', 'status' => 'approved'], $this->hr);
+        $oldPending = $service->create(['user_id' => $bala->id, 'type' => 'annual', 'start_date' => '2026-10-12', 'end_date' => '2026-10-12', 'status' => 'pending'], $this->hr);
+        $recent = $service->create(['user_id' => $bala->id, 'type' => 'annual', 'start_date' => '2026-11-16', 'end_date' => '2026-11-16', 'status' => 'approved'], $this->hr);
+
+        $ids = fn ($r) => $r->viewData('leaves')->pluck('id')->sort()->values()->all();
+        $this->assertSame([$oldPending->id, $recent->id], $ids($this->actingAs($this->hr)->get('/admin/leaves')->assertOk()));
+        $this->assertSame([$old->id, $oldPending->id], $ids($this->get('/admin/leaves?month=2026-10'))); // a chosen month still shows it
+        $past = $this->get('/admin/leaves?past=1')->assertOk()->assertSee('data-testid="past-employee"', false)->assertSee(route('leaves.form', $old));
+        $this->assertSame([[$old->id]], $past->viewData('groups')->map(fn ($g) => $g->pluck('id')->all())->values()->all());
     }
 
     public function test_hr_filters_leave_by_person_including_people_who_left_and_staff_see_all_their_forms(): void

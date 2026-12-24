@@ -46,7 +46,7 @@ class LeaveApprovalMail extends Mailable implements ShouldQueue, ShouldBeEncrypt
             'leave' => $leave,
             'summary' => app(LeaveApprovalService::class)->summary($leave),
             'stepLabel' => LeaveApprovalService::STEPS[$this->step]['label'],
-            'isManagement' => $this->step === 'management',
+            'isManagement' => $this->step === 'management' && $leave->hod_decided_at !== null, // HOD panel only once a HOD signed
             'hodSignature' => $sig,
             'url' => $this->url,
             'reminder' => $this->reminder,

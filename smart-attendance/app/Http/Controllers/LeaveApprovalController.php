@@ -25,7 +25,7 @@ class LeaveApprovalController extends Controller
             'problem' => self::done($token) ? null : $problem,
             'done' => self::done($token),
             'leave' => $open ? $leave : null,
-            'stepLabel' => $t ? LeaveApprovalService::STEPS[$t->step]['label'] : null,
+            'stepLabel' => $t ? LeaveApprovalService::STEPS[$approvals->isManagement($t->email) ? 'management' : $t->step]['label'] : null,
             'email' => $t?->email,
             'summary' => $open ? $approvals->summary($leave) : [],
             'hodSignature' => $open && $t->step === 'management' ? LeaveApprovalService::signatureDataUrl($leave->hod_signature) : null,

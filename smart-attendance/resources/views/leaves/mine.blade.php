@@ -76,7 +76,7 @@
                         <select id="key_holder_id" name="key_holder_id" class="{{ $field }}" x-ref="holder">
                             <option value="">None</option>
                             @foreach ($colleagues as $c)
-                                <option value="{{ $c->id }}" @selected((string) old('key_holder_id') === (string) $c->id)>{{ $c->name }}</option>
+                                <option value="{{ $c->id }}" @selected((string) old('key_holder_id') === (string) $c->id)>{{ $c->label() }}</option>
                             @endforeach
                         </select>
                     </div>

@@ -14,7 +14,7 @@
 @php
     $tick = fn (bool $on) => '<span class="inline-flex items-center justify-center w-5 h-5 border-2 border-gray-800 text-xs font-bold shrink-0">'.($on ? '✓' : '&nbsp;').'</span>';
     $line = 'border-b border-gray-500 min-h-[1.5rem] px-1';
-    $logos = ['integrated', 'media', 'publishing']; // public/images/companies, same order as config attendance.leave.companies
+    $logos = config('attendance.leave.company_logos');
     $proofTypes = \App\Models\Leave::PROOF_TYPES;
     $decided = in_array($leave->status, ['approved', 'rejected'], true);
     $boxes = $leave->approvalBoxes(); // HOD's Approval (+ Management's Approval after an email HOD step)
@@ -152,7 +152,7 @@
             @if ($canDecide)
                 <form method="POST" action="{{ route('admin.leaves.transition', [$leave, 'approve']) }}" id="decide" class="bg-white shadow rounded-xl p-5 space-y-3 text-sm" data-testid="leave-decision">
                     @csrf
-                    <h2 class="font-semibold">{{ match ($approvalStep) {
+                    <h2 class="font-semibold">{{ match ($isManagement && $approvalStep ? 'management' : $approvalStep) {
                         'hod' => 'HOD approval (step 1 of 2): after you approve, Management signs',
                         'management' => 'Management approval (final step)',
                         default => 'Approve or reject',

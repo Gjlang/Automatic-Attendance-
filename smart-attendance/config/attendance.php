@@ -83,7 +83,11 @@ return [
         'emergency_notify_emails' => 'chang@bluedale.com.my, lyndon@bluedale.com.my',
         // The paper leave form (Updated: Jan-2021): its header and the companies an applicant ticks.
         'group_name' => 'Bluedale Group of Companies',
-        'companies' => ['Bluedale Integrated (M) Sdn Bhd', 'Bluedale Media (M) Sdn Bhd', 'Bluedale Publishing (M) Sdn Bhd'],
+        'companies' => ['Bluedale Integrated (M) Sdn. Bhd.', 'Bluedale Media (M) Sdn. Bhd.', 'Bluedale Publishing (M) Sdn. Bhd.', 'BD Venture Sdn. Bhd.'],
+        // Logos in public/images/companies, same order as companies.
+        'company_logos' => ['integrated', 'media', 'publishing', 'venture'],
+        // The office key holders an applicant can choose (matched on the user's name; shown as "Employee ID - Name").
+        'key_holders' => ['Azhari', 'Chang', 'Asyiqin'],
         // "Dates qualified are based on 7 days notice": annual leave asked for later is flagged (not blocked) for HR.
         'notice_days' => 7,
         // R14 leave board: owners do not take annual leave. Default for a year without a saved row; HR can switch on.

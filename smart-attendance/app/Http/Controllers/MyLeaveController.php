@@ -24,8 +24,16 @@ class MyLeaveController extends Controller
             'typeLabels' => LeaveType::labels(),
             'balance' => $service->balance($user),
             'companies' => config('attendance.leave.companies'),
-            'colleagues' => User::active()->where('id', '!=', $user->id)->orderBy('name')->get(['id', 'name']),
+            'colleagues' => self::keyHolders($user),
         ]);
+    }
+
+    /** The office key holders (config attendance.leave.key_holders, matched on name), without the applicant. */
+    public static function keyHolders(User $me)
+    {
+        return User::active()->where('id', '!=', $me->id)
+            ->where(fn ($q) => collect(config('attendance.leave.key_holders'))->each(fn ($n) => $q->orWhere('name', 'like', '%'.$n.'%')))
+            ->orderBy('name')->get(['id', 'name', 'employee_id']);
     }
 
     public function store(Request $request, LeaveService $service)
@@ -41,7 +49,7 @@ class MyLeaveController extends Controller
             'note' => ['required', 'string', 'max:1000'],
             'company' => ['required', Rule::in(config('attendance.leave.companies'))],
             'key_holder_id' => ['nullable', 'integer', Rule::notIn([$request->user()->id]),
-                Rule::exists('users', 'id')->where('status', 'active')->whereNull('archived_at')],
+                Rule::in(self::keyHolders($request->user())->pluck('id')->all())],
             // Drawn on the signature pad; checked again (a real PNG, small) when it is saved.
             'signature' => ['required', 'string', 'starts_with:data:image/png;base64', 'max:'.(int) (LeaveService::SIGNATURE_MAX_BYTES * 1.4)],
             // Proof for the types the paper form marks "(attached document)", except sick leave (MC may follow: addProofs).
@@ -56,6 +64,7 @@ class MyLeaveController extends Controller
             'signature.required' => 'Please sign the form.',
             'company.required' => 'Please choose your company.',
             'key_holder_id.not_in' => 'The key holder must be someone else.',
+            'key_holder_id.in' => 'Please choose one of the office key holders.',
         ] + $this->proofMessages($mb));
 
         $leave = $service->request($request->user(), $data, $request->file('proofs', []));

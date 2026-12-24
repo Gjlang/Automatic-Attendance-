@@ -27,7 +27,7 @@
     $tick = fn (bool $on) => '<span class="tick">'.($on ? 'X' : '&nbsp;').'</span>';
     $img = fn (?string $who) => $who ? \App\Services\LeaveApprovalService::signatureDataUrl($leave->signaturePath($who)) : null;
     $logo = function (int $i) { // embedded, so the PDF needs no web request
-        $f = public_path('images/companies/'.(['integrated', 'media', 'publishing'][$i] ?? 'x').'.png');
+        $f = public_path('images/companies/'.(config('attendance.leave.company_logos')[$i] ?? 'x').'.png');
         return is_file($f) ? 'data:image/png;base64,'.base64_encode(file_get_contents($f)) : null;
     };
     $boxes = $leave->approvalBoxes();

@@ -2,6 +2,7 @@
 @php
     $tabs = [
         'records' => ['Leave records', route('admin.leaves.index')],
+        'past' => ['Past leave forms', route('admin.leaves.index', ['past' => 1])],
         'board' => ['Leave roster', route('admin.leave-board.index', ['year' => $year ?? null])],
     ];
     if (! auth()->user()->can('manage-employees')) { // Management role: only their read-only whole-year page

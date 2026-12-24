@@ -72,7 +72,7 @@ class LeaveProofAndArrivalOrderTest extends TestCase
     {
         return $this->actingAs($u)->post('/my-leave', $data + [
             'type' => 'sick', 'start_date' => '2026-12-10', 'end_date' => '2026-12-11', 'note' => 'Fever',
-            'company' => 'Bluedale Integrated (M) Sdn Bhd', 'signature' => self::SIGNATURE,
+            'company' => 'Bluedale Integrated (M) Sdn. Bhd.', 'signature' => self::SIGNATURE,
             'proofs' => [UploadedFile::fake()->image('mc.jpg'), $this->pdf()],
         ]);
     }

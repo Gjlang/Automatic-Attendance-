@@ -16,7 +16,18 @@ class LeaveController extends Controller
     {
         $this->allow($request);
 
+        // R27: decided leave that ended over a month ago moves to "Past leave forms" (one box per employee).
+        $isPast = fn ($q) => $q->where('status', '!=', 'pending')->whereDate('end_date', '<', today()->subMonth());
+        if ($request->boolean('past')) {
+            // shortcut: loads every past form at once; paginate per employee if it grows to thousands of rows.
+            return view('admin.leaves-past', [
+                'groups' => $this->filtered($request)->where($isPast)->latest('start_date')->get()->groupBy('user_id'),
+                'typeLabels' => LeaveType::labels(),
+            ]);
+        }
+
         $leaves = $this->filtered($request)
+            ->when(! $request->filled('month') && ! $request->filled('user_id'), fn ($q) => $q->whereNot($isPast)) // a chosen month / employee still shows old leave
             ->orderByRaw("case when status = 'pending' then 0 else 1 end") // waiting ones first
             ->latest('start_date')
             ->paginate(25)

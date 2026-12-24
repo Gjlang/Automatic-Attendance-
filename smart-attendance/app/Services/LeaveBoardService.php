@@ -55,7 +55,7 @@ class LeaveBoardService
         return self::CODES[$type] ?? strtoupper(implode('', array_map(fn ($w) => $w[0], preg_split('/\s+/', trim(LeaveType::labels()[$type] ?? $type)))));
     }
 
-    /** "Bluedale Integrated (M) Sdn Bhd" -> "BIMSB" (the paper sheet's group rows). */
+    /** "Bluedale Integrated (M) Sdn. Bhd." -> "BIMSB" (the paper sheet's group rows). */
     public static function companyCode(?string $company): string
     {
         return $company ? strtoupper(implode('', array_map(fn ($w) => trim($w, '()')[0] ?? '', preg_split('/\s+/', trim($company))))) : '';
