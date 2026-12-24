@@ -78,6 +78,9 @@
                         <span class="text-gray-500">{{ $r->user->department?->name }}</span>
                         <span>{{ $r->type === 'in' ? 'Check-in' : 'Check-out' }} {{ $r->server_time->uiDateTime() }}</span>
                         <x-status-badge :status="$r->status" />
+                        @if ($a?->kiosk_id)
+                            <span class="badge bg-indigo-100 text-indigo-800 ring-indigo-600/30" data-testid="kiosk-badge">Kiosk: {{ $a->kiosk?->name }}</span>
+                        @endif
                         <span class="ml-auto text-xs {{ $hours >= 24 ? 'text-red-700 font-semibold' : 'text-gray-500' }}">waiting {{ $r->server_time->diffForHumans(now(), true) }}</span>
                     </div>
                     <div class="text-gray-700">{{ $r->review_reason }}</div>
@@ -94,7 +97,7 @@
                                 @if ($a->gps_flags) <br>flags: {{ implode(', ', $a->gps_flags) }} @endif</div>
                             <div>Face: {{ $a->face_result ?? '–' }}<br>score {{ $a->face_score ?? '–' }}</div>
                             <div>Liveness: {{ $a->liveness_result ?? '–' }}<br>score {{ $a->liveness_score ?? '–' }}</div>
-                            <div>Device: {{ ($a->flags['new_device'] ?? false) ? 'new device' : 'trusted' }}
+                            <div>Device: {{ $a->kiosk_id ? 'kiosk '.$a->kiosk?->name : (($a->flags['new_device'] ?? false) ? 'new device' : 'trusted') }}
                                 @if ($photoUrls[$r->id]) <br><a href="{{ route('admin.days.photos', $r->attendance_day_id) }}" class="inline-block mt-1 px-2 py-1 rounded-md bg-indigo-600 text-white text-xs font-semibold whitespace-nowrap">Check photo</a> @endif</div>
                         </div>
                         </div>

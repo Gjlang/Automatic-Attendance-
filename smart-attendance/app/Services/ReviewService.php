@@ -19,7 +19,7 @@ class ReviewService
 
     public function queue(array $f = []): LengthAwarePaginator
     {
-        return $this->waiting()->with(['user.department', 'day', 'attempt.faceVerifications'])
+        return $this->waiting()->with(['user.department', 'day', 'attempt.faceVerifications', 'attempt.kiosk'])
             ->when($f['status'] ?? null, fn ($q, $s) => $q->where('status', $s))
             ->when($f['date'] ?? null, fn ($q, $d) => $q->whereDate('server_time', $d))
             ->when($f['department_id'] ?? null, fn ($q, $d) => $q->whereHas('user', fn ($u) => $u->where('department_id', $d)))

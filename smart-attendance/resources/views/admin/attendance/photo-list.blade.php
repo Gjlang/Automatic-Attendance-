@@ -73,6 +73,7 @@
                                 <td class="px-3 py-2">
                                     <div class="font-medium">{{ $row['day']->user->name }}</div>
                                     <div class="text-xs text-gray-500">{{ $row['day']->user->employee_id }}</div>
+                                    @if ($row['kiosk'])<span class="badge bg-indigo-100 text-indigo-800 ring-indigo-600/30" data-testid="kiosk-badge">Kiosk: {{ $row['kiosk'] }}</span>@endif
                                 </td>
                                 <td class="px-3 py-2">{{ $row['day']->checkIn?->server_time?->format('H:i') ?? '–' }}</td>
                                 <td class="px-3 py-2">{{ $row['day']->checkOut?->server_time?->format('H:i') ?? '–' }}</td>

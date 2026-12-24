@@ -8,12 +8,19 @@
     <ul class="list-disc ml-5 space-y-1">
         <li>A face picture taken once at registration, and a face template (a list of numbers made from it).</li>
         <li>A selfie each time you check in or check out.</li>
-        <li>Your location (GPS) at each check-in and check-out, only while you use the attendance page.</li>
+        <li>Your location (GPS) at each check-in and check-out, only while you use the attendance page on your phone.</li>
     </ul>
 
     <h3 class="font-semibold text-base">Why</h3>
     <p>To confirm that the person checking in is really you and that you are at the office, so attendance cannot be
         recorded for someone else or from somewhere else.</p>
+
+    <h3 class="font-semibold text-base">At the office kiosk</h3>
+    <p>The company may place a shared check-in device (a kiosk) at the office. When you look at its camera, your face
+        template is compared with the templates of all registered employees to find out who you are (identification).
+        The kiosk shows "Is this you?" with your employee ID and name, and nothing is saved until you tap "Yes". The
+        check-in or check-out, its selfie and the time are saved on your own record, the same as a scan from your phone.
+        The kiosk does not use GPS; it only works on the paired office device. You can always use your phone instead.</p>
 
     <h3 class="font-semibold text-base">How it is protected</h3>
     <ul class="list-disc ml-5 space-y-1">

@@ -24,6 +24,7 @@ class AttendanceAttempt extends Model
             'location_borderline' => 'boolean',
             'face_score' => 'float',
             'liveness_score' => 'float',
+            'match_margin' => 'float',
         ];
     }
 
@@ -45,5 +46,11 @@ class AttendanceAttempt extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    /** R27: the kiosk device this scan came from (null = the employee's own phone). */
+    public function kiosk(): BelongsTo
+    {
+        return $this->belongsTo(Kiosk::class);
     }
 }

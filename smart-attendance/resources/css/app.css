@@ -46,3 +46,11 @@
         .table-stack td:not([data-label]) { @apply justify-end; }
     }
 }
+
+/* R27 kiosk result colours (set by resources/js/kiosk.js through data-kind; JS files are not scanned by Tailwind). */
+@layer components {
+    [data-k-result][data-kind="success"] { @apply bg-green-700; }
+    [data-k-result][data-kind="pending"] { @apply bg-amber-600; }
+    [data-k-result][data-kind="info"], [data-k-result][data-kind="too_early"] { @apply bg-gray-700; }
+    [data-k-result][data-kind="error"], [data-k-result][data-kind="rejected"], [data-k-result][data-kind="expired"] { @apply bg-red-700; }
+}

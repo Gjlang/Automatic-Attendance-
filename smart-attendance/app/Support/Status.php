@@ -20,6 +20,7 @@ class Status
         'location_permission_denied' => 'Location blocked',
         'retry_low_accuracy' => 'Weak GPS, retry',
         'retry_face' => 'Face not found, retry',
+        'pending_kiosk_review' => 'Kiosk scan, waiting for HR', // R27 pilot
     ];
 
     private const GREEN = 'bg-green-50 text-green-800 ring-green-600/30';

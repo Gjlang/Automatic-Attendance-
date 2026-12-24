@@ -35,7 +35,7 @@ return [
         'disk' => env('FACE_DISK', 'local'),
         'max_upload_kb' => 5120,
         // Bump when the privacy notice text changes: everyone is asked to read it again before registering.
-        'consent_version' => env('FACE_CONSENT_VERSION', '2026-12-v1'),
+        'consent_version' => env('FACE_CONSENT_VERSION', '2026-12-v2'), // v2 (R27): kiosk identification added to the notice
         'retry_delay_seconds' => 30,
         'retry_tries' => 5,
         'photo_link_minutes' => 5,
@@ -192,6 +192,17 @@ return [
         'leave_hod_emails' => 'media3@bluedale.com.my, chang@bluedale.com.my',
         'leave_management_emails' => 'gilangeko70@gmail.com, annie@bluedale.com.my, lyndon@bluedale.com.my',
         'leave_year_rules' => [],        // per year: default_days, carry_max, carry_expires (Admin > Leave > Rules)
+
+        // R27 kiosk check-in (Admin > Kiosks). Who is it: the best face of all active employees must score at least
+        // kiosk_match_threshold AND be kiosk_match_margin ahead of the second best; one face, quality at least
+        // kiosk_min_quality. OFF = pilot: every kiosk scan waits for HR (Review queue); the times are still saved.
+        'kiosk_auto_verify' => false,
+        'kiosk_match_threshold' => 0.55,
+        'kiosk_match_margin' => 0.08,
+        'kiosk_min_quality' => 0.6,
+        'kiosk_unknown_limit' => 5,          // "not recognised" answers per kiosk in 2 minutes ...
+        'kiosk_pause_seconds' => 60,         // ... then the kiosk pauses this long
+        'kiosk_scans_per_employee_per_minute' => 4,
 
         // Every role. Never below 8; any characters (no upper/lower/number/symbol rule, no breach lookup).
         'password_min_length' => 8,

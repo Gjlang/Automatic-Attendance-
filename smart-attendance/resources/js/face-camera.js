@@ -114,6 +114,16 @@ export async function describeFace(file) {
     }
 }
 
+/** R27 kiosk: how many faces the detector sees in the live video right now (-1 = models not ready / error). */
+export async function countFaces(source) {
+    try {
+        const api = await loadFaceApi();
+        return (await api.detectAllFaces(source, new api.TinyFaceDetectorOptions(DETECTOR))).length;
+    } catch (e) {
+        return -1;
+    }
+}
+
 /** Puts a describeFace() result into the hidden form fields face_descriptor / face_count / face_score. */
 export function setFaceFields(form, result) {
     for (const [name, value] of Object.entries({

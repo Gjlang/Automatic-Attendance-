@@ -22,6 +22,7 @@
             ['GPS calibration', 'admin.gps-calibration', 'manage-settings', 'admin.gps-calibration*'],
             ['Liveness test lab', 'admin.liveness-lab', ['manage-settings', 'view-face-data'], 'admin.liveness-lab*'],
             ['Office QR code', 'admin.qr', 'manage-settings', 'admin.qr*'],
+            ['Kiosks', 'admin.kiosks.index', 'manage-employees', 'admin.kiosks.*'],
             ['Check photos', 'admin.photos.index', 'view-attendance-photos', ['admin.photos.*', 'admin.days.photos']],
             ['Logs and export', 'admin.logs.index', 'export-logs', ['admin.logs.*', 'admin.exports.*']],
         ],

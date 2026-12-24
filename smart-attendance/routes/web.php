@@ -80,6 +80,13 @@ Route::middleware('throttle:30,1')->where(['token' => '[A-Za-z0-9]{40,64}'])->gr
     Route::post('/leave-approval/{token}', [LeaveApprovalController::class, 'decide'])->name('leave-approval.decide');
 });
 
+// R27 kiosk check-in: no login, only a paired kiosk device (cookie sent to /kiosk only, KioskDevice middleware).
+Route::prefix('kiosk')->name('kiosk.')->middleware(\App\Http\Middleware\KioskDevice::class)->group(function () {
+    Route::get('/', [\App\Http\Controllers\KioskController::class, 'show'])->name('show');
+    Route::post('/identify', [\App\Http\Controllers\KioskController::class, 'identify'])->name('identify');
+    Route::post('/confirm', [\App\Http\Controllers\KioskController::class, 'confirm'])->name('confirm');
+});
+
 Route::middleware('auth')->group(function () {
     Route::get('/dashboard', fn () => view('dashboard'))->name('dashboard');
 
@@ -267,6 +274,11 @@ Route::middleware('auth')->group(function () {
         Route::put('schedules/{schedule}', [ScheduleController::class, 'update'])->name('schedules.update');
         Route::get('settings', [SettingController::class, 'edit'])->name('settings.edit');
         Route::put('settings', [SettingController::class, 'update'])->name('settings.update');
+        Route::get('kiosks', [\App\Http\Controllers\Admin\KioskAdminController::class, 'index'])->name('kiosks.index');
+        Route::post('kiosks/pair', [\App\Http\Controllers\Admin\KioskAdminController::class, 'pair'])->middleware('throttle:10,1')->name('kiosks.pair');
+        Route::post('kiosks/auto-verify', [\App\Http\Controllers\Admin\KioskAdminController::class, 'autoVerify'])->name('kiosks.auto-verify');
+        Route::put('kiosks/{kiosk}', [\App\Http\Controllers\Admin\KioskAdminController::class, 'update'])->name('kiosks.update');
+        Route::post('kiosks/{kiosk}/revoke', [\App\Http\Controllers\Admin\KioskAdminController::class, 'revoke'])->name('kiosks.revoke');
         Route::get('qr', [QrController::class, 'show'])->name('qr');
         Route::get('qr/print', [QrController::class, 'print'])->name('qr.print');
 

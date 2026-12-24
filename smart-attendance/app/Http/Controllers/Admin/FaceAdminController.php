@@ -71,7 +71,7 @@ class FaceAdminController extends Controller
         abort_unless($request->user()->can('view-attendance-photos'), 403);
         $date = $request->validate(['date' => ['nullable', 'date_format:Y-m-d']])['date'] ?? today()->toDateString();
 
-        $checks = FaceVerification::with('attempt')
+        $checks = FaceVerification::with('attempt.kiosk')
             ->whereHas('attempt', fn ($q) => $q->whereDate('server_time', $date))
             ->get()->groupBy(fn ($c) => $c->attempt->user_id);
 
@@ -82,6 +82,7 @@ class FaceAdminController extends Controller
                 'photos' => $checks[$day->user_id]->count(),
                 'mismatch' => $checks[$day->user_id]->contains('match_result', 'rejected_face_mismatch'),
                 'lowest' => $checks[$day->user_id]->whereNotNull('match_score')->min('match_score'),
+                'kiosk' => $checks[$day->user_id]->map(fn ($c) => $c->attempt->kiosk?->name)->filter()->unique()->implode(', '), // R27
             ])
             ->sortBy([['mismatch', 'desc'], [fn ($a, $b) => strcmp($a['day']->user->name, $b['day']->user->name)]])
             ->values();
