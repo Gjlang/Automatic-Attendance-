@@ -97,15 +97,16 @@ export function preloadFaceModels() {
  * Face code of an image File: { count, score, descriptor } where descriptor is 128 numbers, or null unless
  * exactly one face was found. Models that fail to load give count 0: the server then treats the selfie as unclear.
  */
-export async function describeFace(file) {
+export async function describeFace(file, { nearOnly = false } = {}) {
     try {
         const api = await loadFaceApi();
         const bitmap = await createImageBitmap(file);
         const c = document.createElement('canvas');
         c.width = bitmap.width; c.height = bitmap.height;
         c.getContext('2d').drawImage(bitmap, 0, 0);
-        const faces = await api.detectAllFaces(c, new api.TinyFaceDetectorOptions(DETECTOR))
+        let faces = await api.detectAllFaces(c, new api.TinyFaceDetectorOptions(DETECTOR))
             .withFaceLandmarks().withFaceDescriptors();
+        if (nearOnly) faces = nearFaces(faces, (f) => f.detection.box.width);
         if (faces.length !== 1) return { count: faces.length, score: 0, descriptor: null };
         return { count: 1, score: faces[0].detection.score, descriptor: Array.from(faces[0].descriptor) };
     } catch (e) {
@@ -118,10 +119,19 @@ export async function describeFace(file) {
 export async function countFaces(source) {
     try {
         const api = await loadFaceApi();
-        return (await api.detectAllFaces(source, new api.TinyFaceDetectorOptions(DETECTOR))).length;
+        return nearFaces(await api.detectAllFaces(source, new api.TinyFaceDetectorOptions(DETECTOR)), (d) => d.box.width).length;
     } catch (e) {
         return -1;
     }
+}
+
+/**
+ * R27 kiosk: only faces near the tablet count. People walking past in the background show up much smaller than the
+ * person in front, so a face under 60% of the width of the biggest one is ignored. Two people side by side still count as 2.
+ */
+export function nearFaces(faces, width) {
+    const biggest = Math.max(0, ...faces.map(width));
+    return faces.filter((f) => width(f) >= biggest * 0.6);
 }
 
 /** Puts a describeFace() result into the hidden form fields face_descriptor / face_count / face_score. */

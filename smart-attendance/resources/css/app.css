@@ -53,4 +53,7 @@
     [data-k-result][data-kind="pending"] { @apply bg-amber-600; }
     [data-k-result][data-kind="info"], [data-k-result][data-kind="too_early"] { @apply bg-gray-700; }
     [data-k-result][data-kind="error"], [data-k-result][data-kind="rejected"], [data-k-result][data-kind="expired"] { @apply bg-red-700; }
+    [data-k-hint][data-kind="ok"] { @apply bg-green-700; }
+    [data-k-hint][data-kind="warn"] { @apply bg-amber-600; }
+    [data-k-hint][data-kind="error"] { @apply bg-red-700; }
 }

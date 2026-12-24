@@ -11,7 +11,7 @@
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body class="bg-gray-950 text-white font-sans antialiased overflow-hidden select-none">
-<main class="h-screen w-screen flex flex-col" data-kiosk
+<main class="h-screen h-dvh w-screen flex flex-col" data-kiosk
       data-identify-url="{{ route('kiosk.identify') }}" data-confirm-url="{{ route('kiosk.confirm') }}">
     <header class="flex items-center justify-between px-6 py-3 text-gray-300 text-lg">
         <span>{{ config('app.name') }}</span>
@@ -23,8 +23,9 @@
         <video data-k-video class="h-full w-full object-cover -scale-x-100" autoplay muted playsinline></video>
 
         {{-- One overlay at a time (data-k-screen); kiosk.js shows it. --}}
-        <div data-k-screen="ready" class="absolute bottom-8 inset-x-0 text-center">
-            <p data-k-hint class="inline-block rounded-2xl bg-black/60 px-8 py-4 text-3xl font-semibold">Look at the camera to check in or out</p>
+        {{-- At the top: on tablets the browser bar can hide the bottom of the screen. --}}
+        <div data-k-screen="ready" class="absolute top-6 inset-x-0 px-4 text-center">
+            <p data-k-hint class="inline-block rounded-2xl bg-black/70 px-8 py-5 text-4xl font-bold shadow-lg">Look at the camera to check in or out</p>
         </div>
 
         <div data-k-screen="busy" class="hidden absolute inset-0 flex items-center justify-center bg-black/60">

@@ -12,6 +12,8 @@ function kiosk(root) {
     const video = $('[data-k-video]');
     const csrf = document.querySelector('meta[name="csrf-token"]')?.content ?? '';
     const READY_HINT = 'Look at the camera to check in or out';
+    const NOT_LOADING_MS = 20000; // face check still not ready after this = say so, instead of "Starting..." forever
+    const startedAt = Date.now();
     const SHOW_MS = 4000;
     const IDLE_RELOAD_MS = 30 * 60 * 1000; // fresh session and form token before the server's session ends
     let state = 'starting';
@@ -22,7 +24,8 @@ function kiosk(root) {
 
     const show = (name) => root.querySelectorAll('[data-k-screen]')
         .forEach((el) => el.classList.toggle('hidden', el.dataset.kScreen !== name));
-    const hint = (text) => { $('[data-k-hint]').textContent = text; };
+    // kind: '' = normal, 'ok' = green, 'warn' = amber, 'error' = red (colours in app.css).
+    const hint = (text, kind = '') => { const el = $('[data-k-hint]'); el.textContent = text; el.dataset.kind = kind; };
     const later = (fn, ms) => { clearTimeout(timer); timer = setTimeout(fn, ms); };
 
     const tick = () => { $('[data-k-clock]').textContent = new Date().toLocaleTimeString('en-MY', { hour: '2-digit', minute: '2-digit' }); };
@@ -85,7 +88,7 @@ function kiosk(root) {
         lastActivity = Date.now();
         $('[data-k-busy]').textContent = 'Checking...';
         show('busy');
-        const face = await describeFace(await grab(video, 'face.jpg', [video.videoWidth, video.videoHeight]));
+        const face = await describeFace(await grab(video, 'face.jpg', [video.videoWidth, video.videoHeight]), { nearOnly: true });
         if (face.count !== 1) {
             result('error', face.count > 1 ? 'One person at a time, please.' : 'Look straight at the camera, please.', 2500);
             return;
@@ -138,7 +141,7 @@ function kiosk(root) {
             }
         }
         $('[data-k-busy]').textContent = 'Saving...';
-        const face = await describeFace(frames[0]);
+        const face = await describeFace(frames[0], { nearOnly: true });
         const fd = new FormData();
         fd.append('nonce', claim.nonce);
         fd.append('device_time', new Date().toISOString());
@@ -164,13 +167,18 @@ function kiosk(root) {
             if (state === 'ready') {
                 if (n > 1) {
                     stable = 0;
-                    hint('One person at a time, please');
+                    hint(n + ' faces seen. One person at a time, please', 'warn');
                 } else if (n === 1) {
-                    hint('Hold still...');
+                    hint('Face found. Hold still...', 'ok');
                     if (++stable >= 2) await identify();
+                } else if (n < 0) {
+                    stable = 0;
+                    hint(Date.now() - startedAt > NOT_LOADING_MS
+                        ? 'Face check is not loading. Check the internet, then reload, or call HR'
+                        : 'Starting the face check...', Date.now() - startedAt > NOT_LOADING_MS ? 'error' : '');
                 } else {
                     stable = 0;
-                    hint(n < 0 ? 'Starting...' : READY_HINT);
+                    hint('No face seen. Come closer and look at the camera', 'warn');
                 }
             }
         }
