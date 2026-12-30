@@ -286,10 +286,11 @@ class AttendanceMonthPrintTest extends TestCase
         $this->assertArrayHasKey("A{$legend}:".$sheet->getHighestColumn($head).$legend, $sheet->getMergeCells());
         $this->assertTrue($sheet->getStyle("A{$legend}")->getAlignment()->getWrapText());
         // R29: the Bluedale logo is in the printed page header of every tab.
-        foreach ($sheet->getParent()->getAllSheets() as $tab) {
-            $this->assertSame('&L&G', $tab->getHeaderFooter()->getOddHeader(), $tab->getTitle());
-            $this->assertNotEmpty($tab->getHeaderFooter()->getImages(), $tab->getTitle());
+        foreach (['Monthly', 'Leave roster'] as $tab) { // the Daily tab has the logo inside the sheet (R30)
+            $this->assertSame('&L&G', $sheet->getParent()->getSheetByName($tab)->getHeaderFooter()->getOddHeader(), $tab);
+            $this->assertNotEmpty($sheet->getParent()->getSheetByName($tab)->getHeaderFooter()->getImages(), $tab);
         }
+        $this->assertCount(1, $sheet->getParent()->getSheetByName('Daily')->getDrawingCollection());
 
         // CSV stays plain (no legend row added by the styling).
         $csv = $this->csv($this->viewer(), '/admin/attendance/export-month?format=csv&month=2026-12');

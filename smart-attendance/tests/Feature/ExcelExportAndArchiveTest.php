@@ -189,17 +189,22 @@ class ExcelExportAndArchiveTest extends TestCase
 
         // November is a past month: the Daily tab shows its last day (Monday 30 Nov).
         [, , $daily] = $this->sheet($this->hr, '2026-11');
-        $this->assertSame('Printed: 09 Dec 2026', $daily->getCell('A2')->getValue());
-        $this->assertTrue($daily->getStyle('A2')->getFont()->getBold());
-        $this->assertStringContainsString('Mon 30 Nov 2026', (string) $daily->getCell('A1')->getValue());
+        // R30 layout: logo top left, title / Generated in column C, "Check" over IN / OUT, header on row 7.
+        $this->assertStringContainsString('Mon 30 Nov 2026', (string) $daily->getCell('C1')->getValue());
+        $this->assertStringStartsWith('Generated: ', (string) $daily->getCell('C2')->getValue());
+        $this->assertTrue($daily->getStyle('C2')->getFont()->getBold());
+        $this->assertCount(1, $daily->getDrawingCollection());
+        $this->assertSame('Check', $daily->getCell('C6')->getValue());
+        $this->assertArrayHasKey('C6:D6', $daily->getMergeCells());
         $head = $this->find($daily, 'Employee ID - Name');
-        $this->assertSame(['No.', 'Employee ID - Name', 'Check-in', 'Check-out', 'Late', 'Status'],
+        $this->assertSame(7, $head);
+        $this->assertSame(['No.', 'Employee ID - Name', 'IN', 'OUT', 'Late', 'Status'],
             $daily->rangeToArray("A$head:F$head")[0]);
         $rows = collect($daily->rangeToArray('A'.($head + 1).':F'.($head + 6)));
         // Earliest first, minute ties by name, then no check-in (not checked in / absent before leave).
         $this->assertSame(['E-Zara Early - Zara Early', 'E-Tie A - Tie A', 'E-Tie B - Tie B', 'E-Adam Late - Adam Late', 'E-Nobody - Nobody', 'E-Leave Person - Leave Person'], $rows->pluck(1)->all());
         $this->assertSame([1, 2, 3, 4, 5, 6], $rows->pluck(0)->map(fn ($v) => (int) $v)->all());
-        $this->assertSame(['no', 'no', 'no', 'yes, 42 min', '', ''], $rows->pluck(4)->map(fn ($v) => (string) $v)->all());
+        $this->assertSame(['X', 'X', 'X', '✓', 'X', 'X'], $rows->pluck(4)->map(fn ($v) => (string) $v)->all()); // ✓ = late
         $this->assertSame(['Present', 'Present', 'Present', 'Late', 'UL (no check-in / out)', 'On leave'], $rows->pluck(5)->all());
         $this->assertSame(0, $this->find($daily, 'Annie'));
         $this->assertSame(0, $this->find($daily, 'Lyndon'));
@@ -212,7 +217,7 @@ class ExcelExportAndArchiveTest extends TestCase
 
         // Current month: today (Wed 9 Dec), nobody red yet (the day is not over).
         [, , $today] = $this->sheet($this->hr);
-        $this->assertStringContainsString('Wed 09 Dec 2026', (string) $today->getCell('A1')->getValue());
+        $this->assertStringContainsString('Wed 09 Dec 2026', (string) $today->getCell('C1')->getValue());
         $h = $this->find($today, 'Name');
         foreach (range($h + 1, $h + 6) as $r) {
             $this->assertFalse($this->isRed($today, "F$r"));

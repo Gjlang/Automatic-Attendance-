@@ -101,10 +101,10 @@ class AttendanceExcelService
             'printed' => $printed,
             'generated_at' => now()->toDateTimeString(),
             'filters' => ['Date' => $date->format('d M Y').' (arrival order: earliest check-in first)'] + $described,
-            'columns' => ['No.', 'Employee ID - Name', 'Check-in', 'Check-out', 'Late', 'Status'],
+            'columns' => ['No.', 'Employee ID - Name', 'IN', 'OUT', 'Late', 'Status'], // IN / OUT sit under a merged "Check" box
             'rows' => $rows->values()->map(fn ($r, $i) => [
                 $i + 1, User::labelOf($r['employee_id'] ?? null, $r['name']), $r['check_in'] ?? '', $r['check_out'] ?? '',
-                $r['check_in'] === null ? '' : ($r['late_minutes'] !== null ? 'yes, '.$r['late_minutes'].' min' : 'no'),
+                $r['check_in'] !== null && $r['late_minutes'] !== null ? '✓' : 'X', // R30: ✓ = late, X = not late (as HR's paper sheet)
                 $status($r),
             ]),
             'totals' => ['Employees' => $rows->count()] + $rows->countBy($status)->sortKeys()->all(),

@@ -143,7 +143,7 @@ class R15AttendanceExcelTest extends TestCase
         $this->assertStringContainsString('BGOC-attendance-December-2026', (string) $response->headers->get('content-disposition'));
         $book = IOFactory::load($response->baseResponse->getFile()->getPathname());
         $this->assertSame(['Daily', 'Monthly', 'Leave roster'], $book->getSheetNames());
-        $this->assertStringContainsString('Thu 10 Dec 2026', (string) $book->getSheetByName('Daily')->getCell('A1')->getValue());
+        $this->assertStringContainsString('Thu 10 Dec 2026', (string) $book->getSheetByName('Daily')->getCell('C1')->getValue());
         $this->assertSame('LEAVE SUMMARY - 2026', $book->getSheetByName('Leave roster')->getCell('A1')->getValue());
     }
 
