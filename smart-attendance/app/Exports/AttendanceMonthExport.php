@@ -160,8 +160,13 @@ class AttendanceMonthExport extends ReportExport implements WithEvents
             .'whose working hours are over, with no check-in or no check-out, and no approved leave, authorised absence or correction. "Not yet" = today, no check-in so far. Grey columns = weekend. '
             .'Present / Late = days as in Reports > Monthly attendance; Unpaid (UL) / Leave = the days marked in the grid.');
         $sheet->getStyle("A{$legend}")->getFont()->setItalic(true)->getColor()->setRGB('4B5563');
+        // Merged over the whole table and wrapped, so the printed page shows all of it (it ran off the page).
+        $sheet->mergeCells("A{$legend}:{$lastCol}{$legend}");
+        $sheet->getStyle("A{$legend}")->getAlignment()->setWrapText(true)->setVertical(Alignment::VERTICAL_TOP);
+        $sheet->getRowDimension($legend)->setRowHeight(48);
 
         $sheet->getPageSetup()->setOrientation('landscape')->setFitToWidth(1)->setFitToHeight(0);
         $sheet->getPageSetup()->setRowsToRepeatAtTopByStartAndEnd($top, $head);
+        self::brand($sheet);
     }
 }

@@ -5,14 +5,19 @@ namespace App\Exports;
 use Closure;
 use Generator;
 use Maatwebsite\Excel\Concerns\FromGenerator;
+use Maatwebsite\Excel\Concerns\WithEvents;
 use Maatwebsite\Excel\Concerns\WithTitle;
+use Maatwebsite\Excel\Events\AfterSheet;
+use PhpOffice\PhpSpreadsheet\Worksheet\HeaderFooter;
+use PhpOffice\PhpSpreadsheet\Worksheet\HeaderFooterDrawing;
+use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
 /**
  * A report as one sheet: title, filters, generation time, table, totals.
  * Works with ReportService::run() (rows Collection, totals array) and ::stream() (rows generator, totals closure);
  * the same lines feed the CSV writer in ExportService. $rows counts the data rows written.
  */
-class ReportExport implements FromGenerator, WithTitle
+class ReportExport implements FromGenerator, WithEvents, WithTitle
 {
     public int $rows = 0;
 
@@ -40,6 +45,24 @@ class ReportExport implements FromGenerator, WithTitle
         foreach ($totals as $k => $v) {
             yield ['Total: '.$k, $v];
         }
+    }
+
+    public function registerEvents(): array // subclasses with their own styling call brand() themselves
+    {
+        return [AfterSheet::class => fn (AfterSheet $e) => self::brand($e->sheet->getDelegate())];
+    }
+
+    /**
+     * R29: the Bluedale logo, small, top left of every PRINTED page (page header: shows in Print / Page Layout view).
+     * It moves no cell, so the sheet stays as narrow as before.
+     */
+    public static function brand(Worksheet $sheet): void
+    {
+        $logo = (new HeaderFooterDrawing)->setName('Bluedale')->setPath(resource_path('images/bluedale-logo.png'));
+        $logo->setHeight(32);
+        $sheet->getHeaderFooter()->addImage($logo, HeaderFooter::IMAGE_HEADER_LEFT);
+        $sheet->getHeaderFooter()->setOddHeader('&L&G');
+        $sheet->getPageMargins()->setTop(0.85)->setHeader(0.25);
     }
 
     /** Text that a spreadsheet would run as a formula (=, +, -, @, tab, CR) is prefixed with an apostrophe. */

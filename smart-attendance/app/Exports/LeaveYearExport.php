@@ -152,5 +152,6 @@ class LeaveYearExport implements FromArray, WithEvents, WithTitle
         $ws->freezePane('C'.($top + 1));
         $ws->getPageSetup()->setOrientation(PageSetup::ORIENTATION_LANDSCAPE)->setPaperSize(PageSetup::PAPERSIZE_A4)
             ->setFitToWidth(1)->setFitToHeight(0);
+        ReportExport::brand($ws);
     }
 }

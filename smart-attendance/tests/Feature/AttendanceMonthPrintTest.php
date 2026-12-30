@@ -282,6 +282,14 @@ class AttendanceMonthPrintTest extends TestCase
 
         $legend = collect(range($head, $sheet->getHighestRow()))->first(fn ($r) => str_starts_with((string) $sheet->getCell("A{$r}")->getValue(), 'Legend:'));
         $this->assertNotNull($legend);
+        // R29: the legend is merged over the whole table and wraps, so it prints in full.
+        $this->assertArrayHasKey("A{$legend}:".$sheet->getHighestColumn($head).$legend, $sheet->getMergeCells());
+        $this->assertTrue($sheet->getStyle("A{$legend}")->getAlignment()->getWrapText());
+        // R29: the Bluedale logo is in the printed page header of every tab.
+        foreach ($sheet->getParent()->getAllSheets() as $tab) {
+            $this->assertSame('&L&G', $tab->getHeaderFooter()->getOddHeader(), $tab->getTitle());
+            $this->assertNotEmpty($tab->getHeaderFooter()->getImages(), $tab->getTitle());
+        }
 
         // CSV stays plain (no legend row added by the styling).
         $csv = $this->csv($this->viewer(), '/admin/attendance/export-month?format=csv&month=2026-12');
