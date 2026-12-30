@@ -70,8 +70,8 @@ class LeaveYearExport implements FromArray, WithEvents, WithTitle
         $ws->mergeCells('A1:'.$L($last).'1');
         $ws->getStyle('A1')->getFont()->setBold(true)->setSize(14)->setUnderline(true);
         $ws->getStyle('A1')->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
-        $text(1, 2, "*ALL LEAVE applied is subject to Management's approval");
-        $ws->getStyle('A2')->getFont()->setBold(true)->setItalic(true);
+        $text(3, 2, "*ALL LEAVE applied is subject to Management's approval"); // R31: right of the logo (A:B, rows 1-3)
+        $ws->getStyle('C2')->getFont()->setBold(true)->setItalic(true);
         $text($last - 4, 2, 'Updated as at: '.$s['asOf']->format('j F Y'));
         $ws->getStyle($L($last - 4).'2')->getFont()->setBold(true);
 
@@ -152,6 +152,7 @@ class LeaveYearExport implements FromArray, WithEvents, WithTitle
         $ws->freezePane('C'.($top + 1));
         $ws->getPageSetup()->setOrientation(PageSetup::ORIENTATION_LANDSCAPE)->setPaperSize(PageSetup::PAPERSIZE_A4)
             ->setFitToWidth(1)->setFitToHeight(0);
-        ReportExport::brand($ws);
+        $ws->getRowDimension(3)->setRowHeight(22);
+        ReportExport::logo($ws, 55);
     }
 }

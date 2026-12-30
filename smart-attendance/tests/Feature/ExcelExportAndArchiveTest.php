@@ -116,8 +116,8 @@ class ExcelExportAndArchiveTest extends TestCase
         [$sheet, $disposition] = $this->sheet($this->hr);
 
         $this->assertStringContainsString('BGOC-attendance-December-2026-09-Dec-2026.xlsx', $disposition);
-        $this->assertSame('Printed: 09 Dec 2026', $sheet->getCell('A2')->getValue());
-        $this->assertTrue($sheet->getStyle('A2')->getFont()->getBold());
+        $this->assertSame('Printed: 09 Dec 2026', $sheet->getCell('C2')->getValue());
+        $this->assertTrue($sheet->getStyle('C2')->getFont()->getBold());
         $this->assertSame('No.', $sheet->getCell('A5')->getValue());
         $this->assertSame('D7', $sheet->getFreezePane());
 

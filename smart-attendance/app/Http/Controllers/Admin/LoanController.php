@@ -75,6 +75,7 @@ class LoanController extends Controller
                 $l->displayStatus(), $l->isOverdue() || $l->isLate() ? $l->daysLate() : '',
             ]),
             'totals' => ['Loans' => $loans->count()],
+            'plain' => $format === 'csv', // no logo rows in the CSV
         ]), 'asset-loans-'.now()->format('Ymd-His').'.'.$format, $format === 'csv' ? ExcelFormat::CSV : ExcelFormat::XLSX);
     }
 

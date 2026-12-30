@@ -263,8 +263,8 @@ class AttendanceMonthPrintTest extends TestCase
         $this->assertTrue($sheet->getStyle("A{$top}")->getFont()->getBold());
         $this->assertSame('D'.($head + 1), $sheet->getFreezePane());
         // Labels no longer cut by the narrow "No." column: "Generated: ..." in A, totals over A:C with the number in D.
-        $this->assertStringStartsWith('Generated: ', (string) $sheet->getCell('A3')->getValue());
-        $this->assertSame('Month: December 2026', $sheet->getCell('A4')->getValue());
+        $this->assertStringStartsWith('Generated: ', (string) $sheet->getCell('C3')->getValue()); // R31: right of the logo
+        $this->assertSame('Month: December 2026', $sheet->getCell('C4')->getValue());
         $total = collect(range($head, $sheet->getHighestRow()))->first(fn ($r) => $sheet->getCell("A{$r}")->getValue() === 'Total: Employees');
         $this->assertArrayHasKey("A{$total}:C{$total}", $sheet->getMergeCells());
         $this->assertSame(1, (int) $sheet->getCell("D{$total}")->getValue());
@@ -285,12 +285,12 @@ class AttendanceMonthPrintTest extends TestCase
         // R29: the legend is merged over the whole table and wraps, so it prints in full.
         $this->assertArrayHasKey("A{$legend}:".$sheet->getHighestColumn($head).$legend, $sheet->getMergeCells());
         $this->assertTrue($sheet->getStyle("A{$legend}")->getAlignment()->getWrapText());
-        // R29: the Bluedale logo is in the printed page header of every tab.
-        foreach (['Monthly', 'Leave roster'] as $tab) { // the Daily tab has the logo inside the sheet (R30)
-            $this->assertSame('&L&G', $sheet->getParent()->getSheetByName($tab)->getHeaderFooter()->getOddHeader(), $tab);
-            $this->assertNotEmpty($sheet->getParent()->getSheetByName($tab)->getHeaderFooter()->getImages(), $tab);
+        // R31: the Bluedale logo is inside every tab, top left.
+        foreach (['Daily', 'Monthly', 'Leave roster'] as $tab) {
+            $logos = $sheet->getParent()->getSheetByName($tab)->getDrawingCollection();
+            $this->assertCount(1, $logos, $tab);
+            $this->assertSame('A1', $logos[0]->getCoordinates(), $tab);
         }
-        $this->assertCount(1, $sheet->getParent()->getSheetByName('Daily')->getDrawingCollection());
 
         // CSV stays plain (no legend row added by the styling).
         $csv = $this->csv($this->viewer(), '/admin/attendance/export-month?format=csv&month=2026-12');

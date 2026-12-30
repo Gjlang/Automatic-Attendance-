@@ -9,7 +9,6 @@ use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 use PhpOffice\PhpSpreadsheet\Style\Alignment;
 use PhpOffice\PhpSpreadsheet\Style\Border;
 use PhpOffice\PhpSpreadsheet\Style\Fill;
-use PhpOffice\PhpSpreadsheet\Worksheet\Drawing;
 use PhpOffice\PhpSpreadsheet\Worksheet\PageSetup;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
@@ -78,10 +77,7 @@ class AttendanceDailyExport extends ReportExport implements WithEvents
         $sheet->getStyle('C1')->getFont()->setBold(true)->setSize(14);
         $sheet->getStyle("C2:C{$infoRows}")->getFont()->setBold(true);
 
-        $logo = new Drawing;
-        $logo->setName('Bluedale')->setPath(resource_path('images/bluedale-logo.png'))->setCoordinates('A2');
-        $logo->setWidth(230)->setOffsetX(6)->setOffsetY(4);
-        $logo->setWorksheet($sheet);
+        self::logo($sheet, 63);
 
         $sheet->mergeCells("C{$check}:D{$check}");
         $sheet->getStyle("C{$check}:D{$check}")->applyFromArray([

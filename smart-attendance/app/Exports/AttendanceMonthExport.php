@@ -154,6 +154,8 @@ class AttendanceMonthExport extends ReportExport implements WithEvents
         $totalsStart = $last + 1;
         $totalsEnd = $totalsStart + count($r['totals']) - 1;
         self::readableLabels($sheet, $top - 1, $totalsStart, $totalsEnd, 'D');
+        self::moveInfo($sheet, 1, $top - 1, 'C'); // R31: title / Printed / Generated / Month right of the logo (A:B)
+        self::logo($sheet, 63);
         $sheet->getStyle("A{$totalsStart}:D{$totalsEnd}")->getFont()->setBold(true);
         $legend = $totalsEnd + 2;
         $sheet->setCellValue("A{$legend}", 'Legend: L = leave (blue), H = public holiday (violet), red UL = unpaid leave (no check-in / check-out): a working day '
@@ -167,6 +169,5 @@ class AttendanceMonthExport extends ReportExport implements WithEvents
 
         $sheet->getPageSetup()->setOrientation('landscape')->setFitToWidth(1)->setFitToHeight(0);
         $sheet->getPageSetup()->setRowsToRepeatAtTopByStartAndEnd($top, $head);
-        self::brand($sheet);
     }
 }

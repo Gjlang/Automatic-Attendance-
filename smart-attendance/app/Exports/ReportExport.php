@@ -8,8 +8,7 @@ use Maatwebsite\Excel\Concerns\FromGenerator;
 use Maatwebsite\Excel\Concerns\WithEvents;
 use Maatwebsite\Excel\Concerns\WithTitle;
 use Maatwebsite\Excel\Events\AfterSheet;
-use PhpOffice\PhpSpreadsheet\Worksheet\HeaderFooter;
-use PhpOffice\PhpSpreadsheet\Worksheet\HeaderFooterDrawing;
+use PhpOffice\PhpSpreadsheet\Worksheet\Drawing;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
 /**
@@ -47,22 +46,42 @@ class ReportExport implements FromGenerator, WithEvents, WithTitle
         }
     }
 
-    public function registerEvents(): array // subclasses with their own styling call brand() themselves
+    public function registerEvents(): array // subclasses with their own layout place the logo themselves
     {
-        return [AfterSheet::class => fn (AfterSheet $e) => self::brand($e->sheet->getDelegate())];
+        return [AfterSheet::class => function (AfterSheet $e) {
+            if (empty($this->report['plain'])) { // 'plain': a CSV written through this class stays plain
+                self::brand($e->sheet->getDelegate());
+            }
+        }];
     }
 
     /**
-     * R29: the Bluedale logo, small, top left of every PRINTED page (page header: shows in Print / Page Layout view).
-     * It moves no cell, so the sheet stays as narrow as before.
+     * R31: a plain report sheet gets 4 empty rows on top with the Bluedale logo in them (top left, as the Daily tab).
+     * shortcut: inserting rows rewrites every cell once; fine for report sizes, CSV is the format for huge ranges.
      */
     public static function brand(Worksheet $sheet): void
     {
-        $logo = (new HeaderFooterDrawing)->setName('Bluedale')->setPath(resource_path('images/bluedale-logo.png'));
-        $logo->setHeight(32);
-        $sheet->getHeaderFooter()->addImage($logo, HeaderFooter::IMAGE_HEADER_LEFT);
-        $sheet->getHeaderFooter()->setOddHeader('&L&G');
-        $sheet->getPageMargins()->setTop(0.85)->setHeader(0.25);
+        $sheet->insertNewRowBefore(1, 4);
+        self::logo($sheet, 60);
+    }
+
+    /** R30/R31: the Bluedale logo inside the sheet, top left at A1, $height px high (keeps its proportions). */
+    public static function logo(Worksheet $sheet, int $height): void
+    {
+        $d = new Drawing;
+        $d->setName('Bluedale')->setPath(resource_path('images/bluedale-logo.png'))->setCoordinates('A1');
+        $d->setHeight($height)->setOffsetX(6)->setOffsetY(4);
+        $d->setWorksheet($sheet);
+    }
+
+    /** Moves the text of A$from..A$to to column $col with its style, so columns A:B are free for the logo. */
+    public static function moveInfo(Worksheet $sheet, int $from, int $to, string $col): void
+    {
+        for ($r = $from; $r <= $to; $r++) {
+            $sheet->setCellValue("{$col}{$r}", $sheet->getCell("A{$r}")->getValue());
+            $sheet->duplicateStyle($sheet->getStyle("A{$r}"), "{$col}{$r}");
+            $sheet->setCellValue("A{$r}", null);
+        }
     }
 
     /** Text that a spreadsheet would run as a formula (=, +, -, @, tab, CR) is prefixed with an apostrophe. */
