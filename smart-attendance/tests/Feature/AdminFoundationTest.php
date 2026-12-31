@@ -102,7 +102,7 @@ class AdminFoundationTest extends TestCase
         $this->assertStringNotContainsString('Settings and privacy', $html);
         $this->assertStringNotContainsString('Teams employees belong to.', $html); // People: top menu only
         $this->assertStringNotContainsString('Compare each scan selfie', $html); // Check photos: Settings menu only
-        $this->assertSame(1, substr_count($html, 'Record, approve, reject or cancel leave.'));
+        $this->assertStringNotContainsString('Record, approve, reject or cancel leave.', $html); // R32: home tiles show titles only
         $this->assertStringNotContainsString('leave forms: review, sign and approve', $html);
         $this->assertStringContainsString(route('admin.settings.edit'), $html); // top menu
 

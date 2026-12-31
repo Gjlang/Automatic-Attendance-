@@ -6,7 +6,6 @@
     @php
         $user = auth()->user();
         $grid = 'grid gap-4 sm:grid-cols-2 lg:grid-cols-3';
-        $sub = 'text-xs font-semibold uppercase tracking-wide text-gray-400 pt-2';
         $pendingLoans = $user->can('approve-loans') ? \App\Models\LoanRequest::where('status', 'pending')->count() : 0;
     @endphp
 
@@ -77,33 +76,33 @@
             @endcan
 
             {{-- ATTENDANCE --}}
-            <x-home-section title="Attendance" subtitle="Check in and out, and your attendance record." color="indigo">
+            <x-home-section title="Attendance" color="indigo">
                 @php($leavePending = $user->can('manage-employees') ? \App\Models\Leave::where('status', 'pending')->count() : 0)
                 @can('use-attendance')
                     <div class="{{ $grid }}">
-                        <x-home-tile primary color="indigo" :href="route('attendance.show')" title="Check in / Check out" text="Same page for morning and evening." />
-                        <x-home-tile :href="route('attendance.mine')" title="My attendance" text="This month: calendar, times and totals." />
+                        <x-home-tile primary color="indigo" :href="route('attendance.show')" title="Check in / Check out" />
+                        <x-home-tile :href="route('attendance.mine')" title="My attendance" />
                         @if (\App\Models\Setting::get('leave_requests_enabled'))
-                            <x-home-tile :href="route('leaves.mine')" title="My leave" text="Request leave and see HR's decision." />
+                            <x-home-tile :href="route('leaves.mine')" title="My leave" />
                         @endif
-                        <x-home-tile :href="route('corrections.index')" title="Correction & appeal" text="Scan error or wrong record? Ask HR to fix it or appeal.">
+                        <x-home-tile :href="route('corrections.index')" title="Correction & appeal">
                             @if ($user->unreadNotifications()->whereIn('type', \App\Http\Controllers\CorrectionController::NOTIFICATION_TYPES)->exists()) <span class="ml-1 px-2 rounded-full bg-indigo-600 text-white text-xs">new</span> @endif
                         </x-home-tile>
-                        <x-home-tile :href="route('sop.index')" title="SOP videos" text="How-to videos for company procedures." />
+                        <x-home-tile :href="route('sop.index')" title="SOP videos" />
                     </div>
                 @else
                     {{-- SOP videos are for everyone signed in, also accounts that do not scan. --}}
-                    <div class="{{ $grid }}"><x-home-tile :href="route('sop.index')" title="SOP videos" text="How-to videos for company procedures." /></div>
+                    <div class="{{ $grid }}"><x-home-tile :href="route('sop.index')" title="SOP videos" /></div>
                 @endcan
 
                 @if ($user->can('view-all-attendance') || $user->can('review-attendance') || $user->can('correct-attendance') || $user->can('view-reports') || $user->can('manage-employees'))
-                    <p class="{{ $sub }}">Manage attendance</p>
+                    <x-home-section title="Manage attendance" color="indigo" class="pt-4" /> {{-- R32: a big heading, as the sections --}}
                     <div class="{{ $grid }}">
                         @can('view-all-attendance')
-                            <x-home-tile :href="route('admin.attendance.index')" title="Attendance dashboard" text="Today's overview, all employees, charts." />
+                            <x-home-tile :href="route('admin.attendance.index')" title="Attendance dashboard" />
                         @endcan
                         @if ($user->can('review-attendance') || $user->can('correct-attendance'))
-                            <x-home-tile :href="route($user->can('review-attendance') ? 'admin.review.index' : 'admin.corrections.index')" title="Review & corrections" text="Flagged scans, employee correction requests and authorised absences.">
+                            <x-home-tile :href="route($user->can('review-attendance') ? 'admin.review.index' : 'admin.corrections.index')" title="Review & corrections">
                                 @php($waiting = $user->can('review-attendance') ? app(\App\Services\ReviewService::class)->waitingCount() : 0)
                                 @if ($waiting)
                                     <span class="ms-1 inline-flex items-center justify-center min-w-6 px-2 rounded-full bg-amber-500 text-white text-xs" aria-label="{{ $waiting }} waiting for review">{{ $waiting }}</span>
@@ -111,39 +110,39 @@
                             </x-home-tile>
                         @endif
                         @can('manage-employees')
-                            <x-home-tile :href="route('admin.leaves.index')" title="Leave records" text="Record, approve, reject or cancel leave.">
+                            <x-home-tile :href="route('admin.leaves.index')" title="Leave records">
                                     @if ($leavePending)
                                     <span class="ms-1 inline-flex items-center justify-center min-w-5 px-1.5 rounded-full bg-amber-500 text-white text-xs" aria-label="{{ $leavePending }} pending leave requests">{{ $leavePending }}</span>
                                 @endif
                             </x-home-tile>
                         @endcan
                         @can('view-reports')
-                            <x-home-tile :href="route('admin.reports.index')" title="Reports" text="Attendance, late, absences, hours, verification failures." />
+                            <x-home-tile :href="route('admin.reports.index')" title="Reports" />
                         @endcan
                         @can('manage-employees')
-                            <x-home-tile :href="route('admin.payroll.index')" title="Payroll export" text="Per pay period: days, late, absences, leave, hours, overtime. Lock when final." />
+                            <x-home-tile :href="route('admin.payroll.index')" title="Payroll export" />
                         @endcan
                     </div>
                 @endif
             </x-home-section>
 
             {{-- ASSET LOANS --}}
-            <x-home-section title="Asset loans" subtitle="Borrow laptops, cameras and phones." color="amber">
+            <x-home-section title="Asset loans" color="amber">
                 <div class="{{ $grid }}">
-                    <x-home-tile primary color="amber" :href="route('assets.index')" title="Borrow assets" text="See what is free and book up to 3 items." />
-                    <x-home-tile :href="route('loans.mine')" title="My loans" text="Return or cancel, and your borrowing history." />
+                    <x-home-tile primary color="amber" :href="route('assets.index')" title="Borrow assets" />
+                    <x-home-tile :href="route('loans.mine')" title="My loans" />
                 </div>
 
                 @if ($user->can('approve-loans') || $user->can('manage-assets'))
-                    <p class="{{ $sub }}">Manage loans</p>
+                    <x-home-section title="Manage loans" color="amber" class="pt-4" /> {{-- R32: a big heading, as the sections --}}
                     <div class="{{ $grid }}">
                         @can('approve-loans')
-                            <x-home-tile :href="route('admin.assets-loans')" title="Assets & Loans" text="Requests to approve, active and overdue loans, stock and history in one page.">
+                            <x-home-tile :href="route('admin.assets-loans')" title="Assets & Loans">
                                 @if ($pendingLoans) <span class="ml-1 px-2 rounded-full bg-amber-600 text-white text-xs">{{ $pendingLoans }} to approve</span> @endif
                             </x-home-tile>
                         @endcan
                         @can('manage-assets')
-                            <x-home-tile :href="route('admin.assets.index')" title="Manage assets" text="Add stock, categories, CSV import." />
+                            <x-home-tile :href="route('admin.assets.index')" title="Manage assets" />
                         @endcan
                     </div>
                 @endif
